@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 import html
 import urllib.request
-from PySide6.QtCore import Qt, QProcess, QThread, Signal, QUrl
+from PySide6.QtCore import Qt, QThread, Signal, QUrl
 from PySide6.QtGui import QFont, QDesktopServices
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -155,11 +155,47 @@ class OllamaWorker(QThread):
             self.result.emit("Ошибка подключения к Ollama: " + str(error))
 
 
-def ollama_model_available(output, model="qwen2.5-coder:7b"):
-    """Return whether Ollama's model list contains the requested model."""
-    if not isinstance(output, str) or not isinstance(model, str):
+def ollama_model_available(payload, model="qwen2.5-coder:7b"):
+    """Return whether the Ollama /api/tags response contains the model."""
+    if not isinstance(payload, dict) or not isinstance(model, str):
         return False
-    return model.casefold() in output.casefold()
+    models = payload.get("models")
+    if not isinstance(models, list):
+        return False
+    return any(
+        isinstance(item, dict)
+        and isinstance(item.get("name"), str)
+        and item["name"].casefold() == model.casefold()
+        for item in models
+    )
+
+
+class OllamaHealthWorker(QThread):
+    result = Signal(str, str)
+
+    API_URL = "http://localhost:11434/api/tags"
+    MODEL = "qwen2.5-coder:7b"
+
+    def run(self):
+        request = urllib.request.Request(self.API_URL, method="GET")
+        try:
+            with urllib.request.urlopen(request, timeout=4) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError, OSError) as error:
+            self.result.emit("offline", str(error))
+            return
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            self.result.emit("error", str(error))
+            return
+
+        if not isinstance(payload, dict) or not isinstance(
+            payload.get("models"), list
+        ):
+            self.result.emit("error", "Ollama returned an invalid /api/tags response.")
+        elif ollama_model_available(payload, self.MODEL):
+            self.result.emit("online", self.MODEL)
+        else:
+            self.result.emit("missing", self.MODEL)
 
 
 
@@ -428,6 +464,14 @@ class MainWindow(QMainWindow):
         self.ollama_label = QLabel("● OLLAMA: CHECKING")
         self.ollama_label.setStyleSheet("color: #e8bd63; padding: 8px;")
         side.addWidget(self.ollama_label)
+        self.ollama_check_button = QPushButton(
+            self.language_manager.get("ollama.check")
+        )
+        self.ollama_check_button.clicked.connect(self.check_ollama)
+        side.addWidget(self.ollama_check_button)
+        self.ollama_worker = None
+        self.ollama_status = "checking"
+        self.ollama_detail = ""
 
         self.version_label = QLabel("BLACK AI DEV TEAM  |  STAGE 3.6")
         self.version_label.setObjectName("Muted")
@@ -2279,6 +2323,9 @@ class MainWindow(QMainWindow):
 
         if hasattr(self, "subtitle"):
             self.subtitle.setText(manager.get("app.subtitle"))
+        if hasattr(self, "ollama_check_button"):
+            self.ollama_check_button.setText(manager.get("ollama.check"))
+            self.render_ollama_status()
 
         self.setWindowTitle(manager.get("app.title"))
 
@@ -2533,68 +2580,61 @@ class MainWindow(QMainWindow):
         self.chat_input.setFocus()
 
     def check_ollama(self):
-        process = getattr(self, "process", None)
-        if process is not None:
-            if process.state() != QProcess.ProcessState.NotRunning:
-                return
+        if self.ollama_worker is not None and self.ollama_worker.isRunning():
+            return
 
-        self.process = QProcess(self)
-        self.process.finished.connect(self.ollama_checked)
-        self.process.errorOccurred.connect(self.ollama_process_error)
-        self.process.start("ollama", ["list"])
+        self.ollama_status = "checking"
+        self.ollama_detail = ""
+        self.render_ollama_status()
+        self.ollama_worker = OllamaHealthWorker(self)
+        self.ollama_worker.result.connect(self.handle_ollama_health_result)
+        self.ollama_worker.finished.connect(self.ollama_health_finished)
+        self.ollama_worker.start()
 
-    def ollama_process_error(self, error):
-        process = getattr(self, "process", None)
-        message = "Ollama process could not be started."
+    def handle_ollama_health_result(self, status, detail):
+        self.ollama_status = status
+        self.ollama_detail = detail
+        self.render_ollama_status()
 
-        if process is not None:
-            try:
-                message = process.errorString() or message
-                if process.state() == QProcess.ProcessState.NotRunning:
-                    self.process = None
-            except RuntimeError:
-                self.process = None
+    def ollama_health_finished(self):
+        self.ollama_worker = None
 
-        self.ollama_label.setText("? OLLAMA: ERROR")
-        self.ollama_label.setStyleSheet(
-            "color: #ff7272; padding: 8px;"
+    def render_ollama_status(self):
+        status_keys = {
+            "checking": "ollama.checking",
+            "online": "ollama.online",
+            "missing": "ollama.model_missing",
+            "offline": "ollama.offline",
+            "error": "ollama.error",
+        }
+        colors = {
+            "checking": "#e8bd63",
+            "online": "#65df9a",
+            "missing": "#e8bd63",
+            "offline": "#ff7272",
+            "error": "#ff7272",
+        }
+        text = self.language_manager.get(
+            status_keys.get(self.ollama_status, "ollama.error")
         )
-        self.ollama_label.setToolTip(str(message))
-
-    def ollama_checked(self, exit_code, exit_status):
-        process = getattr(self, "process", None)
-        output = ""
-        if process is not None:
-            try:
-                output = bytes(process.readAllStandardOutput()).decode(
-                    "utf-8", errors="replace"
-                )
-            except (RuntimeError, AttributeError):
-                output = ""
-
-        self.process = None
-        model_available = ollama_model_available(output)
-
-        if exit_code == 0 and exit_status == QProcess.ExitStatus.NormalExit:
-            if model_available:
-                self.ollama_label.setText("● OLLAMA: ONLINE")
-                self.ollama_label.setStyleSheet(
-                    "color: #65df9a; padding: 8px;"
-                )
-                self.ollama_label.setToolTip(
-                    "Ollama is running and qwen2.5-coder:7b is available."
-                )
-            else:
-                self.ollama_label.setText("● OLLAMA: MODEL MISSING")
-                self.ollama_label.setStyleSheet(
-                    "color: #e8bd63; padding: 8px;"
-                )
-                self.ollama_label.setToolTip(
-                    "Install the model with: ollama pull qwen2.5-coder:7b"
-                )
-        else:
-            self.ollama_label.setText("● OLLAMA: ERROR")
-            self.ollama_label.setStyleSheet("color: #ff7272; padding: 8px;")
+        tooltip_keys = {
+            "online": "ollama.tip.online",
+            "missing": "ollama.tip.missing",
+            "offline": "ollama.tip.offline",
+            "error": "ollama.tip.error",
+        }
+        tooltip = (
+            self.language_manager.get(tooltip_keys[self.ollama_status])
+            if self.ollama_status in tooltip_keys
+            else ""
+        )
+        if self.ollama_status in {"offline", "error"} and self.ollama_detail:
+            tooltip += "\n" + self.ollama_detail
+        self.ollama_label.setText("● " + text)
+        self.ollama_label.setStyleSheet(
+            f"color: {colors.get(self.ollama_status, '#ff7272')}; padding: 8px;"
+        )
+        self.ollama_label.setToolTip(tooltip)
 
 
     def closeEvent(self, event):
@@ -2607,6 +2647,7 @@ class MainWindow(QMainWindow):
             ("AI Team", "team_worker"),
             ("Project export", "team_export_worker"),
             ("AI Chat", "chat_worker"),
+            ("Ollama health check", "ollama_worker"),
         )
 
         for label, attribute in workers:
@@ -2618,16 +2659,6 @@ class MainWindow(QMainWindow):
                     active_tasks.append(label)
             except RuntimeError:
                 continue
-
-        process = getattr(self, "process", None)
-        if process is not None:
-            try:
-                if process.state() != QProcess.ProcessState.NotRunning:
-                    active_tasks.append(
-                        self.language_manager.get("close.ollama_check")
-                    )
-            except RuntimeError:
-                pass
 
         if active_tasks:
             QMessageBox.warning(

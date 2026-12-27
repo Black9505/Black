@@ -37,6 +37,10 @@ python -m unittest discover -s tests -p "test*.py" -v
 python -m compileall -q app tests
 ```
 
+## Сборка EXE
+
+В Build Center можно собрать проект в один EXE-файл. Для таких сборок используйте созданный рядом файл `*_launcher.cmd`: он создаёт `.runtime-temp\<имя-приложения>` рядом с EXE, задаёт `TEMP`/`TMP` и запускает приложение. Папка с приложением должна быть доступна для записи. Это обходит среды Windows, где PyInstaller не может распаковаться в системную временную папку.
+
 ## Основные компоненты
 
 - `app/main.py` — PySide6 desktop-интерфейс.

@@ -415,6 +415,30 @@ class EXEBuilder:
 
         return result
 
+    @staticmethod
+    def _write_runtime_launcher(output_dir, app_name):
+        launcher_path = output_dir / f"{app_name}_launcher.cmd"
+        runtime_temp = (
+            rf"%~dp0.runtime-temp\{app_name}"
+        )
+        content = "\r\n".join((
+            "@echo off",
+            "setlocal",
+            f'set "APP_RUNTIME_TEMP={runtime_temp}"',
+            'if not exist "%APP_RUNTIME_TEMP%\\" mkdir "%APP_RUNTIME_TEMP%" 2>nul',
+            'if not exist "%APP_RUNTIME_TEMP%\\" (',
+            '  echo ERROR: Cannot create runtime temp directory: %APP_RUNTIME_TEMP%',
+            "  exit /b 1",
+            ")",
+            'set "TEMP=%APP_RUNTIME_TEMP%"',
+            'set "TMP=%APP_RUNTIME_TEMP%"',
+            f'start "" /D "%~dp0" "%~dp0{app_name}.exe" %*',
+            "exit /b 0",
+            "",
+        ))
+        launcher_path.write_text(content, encoding="utf-8", newline="")
+        return launcher_path
+
     def build_project(
         self,
         project_name,
@@ -597,6 +621,12 @@ class EXEBuilder:
                 "runtime_diagnostics": self.last_runtime_diagnostics,
                 "log": output
             })
+
+            if success and onefile:
+                launcher_path = self._write_runtime_launcher(
+                    output_dir, name
+                )
+                result["launcher_path"] = str(launcher_path)
 
         except Exception as error:
             result.update({
