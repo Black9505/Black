@@ -1,4 +1,6 @@
-# BLACK AI DEV TEAM
+# Black
+
+## BLACK AI DEV TEAM
 
 Локальное Windows desktop-приложение для генерации, проверки, исправления и сборки Python-проектов с помощью Ollama и PySide6.
 
