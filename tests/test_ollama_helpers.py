@@ -1,0 +1,18 @@
+import unittest
+
+from app.main import ollama_model_available
+
+
+class OllamaModelHelperTests(unittest.TestCase):
+    def test_finds_exact_model_name(self):
+        self.assertTrue(
+            ollama_model_available(
+                "NAME               ID              SIZE\n"
+                "qwen2.5-coder:7b   abc123          4.7 GB\n"
+            )
+        )
+
+    def test_rejects_missing_or_invalid_output(self):
+        self.assertFalse(ollama_model_available("llama3.2:3b"))
+        self.assertFalse(ollama_model_available(None))
+        self.assertFalse(ollama_model_available("qwen2.5-coder:7b", None))
