@@ -97,6 +97,40 @@ class LanguageManager:
             "tests.report": "Отчёт",
             "tests.output": "ВЫВОД",
             "tests.output_truncated": "Вывод сокращён",
+            "tests.confirm_title": "Подтвердите запуск тестов",
+            "tests.confirm_body": (
+                "Тесты проекта {name} выполнят его Python-код в Windows "
+                "Sandbox с отключённой сетью. Запускайте только проекты, "
+                "которым доверяете. Продолжить?"
+            ),
+            "tests.running_title": "Тесты уже выполняются",
+            "tests.running_body": "Дождитесь завершения текущего запуска тестов.",
+            "tests.running_status": "Запуск тестов проекта: {name}",
+            "tests.passed_title": "Тесты завершились",
+            "tests.failed_title": "Тесты обнаружили ошибки",
+            "tests.finished_status": "Тесты {name}: {status}",
+            "tests.failed_status": "Не удалось выполнить тесты проекта: {name}",
+            "tests.error_title": "Ошибка запуска тестов",
+            "tests.environment": "Среда выполнения",
+            "tests.no_tests_title": "Тесты не найдены",
+            "tests.no_tests": "Для проекта {name} не найдены файлы tests/test*.py.",
+            "tests.dependencies_confirm_title": "Подготовить зависимости проекта?",
+            "tests.dependencies_confirm_body": (
+                "Для проекта {name} обнаружен изменённый requirements.txt. "
+                "Разрешить скачать только готовые wheel-пакеты? Установка "
+                "пакетов будет выполнена офлайн внутри Windows Sandbox. "
+                "Исходные архивы и прямые URL блокируются."
+            ),
+            "tests.dependencies_skipped": (
+                "Тесты {name} не запущены: подготовка зависимостей отменена."
+            ),
+            "tests.skipped_status": "Запуск тестов {name} отменён.",
+            "team.create_success_no_tests": (
+                "Проект {name} создан и проверен; тесты не найдены."
+            ),
+            "tests.sandbox_unavailable": (
+                "Windows Sandbox недоступен. Тесты не запускались."
+            ),
 
             "build.title": "Центр сборки",
             "build.button": "СОБРАТЬ EXE",
@@ -363,6 +397,41 @@ class LanguageManager:
             "tests.report": "Report",
             "tests.output": "OUTPUT",
             "tests.output_truncated": "Output truncated",
+            "tests.confirm_title": "Confirm test execution",
+            "tests.confirm_body": (
+                "Tests for {name} will execute its Python code inside Windows "
+                "Sandbox with networking disabled. Run only projects you "
+                "trust. Continue?"
+            ),
+            "tests.running_title": "Tests are already running",
+            "tests.running_body": "Wait for the current test run to finish.",
+            "tests.running_status": "Running tests for project: {name}",
+            "tests.passed_title": "Tests completed",
+            "tests.failed_title": "Tests found errors",
+            "tests.finished_status": "Tests for {name}: {status}",
+            "tests.failed_status": "Could not run tests for project: {name}",
+            "tests.error_title": "Test execution error",
+            "tests.environment": "Execution environment",
+            "tests.no_tests_title": "No tests found",
+            "tests.no_tests": "No tests/test*.py files were found for project {name}.",
+            "tests.dependencies_confirm_title": "Prepare project dependencies?",
+            "tests.dependencies_confirm_body": (
+                "Project {name} has a changed requirements.txt. Allow "
+                "downloading binary wheel packages only? Packages will be "
+                "installed offline inside Windows Sandbox. Source archives "
+                "and direct URLs are blocked."
+            ),
+            "tests.dependencies_skipped": (
+                "Tests for {name} were not run because dependency preparation "
+                "was declined."
+            ),
+            "tests.skipped_status": "Test run for {name} was cancelled.",
+            "team.create_success_no_tests": (
+                "Project {name} was created and checked; no tests were found."
+            ),
+            "tests.sandbox_unavailable": (
+                "Windows Sandbox is unavailable. Tests were not run."
+            ),
 
             "build.title": "Build Center",
             "build.button": "BUILD EXE",

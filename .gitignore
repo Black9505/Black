@@ -22,3 +22,5 @@ data/team_runs/
 data/integration_sandbox/
 message_parts/
 tests/Sandbox*/
+app/core/SandboxStagingNative/bin/
+app/core/SandboxStagingNative/obj/

@@ -1,5 +1,5 @@
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import json
 import html
 import urllib.request
@@ -261,10 +261,18 @@ class TestRunnerWorker(QThread):
     completed = Signal(str, dict, str)
     failed = Signal(str, str)
 
-    def __init__(self, project_name, workspace_root):
+    def __init__(
+        self,
+        project_name,
+        workspace_root,
+        install_dependencies=False,
+        approved_requirements_digest=None,
+    ):
         super().__init__()
         self.project_name = project_name
         self.workspace_root = workspace_root
+        self.install_dependencies = install_dependencies
+        self.approved_requirements_digest = approved_requirements_digest
 
     def run(self):
         try:
@@ -272,11 +280,30 @@ class TestRunnerWorker(QThread):
             if core_path not in sys.path:
                 sys.path.insert(0, core_path)
 
+            from project_environment import ProjectTestEnvironment
             from test_runner import TestRunner
+            from windows_sandbox import WindowsSandboxRunner
 
-            runner = TestRunner(self.workspace_root)
-            result = runner.run_tests(self.project_name, timeout=60)
-            report_path = runner.save_report(self.project_name, result)
+            environment = ProjectTestEnvironment(self.workspace_root)
+            wheelhouse = environment.prepare(
+                self.project_name,
+                install_dependencies=self.install_dependencies,
+                approved_requirements_digest=(
+                    self.approved_requirements_digest
+                ),
+            )
+            runner = WindowsSandboxRunner(
+                self.workspace_root,
+                environment_root=environment.environment_root,
+            )
+            result = runner.run_tests(
+                self.project_name,
+                wheelhouse=wheelhouse,
+            )
+            result["execution_environment"] = "Windows Sandbox"
+            report_path = TestRunner(
+                self.workspace_root
+            ).save_report(self.project_name, result)
 
             self.completed.emit(
                 self.project_name, result, report_path
@@ -1347,7 +1374,31 @@ class MainWindow(QMainWindow):
 
     def run_project_tests(self):
         selected = self.projects_list.selectedItems()
-        if selected and selected[0].text() in self.repair_blocked_projects:
+        if not selected:
+            QMessageBox.warning(
+                self,
+                self.language_manager.get("projects.no_selection_title"),
+                self.language_manager.get("projects.no_selection_body")
+            )
+            return
+
+        self._start_project_tests(selected[0].text())
+
+    @staticmethod
+    def _package_contains_tests(files):
+        for filename in files:
+            path = PurePosixPath(filename)
+            if (
+                len(path.parts) >= 2
+                and path.parts[0].casefold() == "tests"
+                and path.name.casefold().startswith("test")
+                and path.suffix.casefold() == ".py"
+            ):
+                return True
+        return False
+
+    def _start_project_tests(self, name, generated=False):
+        if name in self.repair_blocked_projects:
             QMessageBox.critical(
                 self,
                 self.language_manager.get("repair.critical_title"),
@@ -1364,14 +1415,6 @@ class MainWindow(QMainWindow):
         if self.repair_worker is not None and self.repair_worker.isRunning():
             return
 
-        if not selected:
-            QMessageBox.warning(
-                self,
-                self.language_manager.get("projects.no_selection_title"),
-                self.language_manager.get("projects.no_selection_body")
-            )
-            return
-
         if hasattr(self, "test_worker") and self.test_worker is not None:
             if self.test_worker.isRunning():
                 QMessageBox.information(
@@ -1381,20 +1424,85 @@ class MainWindow(QMainWindow):
                 )
                 return
 
-        name = selected[0].text()
+        from project_environment import (
+            ProjectEnvironmentError,
+            ProjectTestEnvironment,
+        )
+        from test_runner import TestRunner
+
+        try:
+            if not TestRunner(self.projects_root).has_test_files(name):
+                message = self.language_manager.get(
+                    "tests.no_tests"
+                ).format(name=name)
+                self.projects_status.setText(message)
+                if generated:
+                    self.team_status.setText(message)
+                else:
+                    QMessageBox.information(
+                        self,
+                        self.language_manager.get("tests.no_tests_title"),
+                        message,
+                    )
+                return
+
+            environment = ProjectTestEnvironment(self.projects_root)
+            requirements_digest = environment.requirements_signature(name)
+            install_dependencies = environment.dependencies_need_install(name)
+        except (
+            OSError,
+            ValueError,
+            ProjectEnvironmentError,
+        ) as error:
+            QMessageBox.critical(
+                self,
+                self.language_manager.get("tests.error_title"),
+                str(error),
+            )
+            return
 
         answer = QMessageBox.question(
             self,
             self.language_manager.get("tests.confirm_title"),
-            self.language_manager.get("tests.confirm_body").format(
-                name=name
-            ),
+            self.language_manager.get("tests.confirm_body").format(name=name),
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.No
         )
 
         if answer != QMessageBox.Yes:
+            if generated:
+                self.team_status.setText(
+                    self.language_manager.get("tests.skipped_status").format(
+                        name=name
+                    )
+                )
             return
+
+        if install_dependencies:
+            install_answer = QMessageBox.question(
+                self,
+                self.language_manager.get(
+                    "tests.dependencies_confirm_title"
+                ),
+                self.language_manager.get(
+                    "tests.dependencies_confirm_body"
+                ).format(name=name),
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            if install_answer != QMessageBox.Yes:
+                self.projects_status.setText(
+                    self.language_manager.get(
+                        "tests.dependencies_skipped"
+                    ).format(name=name)
+                )
+                if generated:
+                    self.team_status.setText(
+                        self.language_manager.get(
+                            "tests.dependencies_skipped"
+                        ).format(name=name)
+                    )
+                return
 
         self.run_tests_button.setEnabled(False)
         self.projects_status.setText(
@@ -1402,9 +1510,21 @@ class MainWindow(QMainWindow):
                 name=name
             )
         )
+        if generated:
+            self.team_test_project = name
+            self.team_status.setText(
+                self.language_manager.get("tests.running_status").format(
+                    name=name
+                )
+            )
 
         self.test_worker = TestRunnerWorker(
-            name, self.projects_root
+            name,
+            self.projects_root,
+            install_dependencies=install_dependencies,
+            approved_requirements_digest=(
+                requirements_digest if install_dependencies else None
+            ),
         )
         self.test_worker.completed.connect(
             self._on_project_tests_completed
@@ -1422,6 +1542,8 @@ class MainWindow(QMainWindow):
             f"{self.language_manager.get('tests.project')}: {name}\n"
             f"{self.language_manager.get('tests.status')}: {result['status']}\n"
             f"{self.language_manager.get('tests.success')}: {result['success']}\n"
+            f"{self.language_manager.get('tests.environment')}: "
+            f"{result.get('execution_environment', '')}\n"
             f"{self.language_manager.get('tests.report')}: {report_path}\n\n"
             f"{self.language_manager.get('tests.output')}:\n"
             f"{result.get('output', '')}"
@@ -1444,7 +1566,11 @@ class MainWindow(QMainWindow):
         else:
             QMessageBox.warning(
                 self,
-                self.language_manager.get("tests.failed_title"),
+                self.language_manager.get(
+                    "tests.sandbox_unavailable"
+                    if result["status"] == "SANDBOX_UNAVAILABLE"
+                    else "tests.failed_title"
+                ),
                 message
             )
 
@@ -1454,6 +1580,14 @@ class MainWindow(QMainWindow):
                 status=result["status"]
             )
         )
+        if getattr(self, "team_test_project", None) == name:
+            self.team_status.setText(
+                self.language_manager.get("tests.finished_status").format(
+                    name=name,
+                    status=result["status"],
+                )
+            )
+            self.team_test_project = None
 
     def _on_project_tests_error(self, name, error):
         self.projects_status.setText(
@@ -1461,6 +1595,13 @@ class MainWindow(QMainWindow):
                 name=name
             )
         )
+        if getattr(self, "team_test_project", None) == name:
+            self.team_status.setText(
+                self.language_manager.get("tests.failed_status").format(
+                    name=name
+                )
+            )
+            self.team_test_project = None
         QMessageBox.critical(
             self,
             self.language_manager.get("tests.error_title"),
@@ -2006,6 +2147,7 @@ class MainWindow(QMainWindow):
         self.team_worker = None
         self.team_export_worker = None
         self.team_last_results = None
+        self.team_test_project = None
 
     def start_team_task(self):
         task = self.team_task.toPlainText().strip()
@@ -2264,6 +2406,14 @@ class MainWindow(QMainWindow):
                 )
 
             self.refresh_projects()
+            if is_valid and self._package_contains_tests(files):
+                self._start_project_tests(project_name, generated=True)
+            elif is_valid:
+                self.team_status.setText(
+                    self.language_manager.get(
+                        "team.create_success_no_tests"
+                    ).format(name=project_name)
+                )
 
         except Exception as error:
             self.team_project_export_error(str(error))

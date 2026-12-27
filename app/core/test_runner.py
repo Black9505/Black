@@ -1,5 +1,4 @@
 from pathlib import Path
-import subprocess
 import sys
 import re
 import os
@@ -66,153 +65,73 @@ class TestRunner:
 
         return False
 
-    def run_tests(self, project_name, timeout=120):
+    def has_test_files(self, project_name):
         root = self._resolve_project_root(project_name)
-
         if not root.is_dir():
             raise FileNotFoundError(f"Project not found: {root}")
 
         test_dir = root / "tests"
-
         if test_dir.is_symlink() or test_dir.is_junction():
-            return {
-                "success": False,
-                "status": "UNSAFE_TEST_PATH",
-                "return_code": None,
-                "output": "Tests directory cannot be a symlink or junction."
-            }
-
+            raise ValueError(
+                "Tests directory cannot be a symlink or junction."
+            )
         if not test_dir.is_dir():
-            return {
-                "success": False,
-                "status": "NO_TESTS",
-                "return_code": None,
-                "output": "Tests directory not found. Create tests/test_example.py."
-            }
-
+            return False
         if self._contains_link_or_junction(root):
+            raise ValueError(
+                "Test discovery blocked: a symbolic link or junction "
+                "exists in the project."
+            )
+        return any(test_dir.rglob("test*.py"))
+
+    def run_tests(self, project_name, timeout=120):
+        return self._run_windows_sandbox(project_name, timeout)
+
+    def _run_windows_sandbox(self, project_name, timeout):
+        if os.name != "nt":
             return {
                 "success": False,
-                "status": "UNSAFE_PROJECT_PATH",
+                "status": "SANDBOX_UNAVAILABLE",
                 "return_code": None,
-                "output": (
-                    "Test discovery blocked: symbolic link or junction "
-                    "found inside project directory."
-                )
+                "output": "Windows Sandbox is supported only on Windows.",
+                "execution_environment": "Windows Sandbox",
             }
-
-        if self._contains_link_or_junction(test_dir):
-            return {
-                "success": False,
-                "status": "UNSAFE_TEST_PATH",
-                "return_code": None,
-                "output": (
-                    "Test discovery blocked: symbolic link or junction "
-                    "found inside tests directory."
-                )
-            }
-
-        test_files = list(test_dir.rglob("test*.py"))
-
-        if not test_files:
-            return {
-                "success": False,
-                "status": "NO_TESTS",
-                "return_code": None,
-                "output": "No test*.py files found."
-            }
-
-        process = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "unittest",
-                "discover",
-                "-s",
-                str(test_dir),
-                "-p",
-                "test*.py",
-                "-v"
-            ],
-            cwd=str(root),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            errors="replace",
-            shell=False,
-            start_new_session=(os.name != "nt")
-        )
-
         try:
-            stdout, stderr = process.communicate(timeout=timeout)
-
-            output = (stdout or "") + "\n" + (stderr or "")
-
-            return {
-                "success": process.returncode == 0,
-                "status": "PASSED" if process.returncode == 0 else "FAILED",
-                "return_code": process.returncode,
-                "output": output.strip()
-            }
-
-        except subprocess.TimeoutExpired:
-            # Windows: terminate the complete process tree.
-            if os.name == "nt":
-                try:
-                    subprocess.run(
-                        [
-                            "taskkill",
-                            "/PID",
-                            str(process.pid),
-                            "/T",
-                            "/F"
-                        ],
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL,
-                        timeout=5,
-                        check=False,
-                        shell=False
-                    )
-                except (OSError, subprocess.TimeoutExpired):
-                    pass
-
-            # POSIX: terminate the dedicated process group.
-            else:
-                try:
-                    os.killpg(process.pid, 9)
-                except OSError:
-                    pass
-
-            # Fallback if the main process is still alive.
-            if process.poll() is None:
-                try:
-                    process.kill()
-                except OSError:
-                    pass
-
             try:
-                stdout, stderr = process.communicate(timeout=5)
-            except subprocess.TimeoutExpired:
-                try:
-                    process.kill()
-                except OSError:
-                    pass
+                from .project_environment import ProjectTestEnvironment
+                from .windows_sandbox import WindowsSandboxRunner
+            except ImportError:
+                from project_environment import ProjectTestEnvironment
+                from windows_sandbox import WindowsSandboxRunner
 
-                try:
-                    process.wait(timeout=2)
-                except subprocess.TimeoutExpired:
-                    pass
+            if not self.has_test_files(project_name):
+                return {
+                    "success": False,
+                    "status": "NO_TESTS",
+                    "return_code": None,
+                    "output": "No tests/test*.py files found.",
+                    "execution_environment": "Windows Sandbox",
+                }
 
-                stdout = ""
-                stderr = ""
-
-            output = (stdout or "") + "\n" + (stderr or "")
-
+            environment = ProjectTestEnvironment(self.workspace_root)
+            wheelhouse = environment.prepare(
+                project_name,
+                install_dependencies=False,
+            )
+            result = WindowsSandboxRunner(
+                self.workspace_root,
+                environment_root=environment.environment_root,
+                timeout=timeout,
+            ).run_tests(project_name, wheelhouse=wheelhouse)
+            result["execution_environment"] = "Windows Sandbox"
+            return result
+        except (OSError, RuntimeError, ValueError) as error:
             return {
                 "success": False,
-                "status": "TIMEOUT",
+                "status": "SANDBOX_UNAVAILABLE",
                 "return_code": None,
-                "output": output.strip() + "\nTest execution timed out."
+                "output": str(error),
+                "execution_environment": "Windows Sandbox",
             }
 
     def save_report(self, project_name, result):
@@ -227,6 +146,8 @@ class TestRunner:
             "BLACK AI TEST RUNNER",
             "=" * 60,
             f"Project: {project_name}",
+            f"Execution environment: "
+            f"{result.get('execution_environment', 'not recorded')}",
             f"Status: {result['status']}",
             f"Success: {result['success']}",
             "",
