@@ -75,8 +75,8 @@ class OllamaWorker(QThread):
 class OllamaHealthWorker(QThread):
     result = Signal(str, str)
 
-    def __init__(self):
-        super().__init__()
+    def __init__(self, parent=None):
+        super().__init__(parent)
         self._config = load_config()
 
     def run(self):

@@ -4,11 +4,16 @@ from pathlib import Path
 
 if not getattr(sys, "frozen", False):
     APP_ROOT = Path(__file__).resolve().parent.parent
-    # Ensure app/ package is importable.
-    if str(APP_ROOT / "app") not in sys.path:
-        sys.path.insert(0, str(APP_ROOT / "app"))
-
-    import app  # noqa: F401 — sets up sys.path via __init__.py
+    # Ensure app/ and subpackages are importable.
+    _app_dir = APP_ROOT / "app"
+    if str(_app_dir) not in sys.path:
+        sys.path.insert(0, str(_app_dir))
+    _core_dir = _app_dir / "core"
+    if str(_core_dir) not in sys.path:
+        sys.path.insert(0, str(_core_dir))
+    _agents_dir = _app_dir / "agents"
+    if str(_agents_dir) not in sys.path:
+        sys.path.insert(0, str(_agents_dir))
 
     from core.logging_config import setup_logging
     setup_logging()

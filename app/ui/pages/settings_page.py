@@ -3,19 +3,20 @@ from PySide6.QtWidgets import (
     QLabel,
     QComboBox,
     QVBoxLayout,
+    QWidget,
 )
 
 
-class SettingsPage:
+class SettingsPage(QWidget):
     """Settings page — language selection."""
 
     def __init__(self, parent=None, language_manager=None):
-        self.parent = parent
+        super().__init__(parent)
         self.language_manager = language_manager
         self._build_ui()
 
     def _build_ui(self):
-        layout = QVBoxLayout(self.parent)
+        layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
 

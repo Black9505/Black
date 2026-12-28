@@ -15,21 +15,41 @@ if getattr(sys, "frozen", False):
 else:
     APP_ROOT = Path(__file__).resolve().parent.parent
 
-from ..worker.ollama import OllamaWorker, OllamaHealthWorker
-from ..worker.team import TeamWorker
-from ..worker.export import ProjectExportWorker
-from ..worker.test_runner import TestRunnerWorker
-from ..worker.exe_builder import EXEBuilderWorker
-from ..worker.repair import RepairPrepareWorker, RepairApplyWorker
-from ..core.language_manager import LanguageManager
-from ..core.ollama_config import (
-    get_api_url,
-    get_model,
-    get_tags_url,
-    load_config,
-)
-from ..__init__ import __version__
-from ..style import STYLE
+try:
+    from .worker.ollama import OllamaWorker, OllamaHealthWorker
+    from .worker.team import TeamWorker
+    from .worker.export import ProjectExportWorker
+    from .worker.test_runner import TestRunnerWorker
+    from .worker.exe_builder import EXEBuilderWorker
+    from .worker.repair import RepairPrepareWorker, RepairApplyWorker
+    from .core.language_manager import LanguageManager
+    from .core.ollama_config import (
+        get_api_url,
+        get_model,
+        get_tags_url,
+        load_config,
+    )
+    from .__init__ import __version__
+    from .style import STYLE
+except ImportError:
+    _ui_dir = Path(__file__).resolve().parent
+    if str(_ui_dir) not in sys.path:
+        sys.path.insert(0, str(_ui_dir))
+    from worker.ollama import OllamaWorker, OllamaHealthWorker
+    from worker.team import TeamWorker
+    from worker.export import ProjectExportWorker
+    from worker.test_runner import TestRunnerWorker
+    from worker.exe_builder import EXEBuilderWorker
+    from worker.repair import RepairPrepareWorker, RepairApplyWorker
+    from core.language_manager import LanguageManager
+    from core.ollama_config import (
+        get_api_url,
+        get_model,
+        get_tags_url,
+        load_config,
+    )
+    __version__ = "0.1.0"
+    from style import STYLE
 
 logger = logging.getLogger(__name__)
 class MainWindow(QMainWindow):
@@ -284,12 +304,16 @@ class MainWindow(QMainWindow):
 
             if name == "AI Team":
                 from .pages.team_page import TeamPage
-                team_page = TeamPage(parent=page_layout, language_manager=self.language_manager)
+                team_widget = QWidget()
+                page_layout.addWidget(team_widget)
+                team_page = TeamPage(parent=team_widget, language_manager=self.language_manager)
                 continue
 
             if name == "Build Center":
                 from .pages.build_page import BuildPage
-                build_page = BuildPage(parent=page_layout, language_manager=self.language_manager)
+                build_widget = QWidget()
+                page_layout.addWidget(build_widget)
+                build_page = BuildPage(parent=build_widget, language_manager=self.language_manager, app_root=APP_ROOT)
                 continue
 
             if name == "Projects":
@@ -298,7 +322,9 @@ class MainWindow(QMainWindow):
 
             if name == "Settings":
                 from .pages.settings_page import SettingsPage
-                settings_page = SettingsPage(parent=page_layout, language_manager=self.language_manager)
+                settings_widget = QWidget()
+                page_layout.addWidget(settings_widget)
+                settings_page = SettingsPage(parent=settings_widget, language_manager=self.language_manager)
                 continue
 
             module_card = self.card(
@@ -316,7 +342,10 @@ class MainWindow(QMainWindow):
 
 
     def create_projects_page(self, layout):
-        from ..core.project_builder import ProjectBuilder
+        try:
+            from .core.project_builder import ProjectBuilder
+        except ImportError:
+            from core.project_builder import ProjectBuilder
 
         self.projects_root = APP_ROOT / "projects"
         self.project_builder = ProjectBuilder(
@@ -717,11 +746,18 @@ class MainWindow(QMainWindow):
                 )
                 return
 
-        from ..core.project_environment import (
-            ProjectEnvironmentError,
-            ProjectTestEnvironment,
-        )
-        from ..core.test_runner import TestRunner
+        try:
+            from .core.project_environment import (
+                ProjectEnvironmentError,
+                ProjectTestEnvironment,
+            )
+            from .core.test_runner import TestRunner
+        except ImportError:
+            from core.project_environment import (
+                ProjectEnvironmentError,
+                ProjectTestEnvironment,
+            )
+            from core.test_runner import TestRunner
 
         try:
             if not TestRunner(self.projects_root).has_test_files(name):
@@ -1246,7 +1282,9 @@ class MainWindow(QMainWindow):
         name = selected[0].text()
 
         try:
-            from ..core.code_validator import CodeValidator
+            from .core.code_validator import CodeValidator
+        except ImportError:
+            from core.code_validator import CodeValidator
 
             validator = CodeValidator(self.projects_root)
             result = validator.validate_project(name)

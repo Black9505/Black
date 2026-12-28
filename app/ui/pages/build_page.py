@@ -15,22 +15,24 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTextEdit,
     QVBoxLayout,
+    QWidget,
 )
 
 from PySide6.QtCore import QUrl
 
 
-class BuildPage:
+class BuildPage(QWidget):
     """Build Center page — creates and manages EXE builds."""
 
-    def __init__(self, parent=None, language_manager=None):
-        self.parent = parent
+    def __init__(self, parent=None, language_manager=None, app_root=None):
+        super().__init__(parent)
         self.language_manager = language_manager
+        self.app_root = app_root
         self.build_output_path = None
         self._build_ui()
 
     def _build_ui(self):
-        layout = QVBoxLayout(self.parent)
+        layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
 
@@ -48,7 +50,6 @@ class BuildPage:
 
         self.build_project_combo = QListWidget()
         self.build_project_combo.setMinimumHeight(38)
-        self._populate_projects()
         layout.addWidget(self.build_project_combo)
 
         self.build_refresh_button = QPushButton(
@@ -140,12 +141,11 @@ class BuildPage:
         self.build_log.setMinimumHeight(220)
         layout.addWidget(self.build_log)
 
+        self._populate_projects()
         layout.addStretch()
 
     def _populate_projects(self):
-        from app.main import APP_ROOT
-
-        projects_dir = APP_ROOT / "projects"
+        projects_dir = (self.app_root or Path(__file__).resolve().parent.parent.parent) / "projects"
         self.build_project_combo.clear()
 
         if projects_dir.exists():
