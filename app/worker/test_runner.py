@@ -1,6 +1,5 @@
 """Test runner worker — runs tests in Windows Sandbox."""
 import logging
-import sys
 from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 

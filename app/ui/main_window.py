@@ -15,11 +15,6 @@ if getattr(sys, "frozen", False):
 else:
     APP_ROOT = Path(__file__).resolve().parent.parent
 
-# Ensure app/ is importable for worker modules.
-_app_dir = APP_ROOT / "app"
-if str(_app_dir) not in sys.path:
-    sys.path.insert(0, str(_app_dir))
-
 from worker.ollama import OllamaWorker, OllamaHealthWorker
 from worker.team import TeamWorker
 from worker.export import ProjectExportWorker
@@ -38,87 +33,9 @@ from ollama_config import (
     load_config,
 )
 
-logger = logging.getLogger(__name__)
+from ..style import STYLE
 
-STYLE = """
-QMainWindow, QWidget {
-    background: #0b0e14;
-    color: #e8edf7;
-    font-family: Segoe UI;
-    font-size: 10pt;
-}
-QFrame#Sidebar {
-    background: #101520;
-    border-right: 1px solid #202a3a;
-}
-QLabel#Logo {
-    color: #62d6ff;
-    font-size: 19pt;
-    font-weight: 800;
-}
-QLabel#Subtitle {
-    color: #75849b;
-    font-size: 8pt;
-    letter-spacing: 2px;
-}
-QPushButton#Nav {
-    background: transparent;
-    color: #9ba9bd;
-    border: none;
-    text-align: left;
-    padding: 12px 15px;
-    border-radius: 8px;
-}
-QPushButton#Nav:hover {
-    background: #1a2637;
-    color: white;
-}
-QPushButton#Nav:checked {
-    background: #17344a;
-    color: #65d8ff;
-    border-left: 3px solid #36c8ff;
-}
-QFrame#Panel, QFrame#Card {
-    background: #111925;
-    border: 1px solid #253246;
-    border-radius: 12px;
-}
-QLabel#PageTitle {
-    font-size: 23pt;
-    font-weight: 700;
-    color: #f2f6ff;
-}
-QLabel#Muted {
-    color: #8190a6;
-}
-QPushButton#Action {
-    background: #087eaa;
-    color: white;
-    border: none;
-    border-radius: 8px;
-    padding: 10px 18px;
-    font-weight: 700;
-}
-QPushButton#Action:hover {
-    background: #109dcc;
-}
-QLineEdit, QTextEdit {
-    background: #0b111b;
-    border: 1px solid #2a3a50;
-    border-radius: 8px;
-    padding: 10px;
-    color: #edf5ff;
-    selection-background-color: #087eaa;
-}
-QScrollBar:vertical {
-    background: #101520;
-    width: 8px;
-}
-QScrollBar::handle:vertical {
-    background: #34445b;
-    border-radius: 4px;
-}
-"""
+logger = logging.getLogger(__name__)
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -370,11 +287,13 @@ class MainWindow(QMainWindow):
             page_layout = self.make_page(name, description)
 
             if name == "AI Team":
-                self.create_team_page(page_layout)
+                from .pages.team_page import TeamPage
+                team_page = TeamPage(parent=page_layout, language_manager=self.language_manager)
                 continue
 
             if name == "Build Center":
-                self.create_build_center_page(page_layout)
+                from .pages.build_page import BuildPage
+                build_page = BuildPage(parent=page_layout, language_manager=self.language_manager)
                 continue
 
             if name == "Projects":
@@ -382,7 +301,8 @@ class MainWindow(QMainWindow):
                 continue
 
             if name == "Settings":
-                self.create_settings_page(page_layout)
+                from .pages.settings_page import SettingsPage
+                settings_page = SettingsPage(parent=page_layout, language_manager=self.language_manager)
                 continue
 
             module_card = self.card(
@@ -398,373 +318,6 @@ class MainWindow(QMainWindow):
 
 
 
-
-    def create_build_center_page(self, layout):
-        from pathlib import Path
-
-        self.build_project_combo = QComboBox()
-        self.build_project_combo.setMinimumHeight(38)
-
-        self.build_refresh_button = QPushButton(self.language_manager.get("build.refresh"))
-        self.build_refresh_button.clicked.connect(self.refresh_build_projects)
-
-        self.build_entry_input = QLineEdit("main.py")
-        self.build_entry_input.setMinimumHeight(38)
-
-        self.build_app_name_input = QLineEdit()
-        self.build_app_name_input.setPlaceholderText(self.language_manager.get("build.app_name_placeholder"))
-        self.build_app_name_input.setMinimumHeight(38)
-
-        self.build_icon_input = QLineEdit()
-        self.build_icon_input.setReadOnly(True)
-        self.build_icon_input.setPlaceholderText(self.language_manager.get("build.icon_placeholder"))
-
-        self.build_icon_button = QPushButton(self.language_manager.get("build.select_icon"))
-        self.build_icon_button.clicked.connect(self.select_build_icon)
-
-        self.build_onefile_checkbox = QCheckBox(self.language_manager.get("build.onefile"))
-        self.build_onefile_checkbox.setChecked(True)
-
-        self.build_windowed_checkbox = QCheckBox(self.language_manager.get("build.windowed"))
-        self.build_windowed_checkbox.setChecked(True)
-
-        self.exe_build_button = QPushButton(self.language_manager.get("build.button"))
-        self.exe_build_button.setMinimumHeight(48)
-        self.exe_build_button.clicked.connect(self.start_exe_build)
-
-        self.build_open_folder_button = QPushButton(self.language_manager.get("build.open_folder"))
-        self.build_open_folder_button.setEnabled(False)
-        self.build_open_folder_button.clicked.connect(self.open_build_output_folder)
-
-        self.build_status_label = QLabel(self.language_manager.get("build.ready"))
-        self.build_log = QTextEdit()
-        self.build_log.setReadOnly(True)
-        self.build_log.setMinimumHeight(220)
-
-        self.build_full_log_button = QPushButton(
-            self.language_manager.get("build.full_log")
-        )
-        self.build_full_log_button.clicked.connect(self.open_build_log_dialog)
-
-        build_center_card = self.card(
-            self.language_manager.get("build.center_title"),
-            self.language_manager.get("build.center_card")
-        )
-        build_center_labels = build_center_card.findChildren(QLabel)
-        self.build_center_card_labels = build_center_labels
-        layout.addWidget(build_center_card)
-
-        layout.addWidget(self.build_project_label)
-        layout.addWidget(self.build_project_combo)
-        layout.addWidget(self.build_refresh_button)
-
-        layout.addWidget(self.build_entry_label)
-        layout.addWidget(self.build_entry_input)
-
-        layout.addWidget(self.build_app_name_label)
-        layout.addWidget(self.build_app_name_input)
-
-        layout.addWidget(self.build_icon_label)
-        icon_row = QHBoxLayout()
-        icon_row.addWidget(self.build_icon_input)
-        icon_row.addWidget(self.build_icon_button)
-        layout.addLayout(icon_row)
-
-        layout.addWidget(self.build_onefile_checkbox)
-        layout.addWidget(self.build_windowed_checkbox)
-        layout.addWidget(self.exe_build_button)
-        layout.addWidget(self.build_open_folder_button)
-        layout.addWidget(self.build_status_label)
-        layout.addWidget(self.build_log_label)
-        layout.addWidget(self.build_full_log_button)
-        layout.addWidget(self.build_log)
-
-        self.build_project_combo.currentTextChanged.connect(
-            self.update_build_app_name
-        )
-        self.refresh_build_projects()
-
-    def refresh_build_projects(self):
-        from pathlib import Path
-
-        projects_dir = APP_ROOT / "projects"
-        self.build_project_combo.clear()
-
-        if projects_dir.exists():
-            names = sorted(
-                p.name for p in projects_dir.iterdir()
-                if (
-                    p.is_dir()
-                    and not p.is_symlink()
-                    and not p.is_junction()
-                )
-            )
-            self.build_project_combo.addItems(names)
-
-        if self.build_project_combo.count() == 0:
-            self.build_status_label.setText(
-                self.language_manager.get("build.no_projects")
-            )
-        else:
-            self.build_status_label.setText(
-                self.language_manager.get("build.projects_found").format(
-                    count=self.build_project_combo.count()
-                )
-            )
-
-    def update_build_app_name(self, project_name):
-        if project_name:
-            self.build_app_name_input.setText(project_name)
-
-    def select_build_icon(self):
-        path, _ = QFileDialog.getOpenFileName(
-            self,
-            self.language_manager.get("build.select_icon_dialog"),
-            "",
-            "Icon files (*.ico)"
-        )
-        if path:
-            self.build_icon_input.setText(path)
-
-    def start_exe_build(self):
-        project_name = self.build_project_combo.currentText().strip()
-        entry_file = self.build_entry_input.text().strip()
-        app_name = self.build_app_name_input.text().strip()
-        icon_path = self.build_icon_input.text().strip()
-
-        if not project_name:
-            QMessageBox.warning(
-                self,
-                self.language_manager.get("build.title"),
-                self.language_manager.get("build.select_project_warning")
-            )
-            return
-
-        if not entry_file:
-            QMessageBox.warning(
-                self,
-                self.language_manager.get("build.title"),
-                self.language_manager.get("build.entry_warning")
-            )
-            return
-
-        answer = QMessageBox.warning(
-            self,
-            self.language_manager.get("build.confirm_title"),
-            self.language_manager.get("build.confirm_body").format(
-                project=project_name,
-                entry=entry_file
-            ),
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No
-        )
-        if answer != QMessageBox.Yes:
-            return
-
-        if self.exe_build_worker is not None and self.exe_build_worker.isRunning():
-            QMessageBox.information(
-                self,
-                self.language_manager.get("build.title"),
-                self.language_manager.get("build.already_running")
-            )
-            return
-
-        from project_environment import (
-            ProjectEnvironmentError,
-            ProjectTestEnvironment,
-        )
-
-        try:
-            environment = ProjectTestEnvironment(self.projects_root)
-            requirements_digest = environment.requirements_signature(
-                project_name,
-                include_build_tool=True,
-            )
-            install_dependencies = environment.dependencies_need_install(
-                project_name,
-                include_build_tool=True,
-            )
-        except (OSError, ValueError, ProjectEnvironmentError) as error:
-            QMessageBox.critical(
-                self,
-                self.language_manager.get("build.failed_title"),
-                str(error),
-            )
-            return
-
-        if install_dependencies:
-            dependency_answer = QMessageBox.question(
-                self,
-                self.language_manager.get(
-                    "build.dependencies_confirm_title"
-                ),
-                self.language_manager.get(
-                    "build.dependencies_confirm_body"
-                ).format(project=project_name),
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No,
-            )
-            if dependency_answer != QMessageBox.Yes:
-                self.build_status_label.setText(
-                    self.language_manager.get(
-                        "build.dependencies_skipped"
-                    )
-                )
-                return
-
-        self.exe_build_button.setEnabled(False)
-        self.build_open_folder_button.setEnabled(False)
-        self.build_status_label.setText(
-            self.language_manager.get("build.building")
-        )
-        self.build_log.clear()
-        self.build_log.append(
-            self.language_manager.get("build.starting")
-        )
-        self.build_log.append(f"Project: {project_name}")
-
-        self.exe_build_worker = EXEBuilderWorker(
-            project_name=project_name,
-            entry_file=entry_file,
-            app_name=app_name,
-            onefile=self.build_onefile_checkbox.isChecked(),
-            windowed=self.build_windowed_checkbox.isChecked(),
-            icon_path=icon_path,
-            install_dependencies=install_dependencies,
-            approved_requirements_digest=(
-                requirements_digest if install_dependencies else None
-            ),
-        )
-        self.exe_build_worker.build_completed.connect(
-            self.on_exe_build_completed
-        )
-        self.exe_build_worker.finished.connect(
-            self.on_exe_build_finished
-        )
-        self.exe_build_worker.start()
-
-    def on_exe_build_completed(self, result):
-        log_text = result.get("log", "")
-        if log_text:
-            self.build_log.setPlainText(str(log_text))
-
-        if result.get("success"):
-            self.build_output_path = result.get("output_dir")
-            exe_path = result.get("exe_path", "")
-            self.build_status_label.setText(
-                self.language_manager.get("build.success_status")
-            )
-            self.build_log.append(
-                "\n" + self.language_manager.get("build.success_status")
-            )
-            self.build_log.append(f"EXE: {exe_path}")
-            self.build_log.append(
-                f"OUTPUT: {self.build_output_path}"
-            )
-            self.build_open_folder_button.setEnabled(
-                bool(self.build_output_path)
-            )
-            QMessageBox.information(
-                self,
-                self.language_manager.get("build.completed_title"),
-                self.language_manager.get("build.completed_body").format(
-                    path=exe_path
-                )
-            )
-        else:
-            self.build_status_label.setText(
-                self.language_manager.get("build.failed_status")
-            )
-            error = result.get("error") or self.language_manager.get(
-                "build.unknown_error"
-            )
-            self.build_log.append(
-                f"\n{self.language_manager.get('build.failed_status')}: {error}"
-            )
-            QMessageBox.critical(
-                self,
-                self.language_manager.get("build.failed_title"),
-                str(error)
-            )
-
-    def on_exe_build_finished(self):
-        self.exe_build_button.setEnabled(True)
-        self.exe_build_worker = None
-
-    def open_build_log_dialog(self):
-        dialog = QDialog(self)
-        dialog.setWindowTitle(
-            self.language_manager.get("build.full_log_title")
-        )
-        dialog.resize(1100, 750)
-        dialog.setMinimumSize(700, 450)
-
-        layout = QVBoxLayout(dialog)
-        viewer = QTextEdit(dialog)
-        viewer.setReadOnly(True)
-        viewer.setPlainText(self.build_log.toPlainText())
-        layout.addWidget(viewer, 1)
-
-        buttons = QHBoxLayout()
-        copy_button = QPushButton(
-            self.language_manager.get("build.log_copy")
-        )
-        save_button = QPushButton(
-            self.language_manager.get("common.save")
-        )
-        close_button = QPushButton(
-            self.language_manager.get("common.close")
-        )
-
-        copy_button.clicked.connect(
-            lambda: QApplication.clipboard().setText(viewer.toPlainText())
-        )
-
-        def save_log():
-            path, _ = QFileDialog.getSaveFileName(
-                dialog,
-                self.language_manager.get("build.log_save"),
-                "build_log.txt",
-                "Text files (*.txt);;All files (*)"
-            )
-            if not path:
-                return
-            try:
-                Path(path).write_text(viewer.toPlainText(), encoding="utf-8")
-                QMessageBox.information(
-                    dialog,
-                    self.language_manager.get("build.log_saved_title"),
-                    f"{self.language_manager.get('build.log_saved_body')} {path}"
-                )
-            except Exception as error:
-                QMessageBox.critical(
-                    dialog,
-                    self.language_manager.get("build.log_save_error"),
-                    str(error)
-                )
-
-        save_button.clicked.connect(save_log)
-        close_button.clicked.connect(dialog.accept)
-        buttons.addWidget(copy_button)
-        buttons.addWidget(save_button)
-        buttons.addStretch()
-        buttons.addWidget(close_button)
-        layout.addLayout(buttons)
-        dialog.exec()
-
-    def open_build_output_folder(self):
-        from pathlib import Path
-
-        if self.build_output_path:
-            path = Path(self.build_output_path)
-            if path.exists():
-                QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
-            else:
-                QMessageBox.warning(
-                    self,
-                    self.language_manager.get("build.title"),
-                    self.language_manager.get("build.output_missing")
-                )
 
     def create_projects_page(self, layout):
         import sys
@@ -1837,386 +1390,7 @@ class MainWindow(QMainWindow):
             )
 
 
-    def create_team_page(self, layout):
-        self.team_intro = QLabel(
-            "Четыре локальных AI-специалиста работают над одной задачей."
-        )
-        self.team_intro.setObjectName("Muted")
-        layout.addWidget(self.team_intro)
-
-        self.team_task_label = QLabel("AI TEAM TASK")
-        layout.addWidget(self.team_task_label)
-
-        self.team_task = QTextEdit()
-        self.team_task.setPlaceholderText(
-            "Опиши программу или задачу, которую должна выполнить команда..."
-        )
-        self.team_task.setMaximumHeight(130)
-        layout.addWidget(self.team_task)
-
-        controls = QHBoxLayout()
-
-        self.team_start_button = QPushButton("ЗАПУСТИТЬ AI TEAM")
-        self.team_start_button.setObjectName("Action")
-        self.team_start_button.clicked.connect(self.start_team_task)
-
-        controls.addWidget(self.team_start_button)
-
-        self.team_create_project_button = QPushButton(
-            "СОЗДАТЬ ПРОЕКТ ИЗ AI TEAM"
-        )
-        self.team_create_project_button.setObjectName("Action")
-        self.team_create_project_button.setEnabled(False)
-        self.team_create_project_button.clicked.connect(
-            self.start_team_project_export
-        )
-        controls.addWidget(self.team_create_project_button)
-
-        self.team_status = QLabel("Ожидание задачи")
-        self.team_status.setObjectName("Muted")
-        controls.addWidget(self.team_status, 1)
-
-        layout.addLayout(controls)
-
-        self.team_tabs = QTabWidget()
-        self.team_outputs = {}
-        self.team_role_tabs = {}
-
-        for role in ("ARCHITECT", "CODER", "REVIEWER", "DEBUGGER"):
-            output = QTextEdit()
-            output.setReadOnly(True)
-            output.setPlaceholderText(
-                "Результат специалиста появится здесь."
-            )
-            self.team_outputs[role] = output
-            self.team_role_tabs[role] = self.team_tabs.addTab(output, role)
-
-        layout.addWidget(self.team_tabs, 1)
-        self.team_worker = None
-        self.team_export_worker = None
-        self.team_last_results = None
-        self.team_test_project = None
-
-    def start_team_task(self):
-        task = self.team_task.toPlainText().strip()
-
-        if not task:
-            self.team_status.setText(self.language_manager.get("team.enter_task"))
-            return
-
-        if self.team_worker is not None and self.team_worker.isRunning():
-            return
-
-        self.team_last_results = None
-        self.team_create_project_button.setEnabled(False)
-
-        for output in self.team_outputs.values():
-            output.clear()
-
-        self.team_start_button.setEnabled(False)
-        self.team_status.setText(self.language_manager.get("team.starting"))
-
-        self.team_worker = TeamWorker(task)
-        self.team_worker.step.connect(self.team_step_update)
-        self.team_worker.team_result.connect(self.team_result_ready)
-        self.team_worker.team_error.connect(self.team_error)
-        self.team_worker.finished.connect(self.team_worker_finished)
-
-        self.team_worker.start()
-
-    def team_worker_finished(self):
-        self.team_worker = None
-        self.team_start_button.setEnabled(True)
-
-        results = self.team_last_results
-        can_export = (
-            isinstance(results, dict)
-            and bool(results.get("DEBUGGER") or results.get("CODER"))
-        )
-        self.team_create_project_button.setEnabled(can_export)
-
-    def team_step_update(self, role, status):
-        self.team_status.setText(f"{role}: {status}")
-
-    def team_result_ready(self, results):
-        self.team_last_results = results
-        for role, answer in results.items():
-            if role in self.team_outputs:
-                self.team_outputs[role].setPlainText(answer)
-
-        try:
-            from datetime import datetime
-
-            folder = APP_ROOT / "data" / "team_runs"
-            folder.mkdir(parents=True, exist_ok=True)
-
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-            filename = f"team_{timestamp}.txt"
-            report = folder / filename
-
-            with report.open("x", encoding="utf-8") as file:
-                for role, answer in results.items():
-                    file.write("=" * 60 + "\n")
-                    file.write(str(role) + "\n")
-                    file.write("=" * 60 + "\n")
-                    file.write(str(answer) + "\n\n")
-
-            self.team_status.setText(self.language_manager.get("team.completed").format(name=report.name))
-
-        except Exception as error:
-            self.team_status.setText(self.language_manager.get("team.save_error").format(error=str(error)))
-
-        self.team_tabs.setCurrentIndex(3)
-
-    def team_error(self, error):
-        self.team_last_results = None
-        self.team_create_project_button.setEnabled(False)
-        self.team_status.setText(self.language_manager.get("team.error").format(error=error))
-
-
-
-    def start_team_project_export(self):
-        task = self.team_task.toPlainText().strip()
-        results = self.team_last_results or {}
-
-        if not task or not results:
-            self.team_status.setText(
-                self.language_manager.get("team.export_no_result")
-            )
-            return
-
-        if self.team_worker is not None and self.team_worker.isRunning():
-            return
-
-        if (
-            self.team_export_worker is not None
-            and self.team_export_worker.isRunning()
-        ):
-            return
-
-        final_answer = (
-            results.get("DEBUGGER")
-            or results.get("CODER")
-            or ""
-        )
-
-        if not final_answer.strip():
-            self.team_status.setText(
-                self.language_manager.get("team.export_no_result")
-            )
-            return
-
-        self.team_create_project_button.setEnabled(False)
-        self.team_status.setText(
-            self.language_manager.get("team.export_starting")
-        )
-
-        self.team_export_worker = ProjectExportWorker(
-            task, final_answer
-        )
-        self.team_export_worker.package_ready.connect(
-            self.team_project_package_ready
-        )
-        self.team_export_worker.export_error.connect(
-            self.team_project_export_error
-        )
-        self.team_export_worker.finished.connect(
-            self.team_export_worker_finished
-        )
-        self.team_export_worker.start()
-
-    def team_export_worker_finished(self):
-        self.team_export_worker = None
-        results = self.team_last_results
-        can_export = (
-            isinstance(results, dict)
-            and bool(results.get("DEBUGGER") or results.get("CODER"))
-        )
-        self.team_create_project_button.setEnabled(can_export)
-
-    def team_project_package_ready(self, package):
-        project_name = package.get("project_name", "")
-        files = package.get("files", {})
-
-        if not project_name or not isinstance(files, dict) or not files:
-            self.team_project_export_error(
-                self.language_manager.get("team.export_invalid_package")
-            )
-            return
-
-        file_list = "\n".join(
-            f"• {name}" for name in files.keys()
-        )
-
-        preview = self.language_manager.get(
-            "team.preview_body"
-        ).format(
-            name=project_name,
-            count=len(files),
-            files=file_list
-        )
-
-        answer = QMessageBox.question(
-            self,
-            self.language_manager.get("team.preview_title"),
-            preview,
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No
-        )
-
-        if answer != QMessageBox.Yes:
-            self.team_status.setText(
-                self.language_manager.get("team.export_cancelled")
-            )
-            return
-
-        try:
-            # Validate the generated package before creating project files.
-            agents_path = str(Path(__file__).resolve().parent / "agents")
-            if agents_path not in sys.path:
-                sys.path.insert(0, agents_path)
-
-            from architecture_validator import (
-                ArchitectureValidator,
-                ArchitectureValidationError
-            )
-
-            try:
-                ArchitectureValidator().validate(files)
-            except ArchitectureValidationError as error:
-                self.team_project_export_error(
-                    "Project package failed architecture validation. "
-                    "No project was created.\n\n" + str(error)
-                )
-                return
-
-            created = self.project_builder.create_project(
-                project_name,
-                files
-            )
-
-            validation = self.project_builder.validate_project(
-                project_name
-            )
-
-            report_path = self.project_builder.save_report(
-                project_name,
-                validation
-            )
-
-            errors = validation.get("errors", [])
-            is_valid = validation.get(
-                "success",
-                not bool(errors)
-            )
-
-            if is_valid:
-                self.team_status.setText(
-                    self.language_manager.get(
-                        "team.create_success"
-                    ).format(name=project_name)
-                )
-
-                QMessageBox.information(
-                    self,
-                    self.language_manager.get("team.create_title"),
-                    self.language_manager.get(
-                        "team.create_success_body"
-                    ).format(
-                        name=project_name,
-                        path=created["path"],
-                        report=report_path
-                    )
-                )
-            else:
-                error_text = "\n".join(
-                    str(item) for item in errors
-                )
-
-                QMessageBox.warning(
-                    self,
-                    self.language_manager.get(
-                        "team.create_validation_title"
-                    ),
-                    self.language_manager.get(
-                        "team.create_validation_body"
-                    ).format(
-                        name=project_name,
-                        errors=error_text or "Unknown validation error",
-                        report=report_path
-                    )
-                )
-
-                self.team_status.setText(
-                    self.language_manager.get(
-                        "team.create_validation_failed"
-                    ).format(name=project_name)
-                )
-
-            self.refresh_projects()
-            if is_valid and self._package_contains_tests(files):
-                self._start_project_tests(project_name, generated=True)
-            elif is_valid:
-                self.team_status.setText(
-                    self.language_manager.get(
-                        "team.create_success_no_tests"
-                    ).format(name=project_name)
-                )
-
-        except Exception as error:
-            self.team_project_export_error(str(error))
-
-    def team_project_export_error(self, error):
-        self.team_status.setText(
-            self.language_manager.get(
-                "team.export_error"
-            ).format(error=str(error))
-        )
-
-        QMessageBox.warning(
-            self,
-            self.language_manager.get("common.error"),
-            str(error)
-        )
-
-    def create_settings_page(self, layout):
-        self.settings_language_label = QLabel()
-        self.settings_language_label.setObjectName("PageTitle")
-        layout.addWidget(self.settings_language_label)
-
-        self.language_combo = QComboBox()
-        self.language_combo.setMinimumWidth(240)
-        self.language_combo.addItem("Русский", "ru")
-        self.language_combo.addItem("English", "en")
-        self.language_combo.currentIndexChanged.connect(
-            self.change_language
-        )
-        layout.addWidget(self.language_combo)
-
-        self.settings_status = QLabel("")
-        self.settings_status.setObjectName("Muted")
-        layout.addWidget(self.settings_status)
-        layout.addStretch()
-
-    def change_language(self, index):
-        if not hasattr(self, "language_combo"):
-            return
-
-        language = self.language_combo.itemData(index)
-        if not language:
-            return
-
-        try:
-            self.language_manager.set_language(language)
-            self.retranslate_ui(show_saved=True)
-        except Exception as error:
-            QMessageBox.critical(
-                self,
-                self.language_manager.get("common.error"),
-                str(error)
-            )
-
-    def retranslate_ui(self, show_saved=False):
+    def create_projects_page(self, layout):
         manager = self.language_manager
 
         if hasattr(self, "subtitle"):
@@ -2437,6 +1611,255 @@ class MainWindow(QMainWindow):
                 if not output.toPlainText():
                     output.setPlaceholderText(manager.get("team.output_placeholder"))
 
+    def create_projects_page(self, layout):
+        import sys
+        core_path = str(Path(__file__).resolve().parent / 'core')
+        if core_path not in sys.path:
+            sys.path.insert(0, core_path)
+        from project_builder import ProjectBuilder
+
+        self.projects_root = APP_ROOT / "projects"
+        self.project_builder = ProjectBuilder(
+            workspace_root=self.projects_root
+        )
+        self.staged_project_files = {}
+
+        self.projects_intro = QLabel(
+            "Create projects, add source files and validate Python syntax."
+        )
+        self.projects_intro.setObjectName("Muted")
+        layout.addWidget(self.projects_intro)
+
+        self.project_name_label = QLabel("PROJECT NAME")
+        layout.addWidget(self.project_name_label)
+        self.project_name_input = QLineEdit()
+        self.project_name_input.setPlaceholderText("Example: MY_NEW_APP")
+        layout.addWidget(self.project_name_input)
+
+        self.project_filename_label = QLabel("FILE NAME")
+        layout.addWidget(self.project_filename_label)
+        self.project_file_input = QLineEdit("main.py")
+        self.project_file_input.setPlaceholderText("main.py")
+        layout.addWidget(self.project_file_input)
+
+        self.project_content_label = QLabel("FILE CONTENT")
+        layout.addWidget(self.project_content_label)
+        self.project_file_content = QTextEdit()
+        self.project_file_content.setPlaceholderText(
+            "Write or paste the source code for this file..."
+        )
+        self.project_file_content.setMinimumHeight(150)
+        layout.addWidget(self.project_file_content)
+
+        staged_row = QHBoxLayout()
+        self.staged_files_label = QLabel("FILES TO CREATE")
+        staged_row.addWidget(self.staged_files_label)
+        staged_row.addStretch()
+
+        self.add_project_file_button = QPushButton("ADD FILE")
+        self.add_project_file_button.setObjectName("Action")
+        self.add_project_file_button.clicked.connect(self.add_project_file)
+        staged_row.addWidget(self.add_project_file_button)
+        layout.addLayout(staged_row)
+
+        self.staged_files_list = QListWidget()
+        self.staged_files_list.setMaximumHeight(100)
+        layout.addWidget(self.staged_files_list)
+
+        self.create_project_button = QPushButton("CREATE PROJECT")
+        self.create_project_button.setObjectName("Action")
+        self.create_project_button.clicked.connect(self.create_project_from_ui)
+        layout.addWidget(self.create_project_button)
+
+        self.existing_projects_label = QLabel("EXISTING PROJECTS")
+        layout.addWidget(self.existing_projects_label)
+
+        projects_row = QHBoxLayout()
+
+        self.projects_list = QListWidget()
+        self.projects_list.setMinimumHeight(180)
+        self.projects_list.setMinimumWidth(250)
+        self.projects_list.itemSelectionChanged.connect(
+            self.show_selected_project
+        )
+        projects_row.addWidget(self.projects_list, 1)
+
+        self.project_details = QTextEdit()
+        self.project_details.setMinimumHeight(180)
+        self.project_details.setReadOnly(True)
+        self.project_details.setPlaceholderText(
+            "Select a project to inspect its files."
+        )
+        projects_row.addWidget(self.project_details, 2)
+
+        layout.addLayout(projects_row, 1)
+
+        actions = QHBoxLayout()
+
+        self.projects_refresh_button = QPushButton("REFRESH")
+        self.projects_refresh_button.clicked.connect(self.refresh_projects)
+
+        self.projects_validate_button = QPushButton("VALIDATE SELECTED")
+        self.projects_validate_button.setObjectName("Action")
+        self.projects_validate_button.clicked.connect(self.validate_selected_project)
+
+        self.projects_quality_button = QPushButton("CODE QUALITY CHECK")
+        self.projects_quality_button.setObjectName("Action")
+        self.projects_quality_button.clicked.connect(self.run_code_quality_check)
+
+        self.run_tests_button = QPushButton("RUN TESTS")
+        self.run_tests_button.setObjectName("Action")
+        self.run_tests_button.clicked.connect(self.run_project_tests)
+
+        self.prepare_repair_button = QPushButton("PREPARE REPAIR")
+        self.prepare_repair_button.setObjectName("Action")
+        self.prepare_repair_button.clicked.connect(self.prepare_project_repair)
+
+        self.cancel_repair_button = QPushButton("CANCEL PATCH")
+        self.cancel_repair_button.setObjectName("Action")
+        self.cancel_repair_button.clicked.connect(self.cancel_project_repair)
+        self.cancel_repair_button.setEnabled(False)
+
+        self.apply_repair_button = QPushButton("APPLY PATCH")
+        self.apply_repair_button.setObjectName("Action")
+        self.apply_repair_button.clicked.connect(self.apply_project_repair)
+        self.apply_repair_button.setEnabled(False)
+
+        actions.addWidget(self.projects_refresh_button)
+        actions.addWidget(self.projects_validate_button)
+        actions.addWidget(self.projects_quality_button)
+        actions.addWidget(self.run_tests_button)
+        actions.addWidget(self.prepare_repair_button)
+        actions.addWidget(self.cancel_repair_button)
+        actions.addWidget(self.apply_repair_button)
+        layout.addLayout(actions)
+
+        self.projects_status = QLabel("Ready.")
+        self.projects_status.setObjectName("Muted")
+        layout.addWidget(self.projects_status)
+
+        self.refresh_projects()
+
+    def retranslate_ui(self, show_saved=False):
+        manager = self.language_manager
+
+        if hasattr(self, "subtitle"):
+            self.subtitle.setText(manager.get("app.subtitle"))
+        if hasattr(self, "ollama_check_button"):
+            self.ollama_check_button.setText(manager.get("ollama.check"))
+            self.render_ollama_status()
+
+        self.setWindowTitle(manager.get("app.title"))
+
+        nav_keys = {
+            "Dashboard": "nav.dashboard",
+            "AI Chat": "nav.ai_chat",
+            "AI Team": "nav.ai_team",
+            "Code Studio": "nav.code_studio",
+            "Projects": "nav.projects",
+            "UI Designer": "nav.ui_designer",
+            "Image Lab": "nav.image_lab",
+            "3D Lab": "nav.3d_lab",
+            "Build Center": "nav.build_center",
+            "File Manager": "nav.file_manager",
+            "Diagnostics": "nav.diagnostics",
+            "Settings": "nav.settings",
+            "Logs": "nav.logs",
+        }
+
+        for page_name, button in self.nav_buttons:
+            key = nav_keys.get(page_name)
+            if key:
+                symbol = button.text().split("   ", 1)[0]
+                button.setText(f"{symbol}   {manager.get(key)}")
+
+        description_keys = {
+            "Dashboard": "page.dashboard.description",
+            "AI Chat": "page.ai_chat.description",
+            "AI Team": "page.ai_team.description",
+            "Code Studio": "page.code_studio.description",
+            "Projects": "page.projects.description",
+            "UI Designer": "page.ui_designer.description",
+            "Image Lab": "page.image_lab.description",
+            "3D Lab": "page.3d_lab.description",
+            "Build Center": "page.build_center.description",
+            "File Manager": "page.file_manager.description",
+            "Diagnostics": "page.diagnostics.description",
+            "Settings": "page.settings.description",
+            "Logs": "page.logs.description",
+        }
+
+        for page_name, labels in self.page_labels.items():
+            heading, description = labels
+            key = nav_keys.get(page_name)
+            if key:
+                heading.setText(manager.get(key))
+            description_key = description_keys.get(page_name)
+            if description_key:
+                description.setText(manager.get(description_key))
+
+        for title_label, detail_label, page_name in getattr(
+            self, "module_placeholder_labels", []
+        ):
+            key = nav_keys.get(page_name)
+            if key:
+                title_label.setText(manager.get(key))
+            detail_label.setText(manager.get("module.placeholder"))
+
+        dashboard_translations = {
+            "ru": {
+                "LOCAL AI": ("ЛОКАЛЬНЫЙ ИИ", "Среда Ollama"),
+                "GPU": ("ВИДЕОКАРТА", "Запустите диагностику"),
+                "MEMORY": ("ПАМЯТЬ", "Запустите диагностику"),
+                "PYTHON": ("PYTHON", f"Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"),
+                "WORKSPACE": ("РАБОЧАЯ ПАПКА", str(APP_ROOT)),
+                "MODE": ("РЕЖИМ", "ЛОКАЛЬНЫЙ / РАБОТА БЕЗ ИНТЕРНЕТА"),
+                "DEVELOPMENT STATUS": (
+                    "СТАТУС РАЗРАБОТКИ",
+                    "Ключевые AI-, project-, sandbox- и build-сценарии реализованы.",
+                ),
+                "NEXT MILESTONE": (
+                    "СЛЕДУЮЩИЙ ЭТАП",
+                    "Запустить диагностику и проверить полный Windows desktop-сценарий.",
+                ),
+            },
+            "en": {
+                "LOCAL AI": ("LOCAL AI", "Ollama runtime"),
+                "GPU": ("GPU", "Run diagnostics to detect hardware"),
+                "MEMORY": ("MEMORY", "Run diagnostics to detect memory"),
+                "PYTHON": ("PYTHON", f"Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"),
+                "WORKSPACE": ("WORKSPACE", str(APP_ROOT)),
+                "MODE": ("MODE", "LOCAL / OFFLINE READY"),
+                "DEVELOPMENT STATUS": (
+                    "DEVELOPMENT STATUS",
+                    "Core AI, project, sandbox and build workflows are implemented.",
+                ),
+                "NEXT MILESTONE": (
+                    "NEXT MILESTONE",
+                    "Run diagnostics and validate the complete Windows desktop workflow.",
+                ),
+            },
+        }
+
+        language = manager.get_language()
+        translations = dashboard_translations.get(language, dashboard_translations["ru"])
+
+        for title_label, detail_label, original_title, original_detail in getattr(
+            self, "dashboard_cards", []
+        ):
+            translated = translations.get(original_title)
+            if translated:
+                title_label.setText(translated[0])
+                detail_label.setText(translated[1])
+
+        if show_saved:
+            self.settings_status.setText(
+                manager.get("settings.language_saved")
+            )
+
+        for role, output in getattr(self, "team_outputs", {}).items():
+            if not output.toPlainText():
+                output.setPlaceholderText(manager.get("team.output_placeholder"))
 
     def open_page(self, name):
         self.stack.setCurrentWidget(self.pages[name])

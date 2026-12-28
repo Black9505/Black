@@ -1,6 +1,5 @@
 """Repair workers — prepare and apply auto-repair patches."""
 import logging
-import sys
 from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 

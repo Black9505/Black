@@ -1,6 +1,5 @@
 """Project export worker — generates project package from AI Team results."""
 import logging
-import sys
 from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 

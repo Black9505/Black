@@ -1,6 +1,5 @@
 """AI Team orchestrator worker."""
 import logging
-import sys
 from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 

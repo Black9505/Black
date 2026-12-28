@@ -1,17 +1,11 @@
 import json
 import logging
-import sys
 import urllib.request
 import urllib.error
 from pathlib import Path
 from typing import Callable, Optional
 
 logger = logging.getLogger(__name__)
-
-# Ensure app/ is importable.
-_app_dir = Path(__file__).resolve().parent.parent
-if str(_app_dir) not in sys.path:
-    sys.path.insert(0, str(_app_dir))
 
 if __package__:
     from .architecture_validator import (

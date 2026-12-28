@@ -1,0 +1,212 @@
+"""Build Center page widget."""
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QDialog,
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QMessageBox,
+    QPushButton,
+    QTextEdit,
+    QVBoxLayout,
+)
+
+from PySide6.QtCore import QUrl
+
+
+class BuildPage:
+    """Build Center page — creates and manages EXE builds."""
+
+    def __init__(self, parent=None, language_manager=None):
+        self.parent = parent
+        self.language_manager = language_manager
+        self.build_output_path = None
+        self._build_ui()
+
+    def _build_ui(self):
+        layout = QVBoxLayout(self.parent)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+
+        # Card
+        build_center_card = self._card(
+            self.language_manager.get("build.center_title"),
+            self.language_manager.get("build.center_card"),
+        )
+        self.build_center_card_labels = build_center_card.findChildren(QLabel)
+        layout.addWidget(build_center_card)
+
+        # Project selector
+        self.build_project_label = QLabel(self.language_manager.get("build.project"))
+        layout.addWidget(self.build_project_label)
+
+        self.build_project_combo = QListWidget()
+        self.build_project_combo.setMinimumHeight(38)
+        self._populate_projects()
+        layout.addWidget(self.build_project_combo)
+
+        self.build_refresh_button = QPushButton(
+            self.language_manager.get("build.refresh")
+        )
+        self.build_refresh_button.clicked.connect(self._populate_projects)
+        layout.addWidget(self.build_refresh_button)
+
+        # Entry file
+        self.build_entry_label = QLabel(self.language_manager.get("build.entry"))
+        layout.addWidget(self.build_entry_label)
+        self.build_entry_input = QLineEdit("main.py")
+        self.build_entry_input.setMinimumHeight(38)
+        layout.addWidget(self.build_entry_input)
+
+        # App name
+        self.build_app_name_label = QLabel(
+            self.language_manager.get("build.app_name")
+        )
+        layout.addWidget(self.build_app_name_label)
+        self.build_app_name_input = QLineEdit()
+        self.build_app_name_input.setPlaceholderText(
+            self.language_manager.get("build.app_name_placeholder")
+        )
+        self.build_app_name_input.setMinimumHeight(38)
+        layout.addWidget(self.build_app_name_input)
+
+        # Icon
+        self.build_icon_label = QLabel(self.language_manager.get("build.icon"))
+        layout.addWidget(self.build_icon_label)
+        icon_row = QHBoxLayout()
+        self.build_icon_input = QLineEdit()
+        self.build_icon_input.setReadOnly(True)
+        self.build_icon_input.setPlaceholderText(
+            self.language_manager.get("build.icon_placeholder")
+        )
+        icon_row.addWidget(self.build_icon_input)
+        self.build_icon_button = QPushButton(
+            self.language_manager.get("build.select_icon")
+        )
+        self.build_icon_button.clicked.connect(self._select_build_icon)
+        icon_row.addWidget(self.build_icon_button)
+        layout.addLayout(icon_row)
+
+        # Options
+        self.build_onefile_checkbox = QCheckBox(
+            self.language_manager.get("build.onefile")
+        )
+        self.build_onefile_checkbox.setChecked(True)
+        layout.addWidget(self.build_onefile_checkbox)
+
+        self.build_windowed_checkbox = QCheckBox(
+            self.language_manager.get("build.windowed")
+        )
+        self.build_windowed_checkbox.setChecked(True)
+        layout.addWidget(self.build_windowed_checkbox)
+
+        # Build button
+        self.exe_build_button = QPushButton(
+            self.language_manager.get("build.button")
+        )
+        self.exe_build_button.setMinimumHeight(48)
+        layout.addWidget(self.exe_build_button)
+
+        # Open folder
+        self.build_open_folder_button = QPushButton(
+            self.language_manager.get("build.open_folder")
+        )
+        self.build_open_folder_button.setEnabled(False)
+        layout.addWidget(self.build_open_folder_button)
+
+        # Status
+        self.build_status_label = QLabel(
+            self.language_manager.get("build.ready")
+        )
+        layout.addWidget(self.build_status_label)
+
+        # Log
+        self.build_log_label = QLabel(self.language_manager.get("build.log"))
+        layout.addWidget(self.build_log_label)
+
+        self.build_full_log_button = QPushButton(
+            self.language_manager.get("build.full_log")
+        )
+        layout.addWidget(self.build_full_log_button)
+
+        self.build_log = QTextEdit()
+        self.build_log.setReadOnly(True)
+        self.build_log.setMinimumHeight(220)
+        layout.addWidget(self.build_log)
+
+        layout.addStretch()
+
+    def _populate_projects(self):
+        from app.main import APP_ROOT
+
+        projects_dir = APP_ROOT / "projects"
+        self.build_project_combo.clear()
+
+        if projects_dir.exists():
+            names = sorted(
+                p.name
+                for p in projects_dir.iterdir()
+                if p.is_dir() and not p.is_symlink() and not p.is_junction()
+            )
+            for name in names:
+                self.build_project_combo.addItem(name)
+
+        if self.build_project_combo.count() == 0:
+            self.build_status_label.setText(
+                self.language_manager.get("build.no_projects")
+            )
+        else:
+            self.build_status_label.setText(
+                self.language_manager.get("build.projects_found").format(
+                    count=self.build_project_combo.count()
+                )
+            )
+
+    def _select_build_icon(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self.parent,
+            self.language_manager.get("build.select_icon_dialog"),
+            "",
+            "Icon files (*.ico)",
+        )
+        if path:
+            self.build_icon_input.setText(path)
+
+    def _card(self, title, description):
+        frame = QLabel()
+        frame.setObjectName("Card")
+        box = QVBoxLayout(frame)
+        box.setContentsMargins(18, 16, 18, 16)
+        name = QLabel(title)
+        name.setStyleSheet("font-size: 13pt; font-weight: 700;")
+        detail = QLabel(description)
+        detail.setObjectName("Muted")
+        detail.setWordWrap(True)
+        box.addWidget(name)
+        box.addWidget(detail)
+        return frame
+
+    def get_project_name(self):
+        selected = self.build_project_combo.currentItem()
+        return selected.text() if selected else ""
+
+    def get_entry_file(self):
+        return self.build_entry_input.text().strip()
+
+    def get_app_name(self):
+        return self.build_app_name_input.text().strip()
+
+    def get_icon_path(self):
+        return self.build_icon_input.text().strip()
+
+    def get_onefile(self):
+        return self.build_onefile_checkbox.isChecked()
+
+    def get_windowed(self):
+        return self.build_windowed_checkbox.isChecked()

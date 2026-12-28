@@ -1,15 +1,9 @@
 """Ollama connection workers."""
 import json
 import logging
-import sys
 import urllib.request
 import urllib.error
-from pathlib import Path
 from PySide6.QtCore import QThread, Signal
-
-_app_dir = Path(__file__).resolve().parent.parent
-if str(_app_dir) not in sys.path:
-    sys.path.insert(0, str(_app_dir))
 
 from ollama_config import (
     get_api_url,
