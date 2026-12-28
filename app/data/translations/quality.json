@@ -1,0 +1,30 @@
+{
+  "ru": {
+    "quality.project": "Проект",
+    "quality.files_checked": "Проверено файлов",
+    "quality.errors": "Ошибки",
+    "quality.warnings": "Предупреждения",
+    "quality.info": "Информация",
+    "quality.report": "ОТЧЁТ",
+    "quality.findings": "НАХОДКИ",
+    "quality.no_issues": "Проблем не найдено.",
+    "quality.fix": "Исправление",
+    "quality.title": "Анализ качества кода",
+    "quality.finished": "Анализ кода завершён: {name}",
+    "quality.error": "Ошибка анализа кода"
+  },
+  "en": {
+    "quality.project": "Project",
+    "quality.files_checked": "Files checked",
+    "quality.errors": "Errors",
+    "quality.warnings": "Warnings",
+    "quality.info": "Info",
+    "quality.report": "REPORT",
+    "quality.findings": "FINDINGS",
+    "quality.no_issues": "No issues found.",
+    "quality.fix": "Fix",
+    "quality.title": "Code quality analysis",
+    "quality.finished": "Code analysis finished: {name}",
+    "quality.error": "Code analysis error"
+  }
+}

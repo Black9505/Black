@@ -1,0 +1,16 @@
+{
+  "ru": {
+    "settings.title": "Настройки",
+    "settings.language": "Язык интерфейса",
+    "settings.language_ru": "Русский",
+    "settings.language_en": "Английский",
+    "settings.language_saved": "Язык успешно сохранён"
+  },
+  "en": {
+    "settings.title": "Settings",
+    "settings.language": "Interface language",
+    "settings.language_ru": "Russian",
+    "settings.language_en": "English",
+    "settings.language_saved": "Language saved successfully"
+  }
+}

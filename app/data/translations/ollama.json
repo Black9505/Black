@@ -1,0 +1,26 @@
+{
+  "ru": {
+    "ollama.check": "ПРОВЕРИТЬ OLLAMA",
+    "ollama.checking": "OLLAMA: ПРОВЕРКА",
+    "ollama.online": "OLLAMA: ДОСТУПНА",
+    "ollama.model_missing": "OLLAMA: МОДЕЛЬ НЕ НАЙДЕНА",
+    "ollama.offline": "OLLAMA: НЕ ДОСТУПНА",
+    "ollama.error": "OLLAMA: ОШИБКА ПРОВЕРКИ",
+    "ollama.tip.online": "Локальный API отвечает, модель доступна.",
+    "ollama.tip.missing": "Загрузите модель командой: ollama pull qwen2.5-coder:7b",
+    "ollama.tip.offline": "Не удалось подключиться к локальному API Ollama.",
+    "ollama.tip.error": "Не удалось обработать ответ API Ollama."
+  },
+  "en": {
+    "ollama.check": "CHECK OLLAMA",
+    "ollama.checking": "OLLAMA: CHECKING",
+    "ollama.online": "OLLAMA: ONLINE",
+    "ollama.model_missing": "OLLAMA: MODEL MISSING",
+    "ollama.offline": "OLLAMA: OFFLINE",
+    "ollama.error": "OLLAMA: CHECK ERROR",
+    "ollama.tip.online": "The local API responds and the model is available.",
+    "ollama.tip.missing": "Download the model with: ollama pull qwen2.5-coder:7b",
+    "ollama.tip.offline": "Could not connect to the local Ollama API.",
+    "ollama.tip.error": "Could not process the Ollama API response."
+  }
+}

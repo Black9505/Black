@@ -1,0 +1,12 @@
+{
+  "ru": {
+    "close.tasks_title": "Задачи ещё выполняются",
+    "close.tasks_body": "Дождитесь завершения этих задач перед закрытием:",
+    "close.ollama_check": "Проверка состояния Ollama"
+  },
+  "en": {
+    "close.tasks_title": "Tasks are still running",
+    "close.tasks_body": "Wait for these tasks to finish before closing:",
+    "close.ollama_check": "Ollama status check"
+  }
+}

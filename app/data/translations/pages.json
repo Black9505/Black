@@ -1,0 +1,34 @@
+{
+  "ru": {
+    "page.dashboard.description": "Локальная AI-среда разработки | Windows workstation",
+    "page.ai_chat.description": "Рабочее пространство для общения с локальными AI-моделями.",
+    "page.ai_team.description": "Управление ролями и задачами AI-агентов.",
+    "page.code_studio.description": "Редактор исходного кода и инструменты разработки.",
+    "page.projects.description": "Создание и управление проектами.",
+    "page.ui_designer.description": "Проектирование интерфейсов приложений.",
+    "page.image_lab.description": "Рабочее пространство генерации изображений.",
+    "page.3d_lab.description": "Инструменты 3D-моделирования.",
+    "page.build_center.description": "Сборка Windows EXE и установщиков.",
+    "page.file_manager.description": "Файлы, папки и рабочие пространства.",
+    "page.diagnostics.description": "Проверка Python, Ollama, GPU и окружения.",
+    "page.settings.description": "Настройки приложения и локальных моделей.",
+    "page.logs.description": "Журнал событий и работы AI-агентов.",
+    "module.placeholder": "Модуль создан в интерфейсе. Функциональность будет подключаться поэтапно."
+  },
+  "en": {
+    "page.dashboard.description": "Local AI development environment | Windows workstation",
+    "page.ai_chat.description": "Workspace for communicating with local AI models.",
+    "page.ai_team.description": "Manage AI agent roles and tasks.",
+    "page.code_studio.description": "Source code editor and development tools.",
+    "page.projects.description": "Create and manage projects.",
+    "page.ui_designer.description": "Design application interfaces.",
+    "page.image_lab.description": "Image generation workspace.",
+    "page.3d_lab.description": "3D modeling tools.",
+    "page.build_center.description": "Build Windows EXE files and installers.",
+    "page.file_manager.description": "Files, folders and workspaces.",
+    "page.diagnostics.description": "Check Python, Ollama, GPU and environment.",
+    "page.settings.description": "Application and local model settings.",
+    "page.logs.description": "AI agent and application event log.",
+    "module.placeholder": "This module is present in the interface. Its functionality will be added in stages."
+  }
+}

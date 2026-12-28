@@ -1,0 +1,32 @@
+{
+  "ru": {
+    "nav.dashboard": "Главная",
+    "nav.ai_chat": "AI Чат",
+    "nav.ai_team": "AI Команда",
+    "nav.code_studio": "Студия кода",
+    "nav.projects": "Проекты",
+    "nav.ui_designer": "Дизайнер интерфейсов",
+    "nav.image_lab": "Лаборатория изображений",
+    "nav.3d_lab": "3D Лаборатория",
+    "nav.build_center": "Центр сборки",
+    "nav.file_manager": "Файловый менеджер",
+    "nav.diagnostics": "Диагностика",
+    "nav.settings": "Настройки",
+    "nav.logs": "Журнал событий"
+  },
+  "en": {
+    "nav.dashboard": "Dashboard",
+    "nav.ai_chat": "AI Chat",
+    "nav.ai_team": "AI Team",
+    "nav.code_studio": "Code Studio",
+    "nav.projects": "Projects",
+    "nav.ui_designer": "UI Designer",
+    "nav.image_lab": "Image Lab",
+    "nav.3d_lab": "3D Lab",
+    "nav.build_center": "Build Center",
+    "nav.file_manager": "File Manager",
+    "nav.diagnostics": "Diagnostics",
+    "nav.settings": "Settings",
+    "nav.logs": "Logs"
+  }
+}
