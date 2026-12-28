@@ -199,44 +199,49 @@ class MainWindow(QMainWindow):
             "Локальная AI-среда разработки | Windows workstation"
         )
 
+        # Header with refresh button
+        header_layout = QHBoxLayout()
+        header_layout.addStretch()
+        self.dashboard_refresh_button = QPushButton("REFRESH")
+        self.dashboard_refresh_button.setObjectName("Action")
+        self.dashboard_refresh_button.clicked.connect(self.run_dashboard_diagnostics)
+        header_layout.addWidget(self.dashboard_refresh_button)
+        layout.addLayout(header_layout)
+
         grid = QGridLayout()
         grid.setSpacing(14)
 
-        items = [
-            ("LOCAL AI", "Ollama runtime"),
-            ("GPU", "Run diagnostics to detect hardware"),
-            ("MEMORY", "Run diagnostics to detect memory"),
-            ("PYTHON", f"Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"),
-            ("WORKSPACE", str(APP_ROOT)),
-            ("MODE", "LOCAL / OFFLINE READY"),
-        ]
+        # Placeholder cards — will be filled by diagnostics
+        self.dashboard_card_labels = {}
+        card_titles = ["LOCAL AI", "GPU", "MEMORY", "PYTHON", "WORKSPACE", "MODE"]
+        card_details = {
+            "LOCAL AI": "Checking...",
+            "GPU": "Checking...",
+            "MEMORY": "Checking...",
+            "PYTHON": "Checking...",
+            "WORKSPACE": str(APP_ROOT),
+            "MODE": "LOCAL / OFFLINE READY",
+        }
 
-        self.dashboard_cards = []
-
-        for i, (title, detail) in enumerate(items):
-            card_widget = self.card(title, detail)
+        for i, title in enumerate(card_titles):
+            card_widget = self.card(title, card_details[title])
             labels = card_widget.findChildren(QLabel)
-            self.dashboard_cards.append((labels[0], labels[1], title, detail))
+            self.dashboard_card_labels[title] = labels[1]
             grid.addWidget(card_widget, i // 3, i % 3)
 
         layout.addLayout(grid)
         layout.addSpacing(12)
-        self.build_project_label = QLabel(self.language_manager.get("build.project"))
-        self.build_entry_label = QLabel(self.language_manager.get("build.entry"))
-        self.build_app_name_label = QLabel(self.language_manager.get("build.app_name"))
-        self.build_icon_label = QLabel(self.language_manager.get("build.icon"))
-        self.build_log_label = QLabel(self.language_manager.get("build.log"))
+
+        # Store status/milestone card labels for retranslation
+        self._status_card_labels = None
+        self._milestone_card_labels = None
 
         status_card = self.card(
             "DEVELOPMENT STATUS",
             "Core AI, project, sandbox and build workflows are implemented."
         )
         status_labels = status_card.findChildren(QLabel)
-        self.dashboard_cards.append((
-            status_labels[0], status_labels[1],
-            "DEVELOPMENT STATUS",
-            "Core AI, project, sandbox and build workflows are implemented."
-        ))
+        self._status_card_labels = status_labels
         layout.addWidget(status_card)
 
         milestone_card = self.card(
@@ -244,11 +249,7 @@ class MainWindow(QMainWindow):
             "Run diagnostics and validate the complete Windows desktop workflow."
         )
         milestone_labels = milestone_card.findChildren(QLabel)
-        self.dashboard_cards.append((
-            milestone_labels[0], milestone_labels[1],
-            "NEXT MILESTONE",
-            "Run diagnostics and validate the complete Windows desktop workflow."
-        ))
+        self._milestone_card_labels = milestone_labels
         layout.addWidget(milestone_card)
         layout.addStretch()
 
@@ -1611,33 +1612,6 @@ class MainWindow(QMainWindow):
                 title_label.setText(manager.get(key))
             detail_label.setText(manager.get("module.placeholder"))
 
-        dashboard_translations = manager.get_dashboard_translations()
-        if not dashboard_translations:
-            dashboard_translations = {
-                "LOCAL AI": ("LOCAL AI", "Ollama runtime"),
-                "GPU": ("GPU", "Run diagnostics to detect hardware"),
-                "MEMORY": ("MEMORY", "Run diagnostics to detect memory"),
-                "PYTHON": ("PYTHON", "PYTHON"),
-                "WORKSPACE": ("WORKSPACE", "WORKSPACE"),
-                "MODE": ("MODE", "LOCAL / OFFLINE READY"),
-                "DEVELOPMENT STATUS": (
-                    "DEVELOPMENT STATUS",
-                    "Core AI, project, sandbox and build workflows are implemented.",
-                ),
-                "NEXT MILESTONE": (
-                    "NEXT MILESTONE",
-                    "Run diagnostics and validate the complete Windows desktop workflow.",
-                ),
-            }
-
-        for title_label, detail_label, original_title, original_detail in getattr(
-            self, "dashboard_cards", []
-        ):
-            translated = dashboard_translations.get(original_title)
-            if translated:
-                title_label.setText(translated[0])
-                detail_label.setText(translated[1])
-
         if show_saved:
             self.settings_status.setText(
                 manager.get("settings.language_saved")
@@ -1685,6 +1659,84 @@ class MainWindow(QMainWindow):
         self.chat_worker = None
         self.chat_input.setEnabled(True)
         self.chat_input.setFocus()
+
+    def run_dashboard_diagnostics(self):
+        """Run diagnostics and update dashboard cards."""
+        self.dashboard_refresh_button.setEnabled(False)
+        self.dashboard_refresh_button.setText("CHECKING...")
+
+        # Reset cards
+        for title in self.dashboard_card_labels:
+            self.dashboard_card_labels[title].setText("Checking...")
+            self.dashboard_card_labels[title].setStyleSheet("")
+
+        try:
+            from core.diagnostics import collect_all
+
+            data = collect_all()
+
+            # Update LOCAL AI (Ollama)
+            ol = data.get("ollama", {})
+            ol_status = ol.get("status", "unknown")
+            if ol_status == "online":
+                self.dashboard_card_labels["LOCAL AI"].setText(
+                    f"Online — {ol.get('model_count', 0)} models"
+                )
+                self.dashboard_card_labels["LOCAL AI"].setStyleSheet("color: #4ade80;")
+            else:
+                self.dashboard_card_labels["LOCAL AI"].setText(
+                    ol.get("message", "Offline")
+                )
+                self.dashboard_card_labels["LOCAL AI"].setStyleSheet("color: #f87171;")
+
+            # Update GPU
+            gpu = data.get("gpu", {})
+            if gpu.get("detected"):
+                self.dashboard_card_labels["GPU"].setText(
+                    f"{gpu.get('name', 'GPU')} — {gpu.get('vram', '')}"
+                )
+                self.dashboard_card_labels["GPU"].setStyleSheet("color: #4ade80;")
+            else:
+                self.dashboard_card_labels["GPU"].setText("CPU Only")
+                self.dashboard_card_labels["GPU"].setStyleSheet("color: #fbbf24;")
+
+            # Update MEMORY
+            mem = data.get("memory", {})
+            if mem.get("total_gb"):
+                self.dashboard_card_labels["MEMORY"].setText(
+                    f"{mem['total_gb']} GB — {mem.get('used_percent', '?')}% used"
+                )
+                self.dashboard_card_labels["MEMORY"].setStyleSheet("color: #4ade80;")
+            else:
+                self.dashboard_card_labels["MEMORY"].setText("Unavailable")
+                self.dashboard_card_labels["MEMORY"].setStyleSheet("color: #f87171;")
+
+            # Update PYTHON
+            py = data.get("python", {})
+            self.dashboard_card_labels["PYTHON"].setText(
+                f"{py.get('version', '?')} — {py.get('platform', '?')}"
+            )
+            self.dashboard_card_labels["PYTHON"].setStyleSheet("color: #4ade80;")
+
+            # Update DEVELOPMENT STATUS
+            if self._status_card_labels:
+                features = []
+                if ol.get("status") == "online":
+                    features.append("Ollama")
+                if gpu.get("detected"):
+                    features.append("GPU")
+                if self._status_card_labels[1].text():
+                    self._status_card_labels[1].setText(
+                        f"AI ({', '.join(features) or 'CPU'}), project, sandbox and build workflows ready."
+                    )
+
+        except Exception as error:
+            for title in self.dashboard_card_labels:
+                self.dashboard_card_labels[title].setText("Error")
+                self.dashboard_card_labels[title].setStyleSheet("color: #f87171;")
+
+        self.dashboard_refresh_button.setEnabled(True)
+        self.dashboard_refresh_button.setText("REFRESH")
 
     def check_ollama(self):
         if self.ollama_worker is not None and self.ollama_worker.isRunning():
