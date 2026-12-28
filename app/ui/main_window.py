@@ -15,24 +15,20 @@ if getattr(sys, "frozen", False):
 else:
     APP_ROOT = Path(__file__).resolve().parent.parent
 
-from worker.ollama import OllamaWorker, OllamaHealthWorker
-from worker.team import TeamWorker
-from worker.export import ProjectExportWorker
-from worker.test_runner import TestRunnerWorker
-from worker.exe_builder import EXEBuilderWorker
-from worker.repair import RepairPrepareWorker, RepairApplyWorker
-
-CORE_DIR = Path(__file__).resolve().parent / "core"
-if str(CORE_DIR) not in sys.path:
-    sys.path.insert(0, str(CORE_DIR))
-from language_manager import LanguageManager
-from ollama_config import (
+from ..worker.ollama import OllamaWorker, OllamaHealthWorker
+from ..worker.team import TeamWorker
+from ..worker.export import ProjectExportWorker
+from ..worker.test_runner import TestRunnerWorker
+from ..worker.exe_builder import EXEBuilderWorker
+from ..worker.repair import RepairPrepareWorker, RepairApplyWorker
+from ..core.language_manager import LanguageManager
+from ..core.ollama_config import (
     get_api_url,
     get_model,
     get_tags_url,
     load_config,
 )
-
+from ..__init__ import __version__
 from ..style import STYLE
 
 logger = logging.getLogger(__name__)
@@ -118,7 +114,7 @@ class MainWindow(QMainWindow):
         self.ollama_status = "checking"
         self.ollama_detail = ""
 
-        self.version_label = QLabel("BLACK AI DEV TEAM  |  STAGE 3.6")
+        self.version_label = QLabel(f"BLACK AI DEV TEAM v{__version__}")
         self.version_label.setObjectName("Muted")
         side.addWidget(self.version_label)
 
@@ -320,11 +316,7 @@ class MainWindow(QMainWindow):
 
 
     def create_projects_page(self, layout):
-        import sys
-        core_path = str(Path(__file__).resolve().parent / 'core')
-        if core_path not in sys.path:
-            sys.path.insert(0, core_path)
-        from project_builder import ProjectBuilder
+        from ..core.project_builder import ProjectBuilder
 
         self.projects_root = APP_ROOT / "projects"
         self.project_builder = ProjectBuilder(
@@ -725,11 +717,11 @@ class MainWindow(QMainWindow):
                 )
                 return
 
-        from project_environment import (
+        from ..core.project_environment import (
             ProjectEnvironmentError,
             ProjectTestEnvironment,
         )
-        from test_runner import TestRunner
+        from ..core.test_runner import TestRunner
 
         try:
             if not TestRunner(self.projects_root).has_test_files(name):
@@ -1254,12 +1246,7 @@ class MainWindow(QMainWindow):
         name = selected[0].text()
 
         try:
-            import sys
-            core_path = str(Path(__file__).resolve().parent / "core")
-            if core_path not in sys.path:
-                sys.path.insert(0, core_path)
-
-            from code_validator import CodeValidator
+            from ..core.code_validator import CodeValidator
 
             validator = CodeValidator(self.projects_root)
             result = validator.validate_project(name)
@@ -1390,233 +1377,6 @@ class MainWindow(QMainWindow):
             )
 
 
-    def create_projects_page(self, layout):
-        manager = self.language_manager
-
-        if hasattr(self, "subtitle"):
-            self.subtitle.setText(manager.get("app.subtitle"))
-        if hasattr(self, "ollama_check_button"):
-            self.ollama_check_button.setText(manager.get("ollama.check"))
-            self.render_ollama_status()
-
-        self.setWindowTitle(manager.get("app.title"))
-
-        nav_keys = {
-            "Dashboard": "nav.dashboard",
-            "AI Chat": "nav.ai_chat",
-            "AI Team": "nav.ai_team",
-            "Code Studio": "nav.code_studio",
-            "Projects": "nav.projects",
-            "UI Designer": "nav.ui_designer",
-            "Image Lab": "nav.image_lab",
-            "3D Lab": "nav.3d_lab",
-            "Build Center": "nav.build_center",
-            "File Manager": "nav.file_manager",
-            "Diagnostics": "nav.diagnostics",
-            "Settings": "nav.settings",
-            "Logs": "nav.logs",
-        }
-
-        for page_name, button in self.nav_buttons:
-            key = nav_keys.get(page_name)
-            if key:
-                symbol = button.text().split("   ", 1)[0]
-                button.setText(
-                    f"{symbol}   {manager.get(key)}"
-                )
-
-        description_keys = {
-            "Dashboard": "page.dashboard.description",
-            "AI Chat": "page.ai_chat.description",
-            "AI Team": "page.ai_team.description",
-            "Code Studio": "page.code_studio.description",
-            "Projects": "page.projects.description",
-            "UI Designer": "page.ui_designer.description",
-            "Image Lab": "page.image_lab.description",
-            "3D Lab": "page.3d_lab.description",
-            "Build Center": "page.build_center.description",
-            "File Manager": "page.file_manager.description",
-            "Diagnostics": "page.diagnostics.description",
-            "Settings": "page.settings.description",
-            "Logs": "page.logs.description",
-        }
-
-        for page_name, labels in self.page_labels.items():
-            heading, description = labels
-            key = nav_keys.get(page_name)
-            if key:
-                heading.setText(manager.get(key))
-
-            description_key = description_keys.get(page_name)
-            if description_key:
-                description.setText(manager.get(description_key))
-
-        for title_label, detail_label, page_name in getattr(
-            self, "module_placeholder_labels", []
-        ):
-            key = nav_keys.get(page_name)
-            if key:
-                title_label.setText(manager.get(key))
-            detail_label.setText(manager.get("module.placeholder"))
-
-        dashboard_translations = {
-            "ru": {
-                "LOCAL AI": ("\u041b\u041e\u041a\u0410\u041b\u042c\u041d\u042b\u0419 \u0418\u0418", "\u0421\u0440\u0435\u0434\u0430 Ollama"),
-                "GPU": ("\u0412\u0418\u0414\u0415\u041e\u041a\u0410\u0420\u0422\u0410", "\u0417\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u0435 \u0434\u0438\u0430\u0433\u043d\u043e\u0441\u0442\u0438\u043a\u0443"),
-                "MEMORY": ("\u041f\u0410\u041c\u042f\u0422\u042c", "\u0417\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u0435 \u0434\u0438\u0430\u0433\u043d\u043e\u0441\u0442\u0438\u043a\u0443"),
-                "PYTHON": ("PYTHON", f"Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"),
-                "WORKSPACE": ("\u0420\u0410\u0411\u041e\u0427\u0410\u042f \u041f\u0410\u041f\u041a\u0410", str(APP_ROOT)),
-                "MODE": ("\u0420\u0415\u0416\u0418\u041c", "\u041b\u041e\u041a\u0410\u041b\u042c\u041d\u042b\u0419 / \u0420\u0410\u0411\u041e\u0422\u0410 \u0411\u0415\u0417 \u0418\u041d\u0422\u0415\u0420\u041d\u0415\u0422\u0410"),
-                "DEVELOPMENT STATUS": (
-                    "\u0421\u0422\u0410\u0422\u0423\u0421 \u0420\u0410\u0417\u0420\u0410\u0411\u041e\u0422\u041a\u0418",
-                    "\u041a\u043b\u044e\u0447\u0435\u0432\u044b\u0435 AI-, project-, sandbox- \u0438 build-\u0441\u0446\u0435\u043d\u0430\u0440\u0438\u0438 \u0440\u0435\u0430\u043b\u0438\u0437\u043e\u0432\u0430\u043d\u044b."
-                ),
-                "NEXT MILESTONE": (
-                    "\u0421\u041b\u0415\u0414\u0423\u042e\u0429\u0418\u0419 \u042d\u0422\u0410\u041f",
-                    "\u0417\u0430\u043f\u0443\u0441\u0442\u0438\u0442\u044c \u0434\u0438\u0430\u0433\u043d\u043e\u0441\u0442\u0438\u043a\u0443 \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c \u043f\u043e\u043b\u043d\u044b\u0439 Windows desktop-\u0441\u0446\u0435\u043d\u0430\u0440\u0438\u0439."
-                ),
-            },
-            "en": {
-                "LOCAL AI": ("LOCAL AI", "Ollama runtime"),
-                "GPU": ("GPU", "Run diagnostics to detect hardware"),
-                "MEMORY": ("MEMORY", "Run diagnostics to detect memory"),
-                "PYTHON": ("PYTHON", f"Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"),
-                "WORKSPACE": ("WORKSPACE", str(APP_ROOT)),
-                "MODE": ("MODE", "LOCAL / OFFLINE READY"),
-                "DEVELOPMENT STATUS": (
-                    "DEVELOPMENT STATUS",
-                    "Core AI, project, sandbox and build workflows are implemented."
-                ),
-                "NEXT MILESTONE": (
-                    "NEXT MILESTONE",
-                    "Run diagnostics and validate the complete Windows desktop workflow."
-                ),
-            },
-        }
-
-        language = manager.get_language()
-        translations = dashboard_translations.get(language, dashboard_translations["ru"])
-
-        for title_label, detail_label, original_title, original_detail in getattr(self, "dashboard_cards", []):
-            translated = translations.get(original_title)
-            if translated:
-                title_label.setText(translated[0])
-                detail_label.setText(translated[1])
-
-        if hasattr(self, "version_label"):
-            self.version_label.setText(
-                "BLACK AI DEV TEAM  |  STAGE 3.6"
-            )
-
-        if hasattr(self, "settings_language_label"):
-            self.settings_language_label.setText(
-                manager.get("settings.language")
-            )
-
-        if hasattr(self, "language_combo"):
-            current_language = manager.get_language()
-            self.language_combo.blockSignals(True)
-            self.language_combo.setItemText(
-                0, manager.get("settings.language_ru")
-            )
-            self.language_combo.setItemText(
-                1, manager.get("settings.language_en")
-            )
-            self.language_combo.setCurrentIndex(
-                self.language_combo.findData(current_language)
-            )
-            self.language_combo.blockSignals(False)
-
-        if hasattr(self, "settings_status"):
-            self.settings_status.setText(
-                manager.get("settings.language_saved")
-                if show_saved else ""
-            )
-
-        if hasattr(self, "build_refresh_button"):
-            self.build_refresh_button.setText(manager.get("build.refresh"))
-            if hasattr(self, "build_center_card_labels"):
-                labels = self.build_center_card_labels
-                if len(labels) >= 2:
-                    labels[0].setText(manager.get("build.center_title"))
-                    labels[1].setText(manager.get("build.center_card"))
-            self.build_full_log_button.setText(manager.get("build.full_log"))
-            self.build_app_name_input.setPlaceholderText(manager.get("build.app_name_placeholder"))
-            self.build_icon_input.setPlaceholderText(manager.get("build.icon_placeholder"))
-            self.build_icon_button.setText(manager.get("build.select_icon"))
-            self.build_onefile_checkbox.setText(manager.get("build.onefile"))
-            self.build_windowed_checkbox.setText(manager.get("build.windowed"))
-            self.exe_build_button.setText(manager.get("build.button"))
-            self.build_open_folder_button.setText(manager.get("build.open_folder"))
-            self.build_project_label.setText(manager.get("build.project"))
-            self.build_entry_label.setText(manager.get("build.entry"))
-            self.build_app_name_label.setText(manager.get("build.app_name"))
-            self.build_icon_label.setText(manager.get("build.icon"))
-            self.build_log_label.setText(manager.get("build.log"))
-
-        if hasattr(self, "chat_history"):
-            self.chat_history.setPlaceholderText(
-                manager.get("chat.history_placeholder")
-            )
-            self.chat_input.setPlaceholderText(
-                manager.get("chat.input_placeholder")
-            )
-            self.chat_send.setText(manager.get("chat.send"))
-            self.chat_note.setText(manager.get("chat.note"))
-
-
-        if hasattr(self, "projects_intro"):
-            self.projects_intro.setText(manager.get("projects.intro"))
-            self.project_name_label.setText(manager.get("projects.name"))
-            self.project_name_input.setPlaceholderText(manager.get("projects.name_placeholder"))
-            self.project_filename_label.setText(manager.get("projects.filename"))
-            self.project_content_label.setText(manager.get("projects.content"))
-            self.project_file_content.setPlaceholderText(manager.get("projects.content_placeholder"))
-            self.staged_files_label.setText(manager.get("projects.files_to_create"))
-            self.add_project_file_button.setText(manager.get("projects.add_file"))
-            self.create_project_button.setText(manager.get("projects.create_button"))
-            self.existing_projects_label.setText(manager.get("projects.existing"))
-            self.project_details.setPlaceholderText(manager.get("projects.details_placeholder"))
-            self.projects_refresh_button.setText(manager.get("projects.refresh"))
-            self.projects_validate_button.setText(manager.get("projects.validate_button"))
-            self.projects_quality_button.setText(manager.get("projects.quality"))
-            self.run_tests_button.setText(manager.get("projects.run_tests"))
-            self.prepare_repair_button.setText(manager.get("repair.prepare_button"))
-            self.cancel_repair_button.setText(manager.get("repair.cancel_button"))
-            self.apply_repair_button.setText(manager.get("repair.apply_button"))
-            ready_ru = manager.get_translation_for("ru", "projects.ready")
-            ready_en = manager.get_translation_for("en", "projects.ready")
-
-            if self.projects_status.text() in ("Ready.", ready_ru, ready_en):
-                self.projects_status.setText(manager.get("projects.ready"))
-
-        if hasattr(self, "team_intro"):
-            self.team_intro.setText(manager.get("team.intro"))
-            self.team_task_label.setText(manager.get("team.task_label"))
-            self.team_task.setPlaceholderText(manager.get("team.task_placeholder"))
-            self.team_start_button.setText(manager.get("team.start"))
-            self.team_create_project_button.setText(
-                manager.get("team.create_project")
-            )
-            if self.team_status.text() in (
-                manager.get_translation_for("ru", "team.waiting"),
-                manager.get_translation_for("en", "team.waiting"),
-            ):
-                self.team_status.setText(manager.get("team.waiting"))
-            for role, tab_index in self.team_role_tabs.items():
-                self.team_tabs.setTabText(
-                    tab_index, manager.get("team.role." + role.lower())
-                )
-            for output in self.team_outputs.values():
-                if not output.toPlainText():
-                    output.setPlaceholderText(manager.get("team.output_placeholder"))
-
-    def create_projects_page(self, layout):
-        import sys
-        core_path = str(Path(__file__).resolve().parent / 'core')
-        if core_path not in sys.path:
-            sys.path.insert(0, core_path)
-        from project_builder import ProjectBuilder
 
         self.projects_root = APP_ROOT / "projects"
         self.project_builder = ProjectBuilder(
@@ -1806,29 +1566,14 @@ class MainWindow(QMainWindow):
                 title_label.setText(manager.get(key))
             detail_label.setText(manager.get("module.placeholder"))
 
-        dashboard_translations = {
-            "ru": {
-                "LOCAL AI": ("ЛОКАЛЬНЫЙ ИИ", "Среда Ollama"),
-                "GPU": ("ВИДЕОКАРТА", "Запустите диагностику"),
-                "MEMORY": ("ПАМЯТЬ", "Запустите диагностику"),
-                "PYTHON": ("PYTHON", f"Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"),
-                "WORKSPACE": ("РАБОЧАЯ ПАПКА", str(APP_ROOT)),
-                "MODE": ("РЕЖИМ", "ЛОКАЛЬНЫЙ / РАБОТА БЕЗ ИНТЕРНЕТА"),
-                "DEVELOPMENT STATUS": (
-                    "СТАТУС РАЗРАБОТКИ",
-                    "Ключевые AI-, project-, sandbox- и build-сценарии реализованы.",
-                ),
-                "NEXT MILESTONE": (
-                    "СЛЕДУЮЩИЙ ЭТАП",
-                    "Запустить диагностику и проверить полный Windows desktop-сценарий.",
-                ),
-            },
-            "en": {
+        dashboard_translations = manager.get_dashboard_translations()
+        if not dashboard_translations:
+            dashboard_translations = {
                 "LOCAL AI": ("LOCAL AI", "Ollama runtime"),
                 "GPU": ("GPU", "Run diagnostics to detect hardware"),
                 "MEMORY": ("MEMORY", "Run diagnostics to detect memory"),
-                "PYTHON": ("PYTHON", f"Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"),
-                "WORKSPACE": ("WORKSPACE", str(APP_ROOT)),
+                "PYTHON": ("PYTHON", "PYTHON"),
+                "WORKSPACE": ("WORKSPACE", "WORKSPACE"),
                 "MODE": ("MODE", "LOCAL / OFFLINE READY"),
                 "DEVELOPMENT STATUS": (
                     "DEVELOPMENT STATUS",
@@ -1838,16 +1583,12 @@ class MainWindow(QMainWindow):
                     "NEXT MILESTONE",
                     "Run diagnostics and validate the complete Windows desktop workflow.",
                 ),
-            },
-        }
-
-        language = manager.get_language()
-        translations = dashboard_translations.get(language, dashboard_translations["ru"])
+            }
 
         for title_label, detail_label, original_title, original_detail in getattr(
             self, "dashboard_cards", []
         ):
-            translated = translations.get(original_title)
+            translated = dashboard_translations.get(original_title)
             if translated:
                 title_label.setText(translated[0])
                 detail_label.setText(translated[1])

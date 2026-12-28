@@ -1,5 +1,6 @@
 """AI Team orchestrator worker."""
 import logging
+import sys
 from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
@@ -17,11 +18,7 @@ class TeamWorker(QThread):
 
     def run(self):
         try:
-            agents_path = str(Path(__file__).resolve().parent.parent / "agents")
-            if agents_path not in __import__("sys").path:
-                __import__("sys").path.insert(0, agents_path)
-
-            from team import AITeamOrchestrator
+            from agents.team import AITeamOrchestrator
 
             team = AITeamOrchestrator()
             results = team.run_task(

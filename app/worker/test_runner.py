@@ -1,5 +1,6 @@
 """Test runner worker — runs tests in Windows Sandbox."""
 import logging
+import sys
 from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
@@ -25,13 +26,9 @@ class TestRunnerWorker(QThread):
 
     def run(self):
         try:
-            core_path = str(Path(__file__).resolve().parent.parent / "core")
-            if core_path not in sys.path:
-                sys.path.insert(0, core_path)
-
-            from project_environment import ProjectTestEnvironment
-            from test_runner import TestRunner
-            from windows_sandbox import WindowsSandboxRunner
+            from core.project_environment import ProjectTestEnvironment
+            from core.test_runner import TestRunner
+            from core.windows_sandbox import WindowsSandboxRunner
 
             environment = ProjectTestEnvironment(self.workspace_root)
             wheelhouse = environment.prepare(

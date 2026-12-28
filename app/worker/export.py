@@ -1,5 +1,6 @@
 """Project export worker — generates project package from AI Team results."""
 import logging
+import sys
 from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
@@ -17,11 +18,7 @@ class ProjectExportWorker(QThread):
 
     def run(self):
         try:
-            agents_path = str(Path(__file__).resolve().parent.parent / "agents")
-            if agents_path not in sys.path:
-                sys.path.insert(0, agents_path)
-
-            from team import AITeamOrchestrator
+            from agents.team import AITeamOrchestrator
 
             team = AITeamOrchestrator()
             package = team.generate_project_package(

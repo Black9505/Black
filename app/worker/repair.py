@@ -1,5 +1,6 @@
 """Repair workers — prepare and apply auto-repair patches."""
 import logging
+import sys
 from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
@@ -19,18 +20,10 @@ class RepairPrepareWorker(QThread):
     def run(self):
         manager = None
         try:
-            agents_path = str(Path(__file__).resolve().parent.parent / "agents")
-            if agents_path not in sys.path:
-                sys.path.insert(0, agents_path)
+            from agents.team import AITeamOrchestrator
+            from core.auto_repair import AutoRepairManager
 
-            from team import AITeamOrchestrator
             orchestrator = AITeamOrchestrator()
-
-            core_path = str(Path(__file__).resolve().parent.parent / "core")
-            if core_path not in sys.path:
-                sys.path.insert(0, core_path)
-
-            from auto_repair import AutoRepairManager
 
             manager = AutoRepairManager(
                 self.workspace_root,

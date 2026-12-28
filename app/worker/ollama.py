@@ -53,7 +53,7 @@ class OllamaWorker(QThread):
             ]
 
             with OllamaClient(
-                base_url=self._config.get("api_url", "http://localhost:11434/api/chat").replace("/api/chat", ""),
+                base_url=get_api_url(self._config).replace("/api/chat", ""),
                 timeout=240,
             ) as client:
                 result = client.chat(model=model, messages=messages)

@@ -1,5 +1,6 @@
 """EXE builder worker — runs PyInstaller in Windows Sandbox."""
 import logging
+import sys
 from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
@@ -32,11 +33,7 @@ class EXEBuilderWorker(QThread):
 
     def run(self):
         try:
-            core_dir = Path(__file__).resolve().parent.parent / "core"
-            if str(core_dir) not in sys.path:
-                sys.path.insert(0, str(core_dir))
-
-            from exe_builder import EXEBuilder
+            from core.exe_builder import EXEBuilder
 
             builder = EXEBuilder()
             result = builder.build_project(

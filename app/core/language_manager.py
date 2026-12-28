@@ -121,3 +121,15 @@ class LanguageManager:
                 "settings.language_en", "English"
             ),
         }
+
+    def get_dashboard_translations(self):
+        """Return dashboard card translations for the current language.
+
+        Returns a dict mapping original_title -> (translated_title, translated_detail).
+        """
+        lang_translations = self._translations.get(self.language, {})
+        dashboard = {}
+        for key, value in lang_translations.items():
+            if isinstance(value, tuple) and len(value) == 2:
+                dashboard[key] = value
+        return dashboard

@@ -5,7 +5,10 @@ import xml.etree.ElementTree as ET
 
 from app.core.windows_sandbox import (
     SANDBOX_MEMORY_MB,
+    WindowsSandboxBuildRunner,
     WindowsSandboxRunner,
+    _GUEST_BUILD_LOGON_SCRIPT,
+    _GUEST_BUILD_RUNNER,
     _GUEST_LOGON_SCRIPT,
     _GUEST_TEST_RUNNER,
 )
@@ -18,6 +21,15 @@ class WindowsSandboxConfigTests(unittest.TestCase):
         self.assertIn("Sandbox worker exceeded its time limit", _GUEST_LOGON_SCRIPT)
         self.assertNotIn("SandboxSitePackages", _GUEST_TEST_RUNNER)
         self.assertIn("C:\\SandboxWheelhouse", _GUEST_TEST_RUNNER)
+
+    def test_guest_build_runner_is_valid_and_installs_offline(self):
+        compile(_GUEST_BUILD_RUNNER, "run_build.py", "exec")
+        self.assertIn("--no-index", _GUEST_BUILD_RUNNER)
+        self.assertIn("PyInstaller", _GUEST_BUILD_RUNNER)
+        self.assertIn(
+            "Sandbox build exceeded its time limit",
+            _GUEST_BUILD_LOGON_SCRIPT,
+        )
 
     def test_wsb_disables_network_and_maps_only_output_as_writable(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
@@ -88,3 +100,76 @@ class WindowsSandboxConfigTests(unittest.TestCase):
             self.assertTrue((staged / "tests" / "test_app.py").is_file())
             self.assertFalse((staged / ".git").exists())
             self.assertFalse((staged / "node_modules").exists())
+
+    def test_build_wsb_maps_only_output_as_writable(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            project = root / "project"
+            tools = root / "tools"
+            output = root / "output"
+            python = root / "python"
+            wheels = root / "wheels"
+            icon = root / "icon"
+            for directory in (project, tools, output, python, wheels, icon):
+                directory.mkdir()
+
+            config = root / "run_build.wsb"
+            WindowsSandboxRunner._write_config(
+                config,
+                project,
+                tools,
+                output,
+                python,
+                wheels,
+                command_script="run_build.ps1",
+                icon_root=icon,
+            )
+            document = ET.parse(config).getroot()
+
+        mappings = document.findall("./MappedFolders/MappedFolder")
+        writable = [
+            mapping.findtext("SandboxFolder")
+            for mapping in mappings
+            if mapping.findtext("ReadOnly") == "false"
+        ]
+        self.assertEqual(writable, [r"C:\SandboxOutput"])
+        self.assertIn(
+            r"C:\SandboxIcon",
+            {mapping.findtext("SandboxFolder") for mapping in mappings},
+        )
+        self.assertIn(
+            r"C:\SandboxTools\run_build.ps1",
+            document.findtext("./LogonCommand/Command"),
+        )
+
+    def test_build_artifacts_are_published_without_retaining_stale_files(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            source_file = root / "sandbox.exe"
+            target_file = root / "dist" / "Sample.exe"
+            target_file.parent.mkdir()
+            source_file.write_bytes(b"new")
+            target_file.write_bytes(b"old")
+
+            WindowsSandboxBuildRunner._publish_file(
+                source_file,
+                target_file,
+            )
+
+            source_directory = root / "sandbox-dir"
+            target_directory = root / "dist" / "Sample"
+            source_directory.mkdir()
+            target_directory.mkdir()
+            (source_directory / "new.dll").write_bytes(b"new")
+            (target_directory / "old.dll").write_bytes(b"old")
+
+            WindowsSandboxBuildRunner._publish_directory(
+                source_directory,
+                target_directory,
+            )
+
+            self.assertEqual(target_file.read_bytes(), b"new")
+            self.assertEqual(
+                sorted(path.name for path in target_directory.iterdir()),
+                ["new.dll"],
+            )

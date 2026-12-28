@@ -8,7 +8,7 @@ if not getattr(sys, "frozen", False):
     if str(APP_ROOT / "app") not in sys.path:
         sys.path.insert(0, str(APP_ROOT / "app"))
 
-    import app  # noqa: F401 — sets up sys.path
+    import app  # noqa: F401 — sets up sys.path via __init__.py
 
     from core.logging_config import setup_logging
     setup_logging()
@@ -20,14 +20,14 @@ if not getattr(sys, "frozen", False):
     from ui.style import STYLE
 
     def main():
-        app = QApplication(sys.argv)
-        app.setStyle("Fusion")
-        app.setFont(QFont("Segoe UI", 10))
-        app.setStyleSheet(STYLE)
+        qt_app = QApplication(sys.argv)
+        qt_app.setStyle("Fusion")
+        qt_app.setFont(QFont("Segoe UI", 10))
+        qt_app.setStyleSheet(STYLE)
 
         window = MainWindow()
         window.show()
-        sys.exit(app.exec())
+        sys.exit(qt_app.exec())
 
     if __name__ == "__main__":
         main()

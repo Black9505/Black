@@ -56,6 +56,50 @@ class ProjectTestEnvironmentTests(unittest.TestCase):
         self.assertIsNone(self.environment.prepare("sample"))
         self.assertFalse(self.environment_root.exists())
 
+    def test_build_tool_wheels_require_approval_without_project_requirements(self):
+        digest = self.environment.requirements_signature(
+            "sample",
+            include_build_tool=True,
+        )
+        self.assertIsNotNone(digest)
+        self.assertTrue(
+            self.environment.dependencies_need_install(
+                "sample",
+                include_build_tool=True,
+            )
+        )
+
+        calls = []
+        snapshots = []
+        with patch(
+            "app.core.project_environment.subprocess.run",
+            side_effect=self._fake_run(
+                calls,
+                requirement_snapshots=snapshots,
+            ),
+        ):
+            with self.assertRaises(ProjectEnvironmentError):
+                self.environment.prepare(
+                    "sample",
+                    install_dependencies=True,
+                    include_build_tool=True,
+                )
+            wheelhouse = self.environment.prepare(
+                "sample",
+                install_dependencies=True,
+                approved_requirements_digest=digest,
+                include_build_tool=True,
+            )
+
+        self.assertTrue(wheelhouse.is_dir())
+        self.assertEqual(snapshots[0][1], "pyinstaller>=6,<7\n")
+        self.assertFalse(
+            self.environment.dependencies_need_install(
+                "sample",
+                include_build_tool=True,
+            )
+        )
+
     def test_downloads_only_wheels_after_explicit_approval(self):
         requirements = self.project / "requirements.txt"
         requirements.write_text("example-package==1.0\n", encoding="utf-8")
