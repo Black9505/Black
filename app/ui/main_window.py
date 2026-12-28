@@ -327,6 +327,13 @@ class MainWindow(QMainWindow):
                 settings_page = SettingsPage(parent=settings_widget, language_manager=self.language_manager)
                 continue
 
+            if name == "Diagnostics":
+                from .pages.diagnostics_page import DiagnosticsPage
+                diag_widget = QWidget()
+                page_layout.addWidget(diag_widget)
+                diag_page = DiagnosticsPage(parent=diag_widget, language_manager=self.language_manager)
+                continue
+
             module_card = self.card(
                 name.upper(),
                 self.language_manager.get("module.placeholder")

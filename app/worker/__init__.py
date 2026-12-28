@@ -1,18 +1,20 @@
 """Worker classes for BLACK AI DEV TEAM."""
-from .ollama import OllamaWorker, OllamaHealthWorker
-from .team import TeamWorker
-from .export import ProjectExportWorker
-from .test_runner import TestRunnerWorker
+from .diagnostics import DiagnosticsWorker
 from .exe_builder import EXEBuilderWorker
+from .export import ProjectExportWorker
+from .ollama import OllamaWorker, OllamaHealthWorker
 from .repair import RepairPrepareWorker, RepairApplyWorker
+from .team import TeamWorker
+from .test_runner import TestRunnerWorker
 
 __all__ = [
-    "OllamaWorker",
-    "OllamaHealthWorker",
-    "TeamWorker",
-    "ProjectExportWorker",
-    "TestRunnerWorker",
+    "DiagnosticsWorker",
     "EXEBuilderWorker",
-    "RepairPrepareWorker",
+    "OllamaHealthWorker",
+    "OllamaWorker",
+    "ProjectExportWorker",
     "RepairApplyWorker",
+    "RepairPrepareWorker",
+    "TeamWorker",
+    "TestRunnerWorker",
 ]
