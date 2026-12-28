@@ -18,12 +18,20 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Callable, Optional
 
-from repair_patch import (
-    PatchApplyError,
-    PatchValidationError,
-    RepairPatch,
-)
-from test_runner import TestRunner
+try:
+    from .repair_patch import (
+        PatchApplyError,
+        PatchValidationError,
+        RepairPatch,
+    )
+    from .test_runner import TestRunner
+except ImportError:
+    from repair_patch import (
+        PatchApplyError,
+        PatchValidationError,
+        RepairPatch,
+    )
+    from test_runner import TestRunner
 
 
 class AutoRepairError(RuntimeError):
