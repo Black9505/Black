@@ -1,10 +1,18 @@
 import json
 import logging
+import sys
 import urllib.request
 import urllib.error
+from pathlib import Path
 from typing import Callable, Optional
 
 logger = logging.getLogger(__name__)
+
+# Ensure app/ is importable.
+_app_dir = Path(__file__).resolve().parent.parent
+if str(_app_dir) not in sys.path:
+    sys.path.insert(0, str(_app_dir))
+
 if __package__:
     from .architecture_validator import (
         ArchitectureValidator,
@@ -15,13 +23,16 @@ else:
         ArchitectureValidator,
         ArchitectureValidationError
     )
+    from ollama_config import (
+        get_api_url,
+        get_model,
+        get_options,
+        load_config,
+    )
 
 
 class AITeamOrchestrator:
     """Координатор четырёх AI-специалистов BLACK AI DEV TEAM."""
-
-    API_URL = "http://localhost:11434/api/chat"
-    MODEL = "qwen2.5-coder:7b"
 
     ROLES = {
         "ARCHITECT": (
@@ -55,22 +66,24 @@ class AITeamOrchestrator:
         ),
     }
 
-    def __init__(self, model: Optional[str] = None, timeout: int = 900):
+    def __init__(self, model: Optional[str] = None, timeout: Optional[int] = None):
         if model is not None and not isinstance(model, str):
             raise ValueError("Model must be a string or None.")
         if isinstance(model, str) and model and not model.strip():
             raise ValueError("Model name cannot contain only whitespace.")
 
-        if (
-            isinstance(timeout, bool)
-            or not isinstance(timeout, (int, float))
-            or not timeout > 0
-            or not timeout < float("inf")
-        ):
-            raise ValueError("Timeout must be a positive finite number.")
+        if timeout is not None:
+            if (
+                isinstance(timeout, bool)
+                or not isinstance(timeout, (int, float))
+                or not timeout > 0
+                or not timeout < float("inf")
+            ):
+                raise ValueError("Timeout must be a positive finite number.")
 
-        self.model = model.strip() if model and model.strip() else self.MODEL
-        self.timeout = timeout
+        self._config = load_config()
+        self.model = model.strip() if model and model.strip() else get_model(self._config)
+        self.timeout = timeout if timeout is not None else int(self._config.get("timeout", 900))
 
     def ask(self, role: str, prompt: str) -> str:
         if not isinstance(role, str) or role not in self.ROLES:
@@ -87,15 +100,11 @@ class AITeamOrchestrator:
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": prompt},
             ],
-            "options": {
-                "temperature": 0.2,
-                "num_ctx": 16384,
-                "num_predict": 4000
-            }
+            "options": get_options(self._config),
         }
 
         request = urllib.request.Request(
-            self.API_URL,
+            get_api_url(self._config),
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
@@ -197,7 +206,7 @@ class AITeamOrchestrator:
         }
 
         request = urllib.request.Request(
-            self.API_URL,
+            get_api_url(self._config),
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
             headers={"Content-Type": "application/json; charset=utf-8"},
             method="POST",

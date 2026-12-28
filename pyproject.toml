@@ -11,9 +11,17 @@ dependencies = [
 build = [
     "pyinstaller>=6,<7",
 ]
+dev = [
+    "pytest>=8",
+]
 
-[tool.setuptools]
-py-modules = []
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*", "examples*"]
+exclude = ["tests*", "*.tests*"]
 
 [tool.black]
 line-length = 88

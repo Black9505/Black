@@ -1,0 +1,11 @@
+{
+    "api_url": "http://localhost:11434/api/chat",
+    "tags_url": "http://localhost:11434/api/tags",
+    "model": "qwen2.5-coder:7b",
+    "timeout": 900,
+    "options": {
+        "temperature": 0.2,
+        "num_ctx": 16384,
+        "num_predict": 4000
+    }
+}
