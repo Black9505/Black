@@ -1,13 +1,29 @@
 """Ollama connection workers using requests with retry."""
 import logging
+import sys
+from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
-from ollama_config import (
-    get_api_url,
-    get_model,
-    get_tags_url,
-    load_config,
-)
+# Ensure core/ is importable when worker is imported directly
+_worker_dir = Path(__file__).resolve().parent
+_app_dir = _worker_dir.parent
+if str(_app_dir) not in sys.path:
+    sys.path.insert(0, str(_app_dir))
+
+try:
+    from core.ollama_config import (
+        get_api_url,
+        get_model,
+        get_tags_url,
+        load_config,
+    )
+except ImportError:
+    from ollama_config import (
+        get_api_url,
+        get_model,
+        get_tags_url,
+        load_config,
+    )
 
 logger = logging.getLogger(__name__)
 
