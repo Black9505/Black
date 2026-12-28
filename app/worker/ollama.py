@@ -1,8 +1,5 @@
-"""Ollama connection workers."""
-import json
+"""Ollama connection workers using requests with retry."""
 import logging
-import urllib.request
-import urllib.error
 from PySide6.QtCore import QThread, Signal
 
 from ollama_config import (
@@ -40,42 +37,35 @@ class OllamaWorker(QThread):
 
     def run(self):
         try:
-            payload = {
-                "model": get_model(self._config),
-                "messages": [
-                    {
-                        "role": "system",
-                        "content": (
-                            "Ты — CODER команды BLACK AI DEV TEAM. "
-                            "Отвечай на русском, пиши качественный код, "
-                            "объясняй решения и проверяй безопасность."
-                        ),
-                    },
-                    {"role": "user", "content": self.message},
-                ],
-                "stream": False,
-            }
+            from core.http_client import OllamaClient
 
-            data = json.dumps(payload).encode("utf-8")
-            request = urllib.request.Request(
-                get_api_url(self._config),
-                data=data,
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
+            model = get_model(self._config)
+            messages = [
+                {
+                    "role": "system",
+                    "content": (
+                        "Ты — CODER команды BLACK AI DEV TEAM. "
+                        "Отвечай на русском, пиши качественный код, "
+                        "объясняй решения и проверяй безопасность."
+                    ),
+                },
+                {"role": "user", "content": self.message},
+            ]
 
-            with urllib.request.urlopen(request, timeout=240) as response:
-                answer = json.loads(response.read().decode("utf-8"))
-                if not isinstance(answer, dict):
-                    raise ValueError("Ollama returned an invalid JSON object.")
-                message = answer.get("message")
-                if not isinstance(message, dict):
-                    raise ValueError("Ollama response has no valid message object.")
-                content = message.get("content")
-                if not isinstance(content, str) or not content.strip():
-                    raise ValueError("Ollama response contains no usable content.")
+            with OllamaClient(
+                base_url=self._config.get("api_url", "http://localhost:11434/api/chat").replace("/api/chat", ""),
+                timeout=240,
+            ) as client:
+                result = client.chat(model=model, messages=messages)
 
-                self.result.emit(content)
+            message = result.get("message")
+            if not isinstance(message, dict):
+                raise ValueError("Ollama response has no valid message object.")
+            content = message.get("content")
+            if not isinstance(content, str) or not content.strip():
+                raise ValueError("Ollama response contains no usable content.")
+
+            self.result.emit(content)
 
         except Exception as error:
             logger.error("OllamaWorker failed: %s", error)
@@ -90,29 +80,27 @@ class OllamaHealthWorker(QThread):
         self._config = load_config()
 
     def run(self):
-        request = urllib.request.Request(
-            get_tags_url(self._config), method="GET"
-        )
         try:
-            with urllib.request.urlopen(request, timeout=4) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-        except (urllib.error.URLError, TimeoutError, OSError) as error:
-            self.result.emit("offline", str(error))
-            return
-        except (UnicodeDecodeError, json.JSONDecodeError) as error:
-            self.result.emit("error", str(error))
-            return
+            from core.http_client import OllamaClient
 
-        if not isinstance(payload, dict) or not isinstance(
-            payload.get("models"), list
-        ):
-            self.result.emit(
-                "error",
-                "Ollama returned an invalid /api/tags response.",
-            )
-        elif _ollama_model_available(
-            payload, get_model(self._config)
-        ):
-            self.result.emit("online", get_model(self._config))
-        else:
-            self.result.emit("missing", get_model(self._config))
+            base_url = get_tags_url(self._config).replace("/api/tags", "")
+            with OllamaClient(base_url=base_url, timeout=5) as client:
+                payload = client.tags()
+
+            if not isinstance(payload, dict) or not isinstance(
+                payload.get("models"), list
+            ):
+                self.result.emit(
+                    "error",
+                    "Ollama returned an invalid /api/tags response.",
+                )
+            elif _ollama_model_available(
+                payload, get_model(self._config)
+            ):
+                self.result.emit("online", get_model(self._config))
+            else:
+                self.result.emit("missing", get_model(self._config))
+
+        except Exception as error:
+            logger.error("OllamaHealthWorker failed: %s", error)
+            self.result.emit("offline", str(error))

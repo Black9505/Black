@@ -1,7 +1,6 @@
 import json
 import logging
-import urllib.request
-import urllib.error
+import sys
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -87,37 +86,31 @@ class AITeamOrchestrator:
             raise ValueError("Prompt must be a non-empty string.")
 
         system_prompt = self.ROLES[role]
-        payload = {
-            "model": self.model,
-            "stream": False,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": prompt},
-            ],
-            "options": get_options(self._config),
-        }
-
-        request = urllib.request.Request(
-            get_api_url(self._config),
-            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
 
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                response_data = response.read()
-        except urllib.error.URLError as error:
+            from core.http_client import OllamaClient
+
+            api_url = get_api_url(self._config)
+            base_url = api_url.replace("/api/chat", "")
+
+            with OllamaClient(
+                base_url=base_url,
+                timeout=self.timeout,
+            ) as client:
+                result = client.chat(
+                    model=self.model,
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": prompt},
+                    ],
+                    options=get_options(self._config),
+                )
+
+        except Exception as error:
+            logger.error("Ollama request failed: %s", error)
             raise RuntimeError(
                 "Could not connect to Ollama. Check whether Ollama is running: "
                 + str(error)
-            ) from error
-
-        try:
-            result = json.loads(response_data.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as error:
-            raise RuntimeError(
-                "Ollama returned invalid JSON or invalid UTF-8."
             ) from error
 
         if not isinstance(result, dict):
@@ -177,47 +170,40 @@ class AITeamOrchestrator:
             + final_answer[:18000]
         )
 
-        payload = {
-            "model": self.model,
-            "stream": False,
-            "format": "json",
-            "messages": [
-                {
-                    "role": "system",
-                    "content": (
-                        "Ты генератор структуры Python-проектов. "
-                        "Возвращай только корректный JSON. "
-                        "Не используй Markdown."
-                    ),
-                },
-                {"role": "user", "content": prompt},
-            ],
-            "options": {
-                "temperature": 0.1,
-                "num_ctx": 16384,
-                "num_predict": 8000,
-            },
-        }
-
-        request = urllib.request.Request(
-            get_api_url(self._config),
-            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-            headers={"Content-Type": "application/json; charset=utf-8"},
-            method="POST",
-        )
-
         try:
-            with urllib.request.urlopen(
-                request, timeout=self.timeout
-            ) as response:
-                result = json.loads(response.read().decode("utf-8"))
-        except urllib.error.URLError as error:
+            from core.http_client import OllamaClient
+
+            api_url = get_api_url(self._config)
+            base_url = api_url.replace("/api/chat", "")
+
+            with OllamaClient(
+                base_url=base_url,
+                timeout=self.timeout,
+            ) as client:
+                result = client.chat(
+                    model=self.model,
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": (
+                                "Ты генератор структуры Python-проектов. "
+                                "Возвращай только корректный JSON. "
+                                "Не используй Markdown."
+                            ),
+                        },
+                        {"role": "user", "content": prompt},
+                    ],
+                    options={
+                        "temperature": 0.1,
+                        "num_ctx": 16384,
+                        "num_predict": 8000,
+                    },
+                )
+
+        except Exception as error:
+            logger.error("Project package generation failed: %s", error)
             raise RuntimeError(
                 "Не удалось получить пакет проекта от Ollama: " + str(error)
-            ) from error
-        except (json.JSONDecodeError, UnicodeDecodeError) as error:
-            raise RuntimeError(
-                "Ollama вернула некорректный ответ."
             ) from error
 
         raw = result.get("message", {}).get("content", "")
