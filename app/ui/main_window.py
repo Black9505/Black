@@ -31,6 +31,7 @@ try:
         load_config,
     )
     from app.core.project_service import ProjectService
+    from app.core.chat_service import ChatService
     from app.ui.__init__ import __version__
     from app.ui.style import STYLE, LIGHT_STYLE
 except ImportError:
@@ -180,6 +181,12 @@ class MainWindow(QMainWindow):
             self.chat_session_manager = ChatSessionManager(data_dir)
         except Exception:
             self.chat_session_manager = None
+
+        # Initialize chat service
+        self.chat_service = ChatService(
+            session_manager=self.chat_session_manager,
+            language_manager=self.language_manager,
+        )
 
     def make_page(self, title, description):
         page = QWidget()
@@ -476,7 +483,6 @@ class MainWindow(QMainWindow):
 
 
     def create_projects_page(self, layout):
-        try:
         self.projects_root = APP_ROOT / "projects"
         self.project_service = ProjectService(
             projects_root=self.projects_root,
@@ -2180,24 +2186,18 @@ class MainWindow(QMainWindow):
 
     def save_chat_session(self):
         """Save the current chat history as a session."""
-        if self.chat_session_manager is None:
-            QMessageBox.warning(
-                self,
-                self.language_manager.get("session.manager_not_available", "Session Manager Not Available"),
-                self.language_manager.get("session.manager_init_error", "Chat session manager is not initialized.")
-            )
-            return
-        
-        # Get current chat history
         history_text = self.chat_history.toPlainText()
-        if not history_text.strip():
-            QMessageBox.information(
+        
+        result = self.chat_service.save_session(history_text, "default")
+        
+        if not result.get("success"):
+            QMessageBox.critical(
                 self,
-                self.language_manager.get("session.no_history", "No Chat History"),
-                self.language_manager.get("session.no_history_body", "Chat history is empty. Nothing to save.")
+                self.language_manager.get("session.save_failed", "Save Failed"),
+                result.get("error", "Unknown error")
             )
             return
-        
+
         # Ask for session name
         from PySide6.QtWidgets import QInputDialog
         name, ok = QInputDialog.getText(
@@ -2208,70 +2208,25 @@ class MainWindow(QMainWindow):
         
         if not ok or not name.strip():
             return
-        
-        # Parse messages from history
-        messages = []
-        lines = history_text.split('\n')
-        current_role = None
-        current_content = []
-        
-        for line in lines:
-            if line.startswith('User:') or line.startswith('Пользователь:'):
-                if current_role and current_content:
-                    messages.append({
-                        "role": current_role,
-                        "content": '\n'.join(current_content).strip(),
-                    })
-                current_role = "user"
-                current_content = [line.split(':', 1)[1].strip() if ':' in line else '']
-            elif line.startswith('AI:') or line.startswith('AI:') or line.startswith('Assistant:'):
-                if current_role and current_content:
-                    messages.append({
-                        "role": current_role,
-                        "content": '\n'.join(current_content).strip(),
-                    })
-                current_role = "assistant"
-                current_content = [line.split(':', 1)[1].strip() if ':' in line else '']
-            elif current_role:
-                current_content.append(line)
-        
-        if current_role and current_content:
-            messages.append({
-                "role": current_role,
-                "content": '\n'.join(current_content).strip(),
-            })
-        
-        if not messages:
-            messages = [
-                {"role": "user", "content": history_text[:1000]},
-            ]
-        
-        result = self.chat_session_manager.save_session(name.strip(), messages)
+
+        result = self.chat_service.save_session(history_text, name.strip())
         
         if result.get("success"):
             QMessageBox.information(
                 self,
                 self.language_manager.get("session.saved", "Session Saved"),
-                self.language_manager.get("session.saved_body").format(name=name.strip(), count=len(messages))
+                result["message"]
             )
             self._refresh_session_list()
         else:
             QMessageBox.critical(
                 self,
                 self.language_manager.get("session.save_failed", "Save Failed"),
-                f"Failed to save session:\n{result.get('error', 'Unknown error')}"
+                result.get("error", "Unknown error")
             )
 
     def load_selected_session(self):
         """Load the selected session into chat history."""
-        if self.chat_session_manager is None:
-            QMessageBox.warning(
-                self,
-                self.language_manager.get("session.manager_not_available", "Session Manager Not Available"),
-                self.language_manager.get("session.manager_init_error", "Chat session manager is not initialized.")
-            )
-            return
-        
         selected = self.chat_sessions_list.selectedItems()
         if not selected:
             QMessageBox.information(
@@ -2282,51 +2237,33 @@ class MainWindow(QMainWindow):
             return
         
         session_text = selected[0].text()
-        sessions = self.chat_session_manager.list_sessions()
+        sessions = self.chat_service.list_sessions()
         
         for session in sessions:
             if session.get("name") in session_text:
-                result = self.chat_session_manager.load_session(Path(session["path"]))
+                result = self.chat_service.load_session(Path(session["path"]))
                 
                 if result.get("success"):
-                    session_data = result.get("session", {})
-                    messages = session_data.get("messages", [])
-                    
-                    # Build history text
-                    history = f"SESSION: {session_data.get('name', 'Unknown')}\n"
-                    history += f"MESSAGES: {len(messages)}\n"
-                    history += "=" * 50 + "\n\n"
-                    
-                    for msg in messages:
-                        role = msg.get("role", "unknown").upper()
-                        content = msg.get("content", "")
-                        history += f"{role}:\n{content}\n\n"
-                    
-                    self.chat_history.setPlainText(history)
+                    self.chat_history.setPlainText(result["history"])
                     
                     QMessageBox.information(
                         self,
                         self.language_manager.get("session.loaded", "Session Loaded"),
-                        self.language_manager.get("session.loaded_body").format(name=session_data.get('name', ''), count=len(messages))
+                        self.language_manager.get("session.loaded_body").format(
+                            name=result["session_name"],
+                            count=result["message_count"]
+                        )
                     )
                 else:
                     QMessageBox.critical(
                         self,
                         self.language_manager.get("session.load_failed", "Load Failed"),
-                        f"Failed to load session:\n{result.get('error', 'Unknown error')}"
+                        result.get("error", "Unknown error")
                     )
                 break
 
     def delete_selected_session(self):
         """Delete the selected session."""
-        if self.chat_session_manager is None:
-            QMessageBox.warning(
-                self,
-                self.language_manager.get("session.manager_not_available", "Session Manager Not Available"),
-                self.language_manager.get("session.manager_init_error", "Chat session manager is not initialized.")
-            )
-            return
-        
         selected = self.chat_sessions_list.selectedItems()
         if not selected:
             QMessageBox.information(
@@ -2337,7 +2274,7 @@ class MainWindow(QMainWindow):
             return
         
         session_text = selected[0].text()
-        sessions = self.chat_session_manager.list_sessions()
+        sessions = self.chat_service.list_sessions()
         
         for session in sessions:
             if session.get("name") in session_text:
@@ -2350,20 +2287,20 @@ class MainWindow(QMainWindow):
                 )
                 
                 if confirm == QMessageBox.Yes:
-                    result = self.chat_session_manager.delete_session(Path(session["path"]))
+                    result = self.chat_service.delete_session(Path(session["path"]))
                     
                     if result.get("success"):
                         self._refresh_session_list()
                         QMessageBox.information(
                             self,
                             self.language_manager.get("session.deleted", "Session Deleted"),
-                            self.language_manager.get("session.deleted_body", "Session deleted successfully.")
+                            result["message"]
                         )
                     else:
                         QMessageBox.critical(
                             self,
                             self.language_manager.get("session.delete_failed", "Delete Failed"),
-                            f"Failed to delete session:\n{result.get('error', 'Unknown error')}"
+                            result.get("error", "Unknown error")
                         )
                 break
 
