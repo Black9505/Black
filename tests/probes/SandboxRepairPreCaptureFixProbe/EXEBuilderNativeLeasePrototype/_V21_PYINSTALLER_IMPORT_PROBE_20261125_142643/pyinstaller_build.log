@@ -1,0 +1,66 @@
+183 INFO: PyInstaller: 6.22.3, contrib hooks: 2026.9
+183 INFO: Python: 3.12.10
+242 INFO: Platform: Windows-11-10.0.22631-SP0
+242 INFO: Python environment: D:\BLACK_AI_DEV_TEAM\.venv
+243 INFO: wrote D:\BLACK_AI_DEV_TEAM\tests\SandboxRepairPreCaptureFixProbe\EXEBuilderNativeLeasePrototype\_V21_PYINSTALLER_IMPORT_PROBE_20261125_142643\spec\V21ImportPackagingProbe.spec
+245 INFO: Removing temporary files and cleaning cache in C:\Users\Black\AppData\Local\pyinstaller
+248 INFO: Module search paths (PYTHONPATH):
+['C:\\Users\\Black',
+ 'C:\\Users\\Black\\AppData\\Local\\Programs\\Python\\Python312\\python312.zip',
+ 'C:\\Users\\Black\\AppData\\Local\\Programs\\Python\\Python312\\DLLs',
+ 'C:\\Users\\Black\\AppData\\Local\\Programs\\Python\\Python312\\Lib',
+ 'C:\\Users\\Black\\AppData\\Local\\Programs\\Python\\Python312',
+ 'D:\\BLACK_AI_DEV_TEAM\\.venv',
+ 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages',
+ 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxRepairPreCaptureFixProbe\\EXEBuilderNativeLeasePrototype\\_V21_PYINSTALLER_IMPORT_PROBE_20261125_142643']
+846 INFO: checking Analysis
+846 INFO: Building Analysis because Analysis-00.toc is non existent
+846 INFO: Looking for Python shared library...
+846 INFO: Using Python shared library: C:\Users\Black\AppData\Local\Programs\Python\Python312\python312.dll
+847 INFO: Running Analysis Analysis-00.toc
+847 INFO: Target bytecode optimization level: 0
+847 INFO: Initializing module dependency graph...
+848 INFO: Initializing module graph hook caches...
+867 INFO: Analyzing modules for base_library.zip ...
+2966 INFO: Processing standard module hook 'hook-encodings.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+3639 INFO: Processing standard module hook 'hook-math.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+5192 INFO: Processing standard module hook 'hook-pickle.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+6791 INFO: Processing standard module hook 'hook-heapq.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+7310 INFO: Caching module dependency graph...
+7374 INFO: Analyzing D:\BLACK_AI_DEV_TEAM\tests\SandboxRepairPreCaptureFixProbe\EXEBuilderNativeLeasePrototype\_V21_PYINSTALLER_IMPORT_PROBE_20261125_142643\main.py
+7451 INFO: Processing standard module hook 'hook-_ctypes.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+7470 INFO: Processing module hooks (post-graph stage)...
+7481 INFO: Performing binary vs. data reclassification (1 entries)
+7482 INFO: Looking for ctypes DLLs
+7505 INFO: Analyzing run-time hooks ...
+7507 INFO: Including run-time hook 'pyi_rth_inspect.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+7513 INFO: Creating base_library.zip...
+7543 INFO: Looking for dynamic libraries
+7778 INFO: Extra DLL search directories (AddDllDirectory): []
+7778 INFO: Extra DLL search directories (PATH): []
+7958 INFO: Warnings written to D:\BLACK_AI_DEV_TEAM\tests\SandboxRepairPreCaptureFixProbe\EXEBuilderNativeLeasePrototype\_V21_PYINSTALLER_IMPORT_PROBE_20261125_142643\work\V21ImportPackagingProbe\warn-V21ImportPackagingProbe.txt
+7979 INFO: Graph cross-reference written to D:\BLACK_AI_DEV_TEAM\tests\SandboxRepairPreCaptureFixProbe\EXEBuilderNativeLeasePrototype\_V21_PYINSTALLER_IMPORT_PROBE_20261125_142643\work\V21ImportPackagingProbe\xref-V21ImportPackagingProbe.html
+8012 INFO: checking PYZ
+8012 INFO: Building PYZ because PYZ-00.toc is non existent
+8012 INFO: Building PYZ (ZlibArchive) D:\BLACK_AI_DEV_TEAM\tests\SandboxRepairPreCaptureFixProbe\EXEBuilderNativeLeasePrototype\_V21_PYINSTALLER_IMPORT_PROBE_20261125_142643\work\V21ImportPackagingProbe\PYZ-00.pyz
+8178 INFO: Building PYZ (ZlibArchive) D:\BLACK_AI_DEV_TEAM\tests\SandboxRepairPreCaptureFixProbe\EXEBuilderNativeLeasePrototype\_V21_PYINSTALLER_IMPORT_PROBE_20261125_142643\work\V21ImportPackagingProbe\PYZ-00.pyz completed successfully.
+8185 INFO: checking PKG
+8185 INFO: Building PKG because PKG-00.toc is non existent
+8185 INFO: Building PKG (CArchive) V21ImportPackagingProbe.pkg
+8200 INFO: Building PKG (CArchive) V21ImportPackagingProbe.pkg completed successfully.
+8201 INFO: Bootloader D:\BLACK_AI_DEV_TEAM\.venv\Lib\site-packages\PyInstaller\bootloader\Windows-64bit-intel\run.exe
+8201 INFO: checking EXE
+8201 INFO: Building EXE because EXE-00.toc is non existent
+8201 INFO: Building EXE from EXE-00.toc
+8202 INFO: Copying bootloader EXE to D:\BLACK_AI_DEV_TEAM\tests\SandboxRepairPreCaptureFixProbe\EXEBuilderNativeLeasePrototype\_V21_PYINSTALLER_IMPORT_PROBE_20261125_142643\work\V21ImportPackagingProbe\V21ImportPackagingProbe.exe
+8206 INFO: Copying icon to EXE
+8208 INFO: Copying 0 resources to EXE
+8208 INFO: Embedding manifest in EXE
+8224 INFO: Appending PKG archive to EXE
+8226 INFO: Fixing EXE headers
+8320 INFO: Building EXE from EXE-00.toc completed successfully.
+8321 INFO: checking COLLECT
+8321 INFO: Building COLLECT because COLLECT-00.toc is non existent
+8322 INFO: Building COLLECT COLLECT-00.toc
+8355 INFO: Building COLLECT COLLECT-00.toc completed successfully.
+8356 INFO: Build complete! The results are available in: D:\BLACK_AI_DEV_TEAM\tests\SandboxRepairPreCaptureFixProbe\EXEBuilderNativeLeasePrototype\_V21_PYINSTALLER_IMPORT_PROBE_20261125_142643\dist

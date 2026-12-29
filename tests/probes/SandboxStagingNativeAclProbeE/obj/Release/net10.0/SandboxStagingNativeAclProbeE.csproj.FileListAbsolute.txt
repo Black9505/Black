@@ -1,0 +1,14 @@
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeAclProbeE\bin\Release\net10.0\SandboxStagingNativeAclProbeE.exe
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeAclProbeE\bin\Release\net10.0\SandboxStagingNativeAclProbeE.deps.json
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeAclProbeE\bin\Release\net10.0\SandboxStagingNativeAclProbeE.runtimeconfig.json
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeAclProbeE\bin\Release\net10.0\SandboxStagingNativeAclProbeE.dll
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeAclProbeE\bin\Release\net10.0\SandboxStagingNativeAclProbeE.pdb
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeAclProbeE\obj\Release\net10.0\SandboxStagingNativeAclProbeE.GeneratedMSBuildEditorConfig.editorconfig
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeAclProbeE\obj\Release\net10.0\SandboxStagingNativeAclProbeE.AssemblyInfoInputs.cache
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeAclProbeE\obj\Release\net10.0\SandboxStagingNativeAclProbeE.AssemblyInfo.cs
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeAclProbeE\obj\Release\net10.0\SandboxStagingNativeAclProbeE.csproj.CoreCompileInputs.cache
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeAclProbeE\obj\Release\net10.0\SandboxStagingNativeAclProbeE.dll
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeAclProbeE\obj\Release\net10.0\refint\SandboxStagingNativeAclProbeE.dll
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeAclProbeE\obj\Release\net10.0\SandboxStagingNativeAclProbeE.pdb
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeAclProbeE\obj\Release\net10.0\SandboxStagingNativeAclProbeE.genruntimeconfig.cache
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeAclProbeE\obj\Release\net10.0\ref\SandboxStagingNativeAclProbeE.dll

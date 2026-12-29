@@ -1,0 +1,314 @@
+--- PRODUCTION/_assign_and_resume_windows_process
++++ V21_CANDIDATE/_assign_and_resume_windows_process
+@@ -1,34 +1,3 @@
+-    def _assign_and_resume_windows_process(job_handle, process):
+-        import ctypes
+-        from ctypes import wintypes
+-
+-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+-
+-        kernel32.AssignProcessToJobObject.argtypes = [
+-            wintypes.HANDLE,
+-            wintypes.HANDLE
+-        ]
+-        kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
+-
+-        ok = kernel32.AssignProcessToJobObject(
+-            job_handle,
+-            wintypes.HANDLE(int(process._handle))
+-        )
+-
+-        if not ok:
+-            raise ctypes.WinError(ctypes.get_last_error())
+-
+-        # Popen has closed the primary thread handle.
+-        # NtResumeProcess resumes all threads of the suspended process.
+-        ntdll = ctypes.WinDLL("ntdll")
+-        ntdll.NtResumeProcess.argtypes = [wintypes.HANDLE]
+-        ntdll.NtResumeProcess.restype = ctypes.c_long
+-
+-        status = ntdll.NtResumeProcess(
+-            wintypes.HANDLE(int(process._handle))
+-        )
+-
+-        if status != 0:
+-            raise OSError(
+-                f"NtResumeProcess failed with NTSTATUS 0x{status & 0xFFFFFFFF:08X}"
+-            )
++    def _assign_and_resume_windows_process(job_owner, process):
++        with job_owner.borrow() as lease:
++            lease.invoke("assign_and_resume", int(process._handle))
+
+--- PRODUCTION/_close_windows_job
++++ V21_CANDIDATE/_close_windows_job
+@@ -1,11 +1,4 @@
+-    def _close_windows_job(job_handle):
+-        if not job_handle or os.name != "nt":
+-            return
+-
+-        import ctypes
+-        from ctypes import wintypes
+-
+-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+-        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+-        kernel32.CloseHandle.restype = wintypes.BOOL
+-        kernel32.CloseHandle(job_handle)
++    def _close_windows_job(job_owner):
++        if job_owner is None:
++            return False
++        return job_owner.close()
+
+--- PRODUCTION/_create_windows_job
++++ V21_CANDIDATE/_create_windows_job
+@@ -39,45 +39,97 @@
+             ]
+ 
+         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+         kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+         kernel32.CloseHandle.restype = wintypes.BOOL
+-
+-        kernel32.CreateJobObjectW.argtypes = [
+-            ctypes.c_void_p,
+-            wintypes.LPCWSTR
+-        ]
++        kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+         kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+-
+         kernel32.SetInformationJobObject.argtypes = [
+-            wintypes.HANDLE,
+-            ctypes.c_int,
+-            ctypes.c_void_p,
+-            wintypes.DWORD
++            wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD
+         ]
+         kernel32.SetInformationJobObject.restype = wintypes.BOOL
+ 
+         handle = kernel32.CreateJobObjectW(None, None)
+         if not handle:
+             raise ctypes.WinError(ctypes.get_last_error())
+ 
++        raw_handle = handle.value if isinstance(handle, ctypes.c_void_p) else int(handle)
++        if raw_handle in (0, -1):
++            raise OSError("CreateJobObjectW returned an invalid HANDLE")
++
++        def close_job(job_handle):
++            if not kernel32.CloseHandle(wintypes.HANDLE(int(job_handle))):
++                raise ctypes.WinError(ctypes.get_last_error())
++
+         try:
+             info = EXTENDED_LIMIT_INFORMATION()
+-            # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+             info.BasicLimitInformation.LimitFlags = 0x00002000
+-
+-            # JobObjectExtendedLimitInformation = 9
+             ok = kernel32.SetInformationJobObject(
+-                handle,
++                wintypes.HANDLE(raw_handle),
+                 9,
+                 ctypes.byref(info),
+-                ctypes.sizeof(info)
++                ctypes.sizeof(info),
+             )
++            if not ok:
++                raise ctypes.WinError(ctypes.get_last_error())
++        except Exception as primary_error:
++            try:
++                close_job(raw_handle)
++            except Exception as close_error:
++                primary_error.add_note(
++                    f"Job HANDLE cleanup also failed: {close_error!r}"
++                )
++            raise
+ 
++        def assign_and_resume(job_handle, process_handle):
++            process_handle = wintypes.HANDLE(int(process_handle))
++            kernel32.AssignProcessToJobObject.argtypes = [
++                wintypes.HANDLE, wintypes.HANDLE
++            ]
++            kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
++
++            ok = kernel32.AssignProcessToJobObject(
++                wintypes.HANDLE(int(job_handle)), process_handle
++            )
+             if not ok:
+                 raise ctypes.WinError(ctypes.get_last_error())
+ 
+-            return handle
++            # process._handle remains owned by subprocess.Popen.
++            ntdll = ctypes.WinDLL("ntdll")
++            ntdll.NtResumeProcess.argtypes = [wintypes.HANDLE]
++            ntdll.NtResumeProcess.restype = ctypes.c_long
++            status = ntdll.NtResumeProcess(process_handle)
++            if status != 0:
++                raise OSError(
++                    "NtResumeProcess failed with NTSTATUS "
++                    f"0x{status & 0xFFFFFFFF:08X}"
++                )
+ 
+-        except Exception:
+-            kernel32.CloseHandle(handle)
++        def terminate_job(job_handle, exit_code):
++            kernel32.TerminateJobObject.argtypes = [
++                wintypes.HANDLE, wintypes.UINT
++            ]
++            kernel32.TerminateJobObject.restype = wintypes.BOOL
++            ok = kernel32.TerminateJobObject(
++                wintypes.HANDLE(int(job_handle)),
++                wintypes.UINT(int(exit_code)),
++            )
++            if not ok:
++                raise ctypes.WinError(ctypes.get_last_error())
++
++        try:
++            return NativeHandleOwner(
++                raw_handle,
++                close_job,
++                operations={
++                    "assign_and_resume": assign_and_resume,
++                    "terminate_job": terminate_job,
++                },
++            )
++        except Exception as primary_error:
++            try:
++                close_job(raw_handle)
++            except Exception as close_error:
++                primary_error.add_note(
++                    f"NativeHandleOwner construction cleanup failed: {close_error!r}"
++                )
+             raise
+
+--- PRODUCTION/_run_build_process
++++ V21_CANDIDATE/_run_build_process
+@@ -1,33 +1,24 @@
+     def _run_build_process(self, command, popen_kwargs, timeout):
+-        job_handle = None
+-        process = None
+-        assigned_to_job = False
++        job_owner = None
+ 
+         try:
+             kwargs = dict(popen_kwargs)
+ 
+             if os.name == "nt":
+-                job_handle = self._create_windows_job()
+-
+-                # CREATE_SUSPENDED: 0x00000004
++                job_owner = self._create_windows_job()
+                 kwargs["creationflags"] = (
+                     kwargs.get("creationflags", 0) | 0x00000004
+                 )
+-
+-            elif os.name != "nt":
++            else:
+                 kwargs["start_new_session"] = True
+ 
+             process = subprocess.Popen(command, **kwargs)
+ 
+             if os.name == "nt":
+                 try:
+-                    self._assign_and_resume_windows_process(
+-                        job_handle,
+-                        process
+-                    )
+-                    assigned_to_job = True
++                    self._assign_and_resume_windows_process(job_owner, process)
+                 except Exception:
+                     try:
+                         process.kill()
+                         process.wait(timeout=5)
+                     except Exception:
+@@ -35,21 +26,26 @@
+                     raise
+ 
+             try:
+                 stdout, stderr = process.communicate(timeout=timeout)
+                 return stdout, stderr, process.returncode, False
+-
+             except subprocess.TimeoutExpired:
+-                self._terminate_process_tree(process, job_handle)
+-
++                self._terminate_process_tree(process, job_owner)
+                 try:
+                     stdout, stderr = process.communicate(timeout=5)
+                 except Exception:
+                     stdout, stderr = "", ""
+-
+                 return stdout, stderr, process.poll(), True
+ 
+         finally:
+-            if job_handle:
+-                # KILL_ON_JOB_CLOSE also cleans up descendants that
+-                # outlive the main PyInstaller process.
+-                self._close_windows_job(job_handle)
++            if job_owner is not None:
++                active_error = sys.exc_info()[1]
++                try:
++                    self._close_windows_job(job_owner)
++                except Exception as close_error:
++                    if active_error is not None:
++                        active_error.add_note(
++                            "Job Object close also failed: "
++                            f"{close_error!r}"
++                        )
++                    else:
++                        raise
+
+--- PRODUCTION/_terminate_process_tree
++++ V21_CANDIDATE/_terminate_process_tree
+@@ -1,38 +1,19 @@
+-    def _terminate_process_tree(process, job_handle=None):
++    def _terminate_process_tree(process, job_owner=None):
+         if os.name == "nt":
+-            if job_handle:
+-                import ctypes
+-                from ctypes import wintypes
+-
+-                kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+-                kernel32.TerminateJobObject.argtypes = [
+-                    wintypes.HANDLE,
+-                    wintypes.UINT
+-                ]
+-                kernel32.TerminateJobObject.restype = wintypes.BOOL
+-
+-                if not kernel32.TerminateJobObject(job_handle, 1):
+-                    raise ctypes.WinError(ctypes.get_last_error())
+-
++            if job_owner is not None:
++                with job_owner.borrow() as lease:
++                    lease.invoke("terminate_job", 1)
+             elif process.poll() is None:
+                 subprocess.run(
+-                    [
+-                        "taskkill",
+-                        "/PID", str(process.pid),
+-                        "/T",
+-                        "/F"
+-                    ],
++                    ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                     capture_output=True,
+                     text=True,
+                     timeout=12,
+                     shell=False,
+-                    creationflags=getattr(
+-                        subprocess, "CREATE_NO_WINDOW", 0
+-                    )
++                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                 )
+-
+         else:
+             try:
+                 os.killpg(process.pid, signal.SIGKILL)
+             except ProcessLookupError:
+                 pass
+@@ -42,10 +23,9 @@
+         except subprocess.TimeoutExpired:
+             try:
+                 process.kill()
+             except Exception:
+                 pass
+-
+             try:
+                 process.wait(timeout=5)
+             except Exception:
+                 pass
+

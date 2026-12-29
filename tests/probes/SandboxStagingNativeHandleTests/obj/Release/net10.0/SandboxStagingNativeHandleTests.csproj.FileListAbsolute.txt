@@ -1,0 +1,14 @@
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeHandleTests\bin\Release\net10.0\SandboxStagingNativeHandleTests.exe
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeHandleTests\bin\Release\net10.0\SandboxStagingNativeHandleTests.deps.json
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeHandleTests\bin\Release\net10.0\SandboxStagingNativeHandleTests.runtimeconfig.json
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeHandleTests\bin\Release\net10.0\SandboxStagingNativeHandleTests.dll
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeHandleTests\bin\Release\net10.0\SandboxStagingNativeHandleTests.pdb
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeHandleTests\obj\Release\net10.0\SandboxStagingNativeHandleTests.GeneratedMSBuildEditorConfig.editorconfig
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeHandleTests\obj\Release\net10.0\SandboxStagingNativeHandleTests.AssemblyInfoInputs.cache
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeHandleTests\obj\Release\net10.0\SandboxStagingNativeHandleTests.AssemblyInfo.cs
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeHandleTests\obj\Release\net10.0\SandboxStagingNativeHandleTests.csproj.CoreCompileInputs.cache
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeHandleTests\obj\Release\net10.0\SandboxStagingNativeHandleTests.dll
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeHandleTests\obj\Release\net10.0\refint\SandboxStagingNativeHandleTests.dll
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeHandleTests\obj\Release\net10.0\SandboxStagingNativeHandleTests.pdb
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeHandleTests\obj\Release\net10.0\SandboxStagingNativeHandleTests.genruntimeconfig.cache
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeHandleTests\obj\Release\net10.0\ref\SandboxStagingNativeHandleTests.dll

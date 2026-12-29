@@ -1,0 +1,14 @@
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeToctouProbe\bin\Release\net10.0\SandboxStagingNativeToctouProbe.exe
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeToctouProbe\bin\Release\net10.0\SandboxStagingNativeToctouProbe.deps.json
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeToctouProbe\bin\Release\net10.0\SandboxStagingNativeToctouProbe.runtimeconfig.json
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeToctouProbe\bin\Release\net10.0\SandboxStagingNativeToctouProbe.dll
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeToctouProbe\bin\Release\net10.0\SandboxStagingNativeToctouProbe.pdb
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeToctouProbe\obj\Release\net10.0\SandboxStagingNativeToctouProbe.GeneratedMSBuildEditorConfig.editorconfig
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeToctouProbe\obj\Release\net10.0\SandboxStagingNativeToctouProbe.AssemblyInfoInputs.cache
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeToctouProbe\obj\Release\net10.0\SandboxStagingNativeToctouProbe.AssemblyInfo.cs
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeToctouProbe\obj\Release\net10.0\SandboxStagingNativeToctouProbe.csproj.CoreCompileInputs.cache
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeToctouProbe\obj\Release\net10.0\SandboxStagingNativeToctouProbe.dll
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeToctouProbe\obj\Release\net10.0\refint\SandboxStagingNativeToctouProbe.dll
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeToctouProbe\obj\Release\net10.0\SandboxStagingNativeToctouProbe.pdb
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeToctouProbe\obj\Release\net10.0\SandboxStagingNativeToctouProbe.genruntimeconfig.cache
+D:\BLACK_AI_DEV_TEAM\tests\SandboxStagingNativeToctouProbe\obj\Release\net10.0\ref\SandboxStagingNativeToctouProbe.dll

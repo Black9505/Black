@@ -1,0 +1,987 @@
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import stat
+import tempfile
+
+from pathlib import Path, PurePosixPath
+from typing import Callable
+
+
+
+import ctypes
+from ctypes import wintypes
+
+SE_FILE_OBJECT = 1
+OWNER_SECURITY_INFORMATION = 0x00000001
+GROUP_SECURITY_INFORMATION = 0x00000002
+DACL_SECURITY_INFORMATION = 0x00000004
+PROTECTED_DACL_SECURITY_INFORMATION = 0x80000000
+UNPROTECTED_DACL_SECURITY_INFORMATION = 0x20000000
+SE_DACL_PROTECTED = 0x1000
+
+_WIN32_API = None
+
+
+def _load_win32_api():
+    """Load Win32 security APIs only when ACL copying is requested."""
+    global _WIN32_API
+
+    if os.name != "nt":
+        raise OSError("Windows security APIs are unavailable on this platform")
+
+    if _WIN32_API is None:
+        advapi = ctypes.WinDLL("advapi32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+        get_named = advapi.GetNamedSecurityInfoW
+        get_named.argtypes = [
+            wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD,
+            ctypes.POINTER(ctypes.c_void_p),
+            ctypes.POINTER(ctypes.c_void_p),
+            ctypes.POINTER(ctypes.c_void_p),
+            ctypes.POINTER(ctypes.c_void_p),
+            ctypes.POINTER(ctypes.c_void_p),
+        ]
+        get_named.restype = wintypes.DWORD
+
+        set_named = advapi.SetNamedSecurityInfoW
+        set_named.argtypes = [
+            wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD,
+            ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        set_named.restype = wintypes.DWORD
+
+        get_control = advapi.GetSecurityDescriptorControl
+        get_control.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(wintypes.WORD),
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        get_control.restype = wintypes.BOOL
+
+        local_free = kernel32.LocalFree
+        local_free.argtypes = [ctypes.c_void_p]
+        local_free.restype = ctypes.c_void_p
+
+        _WIN32_API = (get_named, set_named, get_control, local_free)
+
+    return _WIN32_API
+
+
+
+def copy_owner_group_dacl(source, destination):
+    (
+        GetNamedSecurityInfoW,
+        SetNamedSecurityInfoW,
+        GetSecurityDescriptorControl,
+        LocalFree,
+    ) = _load_win32_api()
+
+    owner = ctypes.c_void_p()
+    group = ctypes.c_void_p()
+    dacl = ctypes.c_void_p()
+    sacl = ctypes.c_void_p()
+    descriptor = ctypes.c_void_p()
+
+    primary_error = None
+
+    try:
+        result = GetNamedSecurityInfoW(
+            str(source), SE_FILE_OBJECT,
+            OWNER_SECURITY_INFORMATION |
+            GROUP_SECURITY_INFORMATION |
+            DACL_SECURITY_INFORMATION,
+            ctypes.byref(owner), ctypes.byref(group),
+            ctypes.byref(dacl), ctypes.byref(sacl),
+            ctypes.byref(descriptor),
+        )
+
+        if result != 0:
+            raise OSError(result, "GetNamedSecurityInfoW failed")
+
+        control = wintypes.WORD()
+        revision = wintypes.DWORD()
+
+        if not GetSecurityDescriptorControl(
+            descriptor, ctypes.byref(control), ctypes.byref(revision)
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+        flags = (
+            OWNER_SECURITY_INFORMATION |
+            GROUP_SECURITY_INFORMATION |
+            DACL_SECURITY_INFORMATION
+        )
+
+        if control.value & SE_DACL_PROTECTED:
+            flags |= PROTECTED_DACL_SECURITY_INFORMATION
+        else:
+            flags |= UNPROTECTED_DACL_SECURITY_INFORMATION
+
+        result = SetNamedSecurityInfoW(
+            str(destination), SE_FILE_OBJECT, flags,
+            owner, group, dacl, None
+        )
+
+        if result != 0:
+            raise OSError(result, "SetNamedSecurityInfoW failed")
+
+    except BaseException as exc:
+        primary_error = exc
+        raise
+    finally:
+        if descriptor:
+            cleanup_error = None
+
+            try:
+                free_result = LocalFree(descriptor)
+
+                if free_result:
+                    message = (
+                        "LocalFree failed: returned non-NULL pointer "
+                        f"0x{int(free_result):X}"
+                    )
+                    cleanup_error = OSError(message)
+
+            except Exception as exc:
+                cleanup_error = exc
+
+            if cleanup_error is not None:
+                if primary_error is not None:
+                    primary_error.add_note(
+                        "Secondary cleanup failure in LocalFree: "
+                        f"{cleanup_error!r}"
+                    )
+                else:
+                    raise cleanup_error
+
+
+
+
+class PatchValidationError(ValueError):
+    """Patch rejected before any project files are changed."""
+
+
+class PatchApplyError(RuntimeError):
+    """Patch application failed or rollback was incomplete."""
+
+
+class AtomicReplaceCommittedError(OSError):
+    """The replacement committed, although os.replace reported an error."""
+
+    def __init__(self, message: str, committed_identity: tuple[int, int]):
+        super().__init__(message)
+        self.committed_identity = committed_identity
+
+
+class RepairPatch:
+    VERSION = 1
+    MAX_FILES = 20
+    MAX_FILE_SIZE = 100_000
+    MAX_TOTAL_SIZE = 500_000
+    MAX_PATH_LENGTH = 240
+
+    BLOCKED_PARTS = {
+        ".git",
+        ".venv",
+        "venv",
+        "node_modules",
+        "__pycache__",
+        "build",
+        "dist",
+        "backups",
+    }
+
+    BLOCKED_SUFFIXES = {
+        ".exe", ".dll", ".pyd", ".so", ".bin", ".dat",
+        ".db", ".sqlite", ".sqlite3", ".ico",
+        ".png", ".jpg", ".jpeg", ".gif", ".webp",
+        ".zip", ".7z", ".rar", ".pdf",
+        ".docx", ".xlsx", ".pptx",
+    }
+
+    RESERVED_NAMES = {
+        "CON", "PRN", "AUX", "NUL",
+        *(f"COM{i}" for i in range(1, 10)),
+        *(f"LPT{i}" for i in range(1, 10)),
+    }
+
+    HASH_RE = re.compile(r"^[0-9a-f]{64}$")
+
+    def __init__(self, workspace_root):
+        raw = Path(os.path.abspath(os.fspath(workspace_root)))
+
+        self._assert_no_links(raw)
+
+        if not raw.is_dir():
+            raise PatchValidationError(
+                "Workspace directory does not exist"
+            )
+
+        self.workspace_root = raw.resolve()
+
+    @staticmethod
+    def _is_link(path: Path) -> bool:
+        try:
+            if path.is_symlink():
+                return True
+
+            checker = getattr(path, "is_junction", None)
+
+            if callable(checker) and checker():
+                return True
+
+        except OSError as exc:
+            raise PatchValidationError(
+                f"Cannot safely inspect path: {path}"
+            ) from exc
+
+        return False
+
+    @classmethod
+    def _assert_no_links(cls, path: Path) -> None:
+        """
+        Check every existing component before resolving the path.
+        This detects symlinks and junctions in existing ancestors.
+        """
+        path = Path(os.path.abspath(os.fspath(path)))
+
+        current = Path(path.anchor)
+
+        for part in path.parts[1:]:
+            current = current / part
+
+            if cls._is_link(current):
+                raise PatchValidationError(
+                    f"Symlink or junction is not allowed: {current}"
+                )
+
+    def _get_project_root(self, project_root) -> Path:
+        raw = Path(os.path.abspath(os.fspath(project_root)))
+
+        self._assert_no_links(raw)
+
+        if not raw.is_dir():
+            raise PatchValidationError(
+                "Selected project directory does not exist"
+            )
+
+        root = raw.resolve()
+
+        if root.parent != self.workspace_root:
+            raise PatchValidationError(
+                "Only direct child projects are allowed"
+            )
+
+        self._assert_no_links(root)
+
+        return root
+
+    @classmethod
+    def _validate_relative_path(cls, value: str) -> PurePosixPath:
+        if not isinstance(value, str) or not value:
+            raise PatchValidationError("Empty or invalid file path")
+
+        if len(value) > cls.MAX_PATH_LENGTH:
+            raise PatchValidationError("File path is too long")
+
+        if "\x00" in value or "\\" in value or ":" in value:
+            raise PatchValidationError("Invalid path characters")
+
+        if any(ord(char) < 32 for char in value):
+            raise PatchValidationError("Control characters in path")
+
+        relative = PurePosixPath(value)
+
+        if relative.is_absolute():
+            raise PatchValidationError("Absolute paths are forbidden")
+
+        parts = relative.parts
+
+        if not parts or any(part in {"", ".", ".."} for part in parts):
+            raise PatchValidationError("Invalid relative path")
+
+        for part in parts:
+            if part.rstrip(" .") != part:
+                raise PatchValidationError(
+                    "Trailing spaces or dots are forbidden"
+                )
+
+            if part.casefold() in cls.BLOCKED_PARTS:
+                raise PatchValidationError(
+                    f"Protected directory is forbidden: {part}"
+                )
+
+            if part.split(".")[0].upper() in cls.RESERVED_NAMES:
+                raise PatchValidationError(
+                    f"Reserved Windows filename: {part}"
+                )
+
+        suffix = Path(parts[-1]).suffix.lower()
+
+        if suffix in cls.BLOCKED_SUFFIXES:
+            raise PatchValidationError(
+                f"Protected file type is forbidden: {suffix}"
+            )
+
+        return relative
+
+    def _safe_target(
+        self,
+        root: Path,
+        relative: PurePosixPath,
+    ) -> Path:
+        current = root
+
+        for index, part in enumerate(relative.parts):
+            current = current / part
+
+            if self._is_link(current):
+                raise PatchValidationError(
+                    f"Symlink or junction in target path: {current}"
+                )
+
+            exists = current.exists()
+
+            if exists and index < len(relative.parts) - 1:
+                if not current.is_dir():
+                    raise PatchValidationError(
+                        f"Parent component is not a directory: {current}"
+                    )
+
+        target = current.resolve(strict=False)
+
+        if not target.is_relative_to(root):
+            raise PatchValidationError(
+                "Target escapes the selected project"
+            )
+
+        return target
+
+    @staticmethod
+    def _file_hash(path: Path) -> str:
+        digest = hashlib.sha256()
+
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+
+        return digest.hexdigest()
+
+    @staticmethod
+    def _file_identity(path: Path) -> tuple[int, int]:
+        info = path.stat()
+        return info.st_dev, info.st_ino
+
+    @staticmethod
+    def _file_snapshot(path: Path) -> tuple[bytes, tuple[int, int]]:
+        """
+        Read bytes and identity from the same open file handle.
+        Verify that the path still identifies that file after reading.
+        """
+        with path.open("rb") as stream:
+            before = os.fstat(stream.fileno())
+
+            if not stat.S_ISREG(before.st_mode):
+                raise PatchValidationError(
+                    f"Target is not a regular file: {path}"
+                )
+
+            data = stream.read()
+            after = os.fstat(stream.fileno())
+
+        identity = (before.st_dev, before.st_ino)
+        after_identity = (after.st_dev, after.st_ino)
+
+        try:
+            path_identity = RepairPatch._file_identity(path)
+        except OSError as exc:
+            raise PatchValidationError(
+                f"Cannot verify file identity: {path}"
+            ) from exc
+
+        if after_identity != identity or path_identity != identity:
+            raise PatchValidationError(
+                f"File identity changed while reading: {path}"
+            )
+
+        return data, identity
+
+    @staticmethod
+    def _write_all(stream, data: bytes) -> None:
+        """Write all bytes or fail instead of accepting a short write."""
+        view = memoryview(data)
+        offset = 0
+
+        while offset < len(view):
+            remaining = len(view) - offset
+            written = stream.write(view[offset:])
+
+            if (
+                type(written) is not int
+                or written <= 0
+                or written > remaining
+            ):
+                raise OSError(
+                    f"File write made invalid progress: {written!r}"
+                )
+
+            offset += written
+
+    @staticmethod
+    def _atomic_replace(target: Path, data: bytes) -> tuple[int, int]:
+        """
+        Write and verify a temporary file, preserve its ACL, then replace
+        the destination. Detect a replacement that committed before an
+        exception was reported by os.replace.
+        """
+        temporary = None
+        primary_error = None
+
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="wb",
+                prefix=".black_repair_",
+                suffix=".tmp",
+                dir=str(target.parent),
+                delete=False,
+            ) as stream:
+                temporary = Path(stream.name)
+
+                RepairPatch._write_all(stream, data)
+                stream.flush()
+                os.fsync(stream.fileno())
+
+            temporary_data, identity = RepairPatch._file_snapshot(temporary)
+
+            if temporary_data != data:
+                raise OSError(
+                    "Temporary file content verification failed"
+                )
+
+            copy_owner_group_dacl(target, temporary)
+
+            if RepairPatch._file_identity(temporary) != identity:
+                raise OSError(
+                    "Temporary file identity changed during ACL copy"
+                )
+
+            try:
+                os.replace(temporary, target)
+            except Exception as replace_error:
+                try:
+                    committed_data, committed_identity = (
+                        RepairPatch._file_snapshot(target)
+                    )
+                except Exception as verification_error:
+                    replace_error.add_note(
+                        "Could not verify target after os.replace error: "
+                        f"{verification_error!r}"
+                    )
+                    raise
+
+                if (
+                    committed_identity == identity
+                    and committed_data == data
+                ):
+                    raise AtomicReplaceCommittedError(
+                        "Replacement committed despite os.replace error",
+                        identity,
+                    ) from replace_error
+
+                replace_error.add_note(
+                    "Target does not match the prepared temporary file; "
+                    "commit was not confirmed"
+                )
+                raise
+
+            temporary = None
+            return identity
+
+        except BaseException as exc:
+            primary_error = exc
+            raise
+
+        finally:
+            if temporary is not None:
+                try:
+                    temporary.unlink(missing_ok=True)
+                except Exception as cleanup_error:
+                    if primary_error is not None:
+                        primary_error.add_note(
+                            "Secondary temporary-file cleanup failure "
+                            f"for {temporary}: {cleanup_error!r}"
+                        )
+                    else:
+                        raise
+
+    @staticmethod
+    def _create_exclusive(target: Path, data: bytes, on_created):
+        """
+        Create a new file without replacing an existing destination.
+        Register ownership immediately after exclusive creation so a
+        partial write can also be rolled back.
+        """
+        flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
+
+        if hasattr(os, "O_BINARY"):
+            flags |= os.O_BINARY
+
+        fd = os.open(target, flags, 0o600)
+
+        try:
+            identity_stat = os.fstat(fd)
+            identity = (
+                identity_stat.st_dev,
+                identity_stat.st_ino,
+            )
+
+            on_created(identity)
+
+            with os.fdopen(fd, "wb") as stream:
+                fd = -1
+                RepairPatch._write_all(stream, data)
+                stream.flush()
+                os.fsync(stream.fileno())
+
+            return identity
+
+        finally:
+            if fd >= 0:
+                os.close(fd)
+
+    @staticmethod
+    def _make_parent_directories(target: Path, root: Path, created: list):
+        missing = []
+        current = target.parent
+
+        while current != root and not current.exists():
+            missing.append(current)
+            current = current.parent
+
+        if current != root and not current.is_relative_to(root):
+            raise PatchValidationError(
+                "Parent directory escapes project"
+            )
+
+        for directory in reversed(missing):
+            RepairPatch._assert_no_links(directory)
+
+            directory.mkdir()
+
+            created.append(directory)
+
+            RepairPatch._assert_no_links(directory)
+
+    def _validate_patch(self, root: Path, patch: dict):
+        if not isinstance(patch, dict):
+            raise PatchValidationError("Patch must be a JSON object")
+
+        if set(patch) != {"version", "project", "changes"}:
+            raise PatchValidationError("Unexpected patch structure")
+
+        if type(patch["version"]) is not int or patch["version"] != self.VERSION:
+            raise PatchValidationError("Unsupported patch version")
+
+        if patch["project"] != root.name:
+            raise PatchValidationError(
+                "Patch project does not match selected project"
+            )
+
+        changes = patch["changes"]
+
+        if not isinstance(changes, list) or not changes:
+            raise PatchValidationError("Patch contains no changes")
+
+        if len(changes) > self.MAX_FILES:
+            raise PatchValidationError("Too many files in patch")
+
+        prepared = []
+        seen = set()
+        total_size = 0
+
+        for change in changes:
+            if not isinstance(change, dict):
+                raise PatchValidationError("Invalid change entry")
+
+            if set(change) != {
+                "path",
+                "action",
+                "expected_sha256",
+                "content",
+            }:
+                raise PatchValidationError(
+                    "Unexpected change entry structure"
+                )
+
+            relative = self._validate_relative_path(change["path"])
+            key = str(relative).casefold()
+
+            if key in seen:
+                raise PatchValidationError(
+                    f"Duplicate target path: {relative}"
+                )
+
+            seen.add(key)
+
+            action = change["action"]
+
+            if action not in {"create", "replace"}:
+                raise PatchValidationError(
+                    "Only create and replace actions are allowed"
+                )
+
+            content = change["content"]
+
+            if not isinstance(content, str):
+                raise PatchValidationError(
+                    "File content must be UTF-8 text"
+                )
+
+            if "\x00" in content:
+                raise PatchValidationError(
+                    "Binary or NUL-containing content is forbidden"
+                )
+
+            try:
+                data = content.encode("utf-8", errors="strict")
+            except UnicodeEncodeError as exc:
+                raise PatchValidationError(
+                    "Content cannot be encoded as UTF-8"
+                ) from exc
+
+            if len(data) > self.MAX_FILE_SIZE:
+                raise PatchValidationError(
+                    f"File is too large: {relative}"
+                )
+
+            total_size += len(data)
+
+            if total_size > self.MAX_TOTAL_SIZE:
+                raise PatchValidationError(
+                    "Patch total size limit exceeded"
+                )
+
+            expected = change["expected_sha256"]
+
+            if action == "create":
+                if expected is not None:
+                    raise PatchValidationError(
+                        "Create action must have null expected_sha256"
+                    )
+            else:
+                if (
+                    not isinstance(expected, str)
+                    or not self.HASH_RE.fullmatch(expected)
+                ):
+                    raise PatchValidationError(
+                        "Replace action requires a valid SHA-256"
+                    )
+
+            target = self._safe_target(root, relative)
+
+            if action == "create":
+                if target.exists():
+                    raise PatchValidationError(
+                        f"Create target already exists: {relative}"
+                    )
+                original = None
+
+            else:
+                if not target.exists() or not target.is_file():
+                    raise PatchValidationError(
+                        f"Replace target is not a regular file: {relative}"
+                    )
+
+                original, original_identity = self._file_snapshot(target)
+
+                if len(original) > self.MAX_FILE_SIZE:
+                    raise PatchValidationError(
+                        f"Original file is too large: {relative}"
+                    )
+
+                actual = hashlib.sha256(original).hexdigest()
+
+                if actual != expected:
+                    raise PatchValidationError(
+                        f"SHA-256 mismatch: {relative}"
+                    )
+
+                try:
+                    original.decode("utf-8", errors="strict")
+                except UnicodeDecodeError as exc:
+                    raise PatchValidationError(
+                        f"Original file is not valid UTF-8 text: {relative}"
+                    ) from exc
+
+            prepared.append({
+                "relative": str(relative),
+                "target": target,
+                "action": action,
+                "data": data,
+                "original": original,
+                "expected": expected,
+                "new_hash": hashlib.sha256(data).hexdigest(),
+                "original_identity": (
+                    original_identity if action == "replace" else None
+                ),
+                "applied_identity": None,
+                "created_identity": None,
+            })
+
+        return prepared
+
+    def apply(
+        self,
+        project_root,
+        patch: dict,
+        backup_callback: Callable,
+        expected_identities: dict | None = None,
+        ) -> dict:
+        """
+        Apply a validated patch.
+
+        backup_callback(relative_path, target_path, original_bytes)
+        is called for every changed file before any write.
+        For newly created files, original_bytes is None.
+        """
+        if not callable(backup_callback):
+            raise PatchValidationError(
+                "A backup callback is required"
+            )
+
+        root = self._get_project_root(project_root)
+        prepared = self._validate_patch(root, patch)
+
+        if expected_identities is not None:
+            if not isinstance(expected_identities, dict):
+                raise PatchValidationError(
+                    "Expected identities must be a dictionary"
+                )
+
+            replace_paths = {
+                item["relative"]
+                for item in prepared
+                if item["action"] == "replace"
+            }
+
+            if set(expected_identities) != replace_paths:
+                raise PatchValidationError(
+                    "Expected identity paths do not match replace targets"
+                )
+
+            for relative, identity in expected_identities.items():
+                if (
+                    not isinstance(identity, (tuple, list))
+                    or len(identity) != 2
+                    or any(type(value) is not int for value in identity)
+                ):
+                    raise PatchValidationError(
+                        f"Invalid expected file identity: {relative}"
+                    )
+
+                item = next(
+                    entry for entry in prepared
+                    if entry["relative"] == relative
+                )
+
+                if tuple(identity) != item["original_identity"]:
+                    raise PatchValidationError(
+                        f"Expected file identity mismatch: {relative}"
+                    )
+
+        # Recheck all targets before backup.
+        for item in prepared:
+            target = self._safe_target(
+                root,
+                PurePosixPath(item["relative"]),
+            )
+
+            if item["action"] == "create":
+                if target.exists():
+                    raise PatchValidationError(
+                        f"Create target appeared: {item['relative']}"
+                    )
+            else:
+                if (
+                    not target.is_file()
+                    or self._file_identity(target) != item["original_identity"]
+                    or self._file_hash(target) != item["expected"]
+                ):
+                    raise PatchValidationError(
+                        f"Target changed before backup: {item['relative']}"
+                    )
+
+        # All backups must finish before the first project write.
+        for item in prepared:
+            backup_callback(
+                item["relative"],
+                item["target"],
+                item["original"],
+            )
+
+        applied = []
+        created_directories = []
+
+        try:
+            for item in prepared:
+                relative = PurePosixPath(item["relative"])
+
+                target = self._safe_target(root, relative)
+
+                if target != item["target"]:
+                    raise PatchApplyError(
+                        f"Target path changed: {item['relative']}"
+                    )
+
+                self._make_parent_directories(
+                    target,
+                    root,
+                    created_directories,
+                )
+
+                # Recheck immediately before the write.
+                self._assert_no_links(target.parent)
+
+                if item["action"] == "create":
+                    if target.exists():
+                        raise PatchApplyError(
+                            f"Create target appeared: {item['relative']}"
+                        )
+
+                    # O_EXCL prevents replacing a file created by another
+                    # process between the existence check and file creation.
+                    def register_created(identity):
+                        item["created_identity"] = identity
+                        applied.append(item)
+
+                    self._create_exclusive(
+                        target,
+                        item["data"],
+                        register_created,
+                    )
+
+                else:
+                    self._assert_no_links(target)
+
+                    if (
+                        not target.is_file()
+                        or self._file_identity(target) != item["original_identity"]
+                        or self._file_hash(target) != item["expected"]
+                    ):
+                        raise PatchApplyError(
+                            f"Target changed before replacement: "
+                            f"{item['relative']}"
+                        )
+
+                    # Register before atomic replacement. Rollback checks
+                    # the current hash to distinguish committed and
+                    # uncommitted writes.
+                    applied.append(item)
+
+                    try:
+                        item["applied_identity"] = self._atomic_replace(
+                            target,
+                            item["data"],
+                        )
+                    except AtomicReplaceCommittedError as committed_error:
+                        item["applied_identity"] = (
+                            committed_error.committed_identity
+                        )
+                        raise
+
+            return {
+                "success": True,
+                "project": root.name,
+                "files_changed": len(applied),
+                "changed_paths": [
+                    item["relative"] for item in applied
+                ],
+            }
+
+        except Exception as original_error:
+            rollback_errors = []
+
+            for item in reversed(applied):
+                target = item["target"]
+
+                try:
+                    self._assert_no_links(target)
+
+                    if item["action"] == "create":
+                        if not target.exists():
+                            continue
+
+                        current_stat = target.stat()
+                        current_identity = (
+                            current_stat.st_dev,
+                            current_stat.st_ino,
+                        )
+
+                        if current_identity != item["created_identity"]:
+                            raise PatchApplyError(
+                                "Created file identity changed; "
+                                "refusing to delete it"
+                            )
+
+                        target.unlink()
+
+                    else:
+                        if not target.exists():
+                            raise PatchApplyError(
+                                "Replacement target disappeared"
+                            )
+
+                        current_identity = self._file_identity(target)
+                        current_hash = self._file_hash(target)
+                        original_hash = hashlib.sha256(
+                            item["original"]
+                        ).hexdigest()
+
+                        if current_hash == original_hash:
+                            if current_identity != item["original_identity"]:
+                                raise PatchApplyError(
+                                    "Original-content file identity changed; "
+                                    "refusing unsafe rollback"
+                                )
+                            continue
+
+                        if (
+                            current_hash != item["new_hash"]
+                            or item["applied_identity"] is None
+                            or current_identity != item["applied_identity"]
+                        ):
+                            raise PatchApplyError(
+                                "File content or identity changed externally; "
+                                "refusing unsafe rollback"
+                            )
+
+                        self._atomic_replace(
+                            target,
+                            item["original"],
+                        )
+
+                except Exception as rollback_error:
+                    rollback_errors.append(
+                        f"{item['relative']}: {rollback_error}"
+                    )
+
+            for directory in reversed(created_directories):
+                try:
+                    directory.rmdir()
+                except OSError:
+                    pass
+
+            if rollback_errors:
+                raise PatchApplyError(
+                    "CRITICAL: rollback was incomplete. "
+                    + " | ".join(rollback_errors)
+                ) from original_error
+
+            raise PatchApplyError(
+                f"Patch failed; rollback completed: {original_error}"
+            ) from original_error

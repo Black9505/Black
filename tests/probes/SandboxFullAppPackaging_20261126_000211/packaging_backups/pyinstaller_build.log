@@ -1,0 +1,230 @@
+178 INFO: PyInstaller: 6.22.3, contrib hooks: 2026.9
+179 INFO: Python: 3.12.10
+213 INFO: Platform: Windows-11-10.0.22631-SP0
+213 INFO: Python environment: D:\BLACK_AI_DEV_TEAM\.venv
+214 INFO: wrote D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\BLACK_AI_DEV_TEAM.spec
+223 INFO: Removing temporary files and cleaning cache in C:\Users\Black\AppData\Local\pyinstaller
+450 WARNING: Failed to collect submodules for 'PySide6.scripts.deploy_lib' because importing 'PySide6.scripts.deploy_lib' raised: ModuleNotFoundError: No module named 'project_lib'
+1086 INFO: Module search paths (PYTHONPATH):
+['D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\package_src',
+ 'C:\\Users\\Black\\AppData\\Local\\Programs\\Python\\Python312\\python312.zip',
+ 'C:\\Users\\Black\\AppData\\Local\\Programs\\Python\\Python312\\DLLs',
+ 'C:\\Users\\Black\\AppData\\Local\\Programs\\Python\\Python312\\Lib',
+ 'C:\\Users\\Black\\AppData\\Local\\Programs\\Python\\Python312',
+ 'D:\\BLACK_AI_DEV_TEAM\\.venv',
+ 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages',
+ 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\package_src',
+ 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\package_src\\core',
+ 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\package_src\\agents']
+1444 INFO: Appending 'datas' from .spec
+1445 INFO: checking Analysis
+1445 INFO: Building Analysis because Analysis-00.toc is non existent
+1445 INFO: Looking for Python shared library...
+1445 INFO: Using Python shared library: C:\Users\Black\AppData\Local\Programs\Python\Python312\python312.dll
+1445 INFO: Running Analysis Analysis-00.toc
+1445 INFO: Target bytecode optimization level: 0
+1445 INFO: Initializing module dependency graph...
+1446 INFO: Initializing module graph hook caches...
+1463 INFO: Analyzing modules for base_library.zip ...
+2492 INFO: Processing standard module hook 'hook-encodings.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+3565 INFO: Processing standard module hook 'hook-math.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+4799 INFO: Processing standard module hook 'hook-pickle.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+6052 INFO: Processing standard module hook 'hook-heapq.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+6621 INFO: Caching module dependency graph...
+6667 INFO: Analyzing D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\package_src\main.py
+7202 INFO: Processing standard module hook 'hook-PySide6.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+7481 INFO: Processing standard module hook 'hook-shiboken6.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+7694 INFO: Processing standard module hook 'hook-PySide6.QtNetwork.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+10173 INFO: Processing standard module hook 'hook-PySide6.QtCore.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+13448 INFO: Processing standard module hook 'hook-PySide6.QtGui.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+26645 INFO: Processing standard module hook 'hook-PySide6.QtWidgets.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+29409 INFO: Processing standard module hook 'hook-_ctypes.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+29509 INFO: Processing standard module hook 'hook-difflib.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+29566 INFO: Processing standard module hook 'hook-platform.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+29622 INFO: Analyzing hidden import 'PySide6.Qt3DAnimation'
+29672 INFO: Processing standard module hook 'hook-PySide6.Qt3DAnimation.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+30113 INFO: Processing standard module hook 'hook-PySide6.Qt3DCore.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+30722 INFO: Processing standard module hook 'hook-PySide6.Qt3DRender.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+34736 INFO: Processing standard module hook 'hook-PySide6.QtOpenGL.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+37821 INFO: Analyzing hidden import 'PySide6.Qt3DExtras'
+37923 INFO: Processing standard module hook 'hook-PySide6.Qt3DExtras.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+38403 INFO: Analyzing hidden import 'PySide6.Qt3DInput'
+38433 INFO: Processing standard module hook 'hook-PySide6.Qt3DInput.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+38792 INFO: Analyzing hidden import 'PySide6.Qt3DLogic'
+38794 INFO: Processing standard module hook 'hook-PySide6.Qt3DLogic.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+39117 INFO: Analyzing hidden import 'PySide6.QtAsyncio'
+39321 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+39425 INFO: Processing standard module hook 'hook-xml.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+40111 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+40124 INFO: SetuptoolsInfo: initializing cached setuptools info...
+41092 INFO: Analyzing hidden import 'PySide6.QtAxContainer'
+41123 INFO: Processing standard module hook 'hook-PySide6.QtAxContainer.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+41458 INFO: Analyzing hidden import 'PySide6.QtBluetooth'
+41540 INFO: Processing standard module hook 'hook-PySide6.QtBluetooth.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+41886 INFO: Analyzing hidden import 'PySide6.QtCanvasPainter'
+42095 INFO: Processing standard module hook 'hook-PySide6.QtQuick.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+42984 INFO: Processing standard module hook 'hook-PySide6.QtQml.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+45762 WARNING: QtLibraryInfo(PySide6): QML plugin binary 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PySide6\\qml\\Qt\\labs\\assetdownloader\\qmlassetdownloaderprivateplugin.dll' does not exist!
+62704 INFO: Analyzing hidden import 'PySide6.QtCharts'
+62854 INFO: Processing standard module hook 'hook-PySide6.QtCharts.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+63439 INFO: Analyzing hidden import 'PySide6.QtConcurrent'
+63456 INFO: Processing standard module hook 'hook-PySide6.QtConcurrent.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+63727 INFO: Analyzing hidden import 'PySide6.QtDBus'
+63775 INFO: Processing standard module hook 'hook-PySide6.QtDBus.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+64169 INFO: Analyzing hidden import 'PySide6.QtDataVisualization'
+64305 INFO: Processing standard module hook 'hook-PySide6.QtDataVisualization.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+64823 INFO: Analyzing hidden import 'PySide6.QtDesigner'
+64863 INFO: Processing standard module hook 'hook-PySide6.QtDesigner.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+65803 INFO: Analyzing hidden import 'PySide6.QtGraphs'
+66018 INFO: Processing standard module hook 'hook-PySide6.QtGraphs.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+66721 INFO: Analyzing hidden import 'PySide6.QtGraphsWidgets'
+66747 INFO: Processing standard module hook 'hook-PySide6.QtGraphsWidgets.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+67069 INFO: Processing standard module hook 'hook-PySide6.QtQuickWidgets.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+67486 INFO: Analyzing hidden import 'PySide6.QtHelp'
+67511 INFO: Processing standard module hook 'hook-PySide6.QtHelp.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+67920 INFO: Analyzing hidden import 'PySide6.QtHttpServer'
+67939 INFO: Processing standard module hook 'hook-PySide6.QtHttpServer.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+68320 INFO: Analyzing hidden import 'PySide6.QtLabsStyleKit'
+68328 INFO: Analyzing hidden import 'PySide6.QtLocation'
+68403 INFO: Processing standard module hook 'hook-PySide6.QtLocation.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+69184 INFO: Processing standard module hook 'hook-PySide6.QtPositioning.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+69993 INFO: Analyzing hidden import 'PySide6.QtMultimedia'
+70102 INFO: Processing standard module hook 'hook-PySide6.QtMultimedia.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+71364 INFO: Analyzing hidden import 'PySide6.QtMultimediaWidgets'
+71369 INFO: Processing standard module hook 'hook-PySide6.QtMultimediaWidgets.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+71749 INFO: Analyzing hidden import 'PySide6.QtNetworkAuth'
+71790 INFO: Processing standard module hook 'hook-PySide6.QtNetworkAuth.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+72186 INFO: Analyzing hidden import 'PySide6.QtNfc'
+72212 INFO: Processing standard module hook 'hook-PySide6.QtNfc.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+72571 INFO: Analyzing hidden import 'PySide6.QtOpenGLWidgets'
+72582 INFO: Processing standard module hook 'hook-PySide6.QtOpenGLWidgets.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+72961 INFO: Analyzing hidden import 'PySide6.QtPdf'
+72983 INFO: Processing standard module hook 'hook-PySide6.QtPdf.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+73433 INFO: Analyzing hidden import 'PySide6.QtPdfWidgets'
+73442 INFO: Processing standard module hook 'hook-PySide6.QtPdfWidgets.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+73819 INFO: Analyzing hidden import 'PySide6.QtPrintSupport'
+73842 INFO: Processing standard module hook 'hook-PySide6.QtPrintSupport.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+74277 INFO: Analyzing hidden import 'PySide6.QtQmlFeatures'
+74280 INFO: Analyzing hidden import 'PySide6.QtQuick3D'
+74297 INFO: Processing standard module hook 'hook-PySide6.QtQuick3D.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+74763 INFO: Analyzing hidden import 'PySide6.QtQuickControls2'
+74767 INFO: Processing standard module hook 'hook-PySide6.QtQuickControls2.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+75139 INFO: Analyzing hidden import 'PySide6.QtQuickTest'
+75141 INFO: Analyzing hidden import 'PySide6.QtRemoteObjects'
+75167 INFO: Processing standard module hook 'hook-PySide6.QtRemoteObjects.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+75626 INFO: Analyzing hidden import 'PySide6.QtScxml'
+75652 INFO: Processing standard module hook 'hook-PySide6.QtScxml.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+76133 INFO: Analyzing hidden import 'PySide6.QtSensors'
+76173 INFO: Processing standard module hook 'hook-PySide6.QtSensors.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+76676 INFO: Analyzing hidden import 'PySide6.QtSerialBus'
+76730 INFO: Processing standard module hook 'hook-PySide6.QtSerialBus.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+77602 INFO: Analyzing hidden import 'PySide6.QtSerialPort'
+77614 INFO: Processing standard module hook 'hook-PySide6.QtSerialPort.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+77999 INFO: Analyzing hidden import 'PySide6.QtSpatialAudio'
+78014 INFO: Processing standard module hook 'hook-PySide6.QtSpatialAudio.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+78435 INFO: Analyzing hidden import 'PySide6.QtSql'
+78486 INFO: Processing standard module hook 'hook-PySide6.QtSql.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+79379 INFO: Analyzing hidden import 'PySide6.QtStateMachine'
+79402 INFO: Processing standard module hook 'hook-PySide6.QtStateMachine.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+79764 INFO: Analyzing hidden import 'PySide6.QtSvg'
+79775 INFO: Processing standard module hook 'hook-PySide6.QtSvg.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+80160 INFO: Analyzing hidden import 'PySide6.QtSvgWidgets'
+80165 INFO: Processing standard module hook 'hook-PySide6.QtSvgWidgets.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+80553 INFO: Analyzing hidden import 'PySide6.QtTest'
+80582 INFO: Processing standard module hook 'hook-PySide6.QtTest.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+81056 INFO: Analyzing hidden import 'PySide6.QtTextToSpeech'
+81069 INFO: Processing standard module hook 'hook-PySide6.QtTextToSpeech.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+81692 INFO: Analyzing hidden import 'PySide6.QtUiTools'
+81697 INFO: Processing standard module hook 'hook-PySide6.QtUiTools.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+82083 INFO: Analyzing hidden import 'PySide6.QtWebChannel'
+82087 INFO: Processing standard module hook 'hook-PySide6.QtWebChannel.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+82432 INFO: Analyzing hidden import 'PySide6.QtWebEngineCore'
+82519 INFO: Processing standard module hook 'hook-PySide6.QtWebEngineCore.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+83944 INFO: Analyzing hidden import 'PySide6.QtWebEngineQuick'
+83953 INFO: Processing standard module hook 'hook-PySide6.QtWebEngineQuick.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+84357 INFO: Analyzing hidden import 'PySide6.QtWebEngineWidgets'
+84365 INFO: Processing standard module hook 'hook-PySide6.QtWebEngineWidgets.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+84763 INFO: Analyzing hidden import 'PySide6.QtWebSockets'
+84780 INFO: Processing standard module hook 'hook-PySide6.QtWebSockets.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+85152 INFO: Analyzing hidden import 'PySide6.QtWebView'
+85159 INFO: Analyzing hidden import 'PySide6.QtXml'
+85190 INFO: Processing standard module hook 'hook-PySide6.QtXml.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+85579 INFO: Analyzing hidden import 'PySide6._config'
+85580 INFO: Analyzing hidden import 'PySide6._git_pyside_version'
+85581 INFO: Analyzing hidden import 'PySide6.scripts'
+85582 INFO: Analyzing hidden import 'PySide6.scripts.deploy'
+85594 INFO: Analyzing hidden import 'PySide6.scripts.metaobjectdump'
+85635 INFO: Analyzing hidden import 'PySide6.scripts.project'
+85657 INFO: Analyzing hidden import 'PySide6.scripts.project_lib'
+85709 INFO: Processing pre-safe-import-module hook 'hook-tomli.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+85709 INFO: Setuptools: 'tomli' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.tomli'!
+85717 INFO: Processing standard module hook 'hook-setuptools.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+85768 INFO: Processing pre-safe-import-module hook 'hook-distutils.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+85846 INFO: Processing standard module hook 'hook-sysconfig.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+85853 INFO: Processing pre-safe-import-module hook 'hook-jaraco.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+85853 INFO: Setuptools: 'jaraco' appears to be a full setuptools-vendored copy - creating alias to 'setuptools._vendor.jaraco'!
+85868 INFO: Processing pre-safe-import-module hook 'hook-more_itertools.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+85869 INFO: Setuptools: 'more_itertools' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.more_itertools'!
+86067 INFO: Processing standard module hook 'hook-_osx_support.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+86096 INFO: Processing pre-safe-import-module hook 'hook-packaging.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+86485 INFO: Processing standard module hook 'hook-setuptools._vendor.jaraco.text.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+86486 INFO: Processing pre-safe-import-module hook 'hook-importlib_resources.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+86496 INFO: Processing pre-safe-import-module hook 'hook-backports.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+86496 INFO: Setuptools: 'backports' appears to be a full setuptools-vendored copy - creating alias to 'setuptools._vendor.backports'!
+88062 INFO: Processing pre-safe-import-module hook 'hook-wheel.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+88062 INFO: Setuptools: 'wheel' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.wheel'!
+88280 INFO: Processing standard module hook 'hook-xml.etree.cElementTree.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+88300 INFO: Analyzing hidden import 'PySide6.scripts.pyside_tool'
+88326 INFO: Analyzing hidden import 'PySide6.scripts.qml'
+88335 INFO: Analyzing hidden import 'PySide6.scripts.qtpy2cpp'
+88348 INFO: Analyzing hidden import 'PySide6.support'
+88349 INFO: Analyzing hidden import 'PySide6.support.auto_property_helper'
+88375 INFO: Analyzing hidden import 'PySide6.support.deprecated'
+88375 INFO: Analyzing hidden import 'PySide6.support.generate_pyi'
+88386 INFO: Analyzing hidden import 'PySide6.support.qml_component_helper'
+88405 INFO: Processing module hooks (post-graph stage)...
+88721 INFO: Processing standard module hook 'hook-webbrowser.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+88873 INFO: Performing binary vs. data reclassification (3038 entries)
+95648 INFO: Looking for ctypes DLLs
+95680 INFO: Analyzing run-time hooks ...
+95683 INFO: Including run-time hook 'pyi_rth_inspect.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+95693 INFO: Including run-time hook 'pyi_rth_setuptools.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+95704 INFO: Including run-time hook 'pyi_rth_pkgutil.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+95708 INFO: Including run-time hook 'pyi_rth_multiprocessing.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+95710 INFO: Including run-time hook 'pyi_rth_pyside6.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+95713 INFO: Processing pre-find-module-path hook 'hook-_pyi_rth_utils.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_find_module_path'
+95729 INFO: Processing standard module hook 'hook-_pyi_rth_utils.py' from 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+95838 INFO: Creating base_library.zip...
+95865 INFO: Looking for dynamic libraries
+96606 INFO: Extra DLL search directories (AddDllDirectory): ['D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\shiboken6']
+96606 INFO: Extra DLL search directories (PATH): ['D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PySide6']
+103473 WARNING: Library not found: could not resolve 'LIBPQ.dll', dependency of 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PySide6\\plugins\\sqldrivers\\qsqlpsql.dll'.
+103476 WARNING: Library not found: could not resolve 'OCI.dll', dependency of 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PySide6\\plugins\\sqldrivers\\qsqloci.dll'.
+103477 WARNING: Library not found: could not resolve 'MIMAPI64.dll', dependency of 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PySide6\\plugins\\sqldrivers\\qsqlmimer.dll'.
+103478 WARNING: Library not found: could not resolve 'fbclient.dll', dependency of 'D:\\BLACK_AI_DEV_TEAM\\.venv\\Lib\\site-packages\\PySide6\\plugins\\sqldrivers\\qsqlibase.dll'.
+104007 INFO: Warnings written to D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\build\pyinstaller\BLACK_AI_DEV_TEAM\warn-BLACK_AI_DEV_TEAM.txt
+104067 INFO: Graph cross-reference written to D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\build\pyinstaller\BLACK_AI_DEV_TEAM\xref-BLACK_AI_DEV_TEAM.html
+104206 INFO: checking PYZ
+104207 INFO: Building PYZ because PYZ-00.toc is non existent
+104207 INFO: Building PYZ (ZlibArchive) D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\build\pyinstaller\BLACK_AI_DEV_TEAM\PYZ-00.pyz
+104704 INFO: Building PYZ (ZlibArchive) D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\build\pyinstaller\BLACK_AI_DEV_TEAM\PYZ-00.pyz completed successfully.
+104717 INFO: checking PKG
+104717 INFO: Building PKG because PKG-00.toc is non existent
+104717 INFO: Building PKG (CArchive) BLACK_AI_DEV_TEAM.pkg
+104785 INFO: Building PKG (CArchive) BLACK_AI_DEV_TEAM.pkg completed successfully.
+104786 INFO: Bootloader D:\BLACK_AI_DEV_TEAM\.venv\Lib\site-packages\PyInstaller\bootloader\Windows-64bit-intel\runw.exe
+104786 INFO: checking EXE
+104786 INFO: Building EXE because EXE-00.toc is non existent
+104786 INFO: Building EXE from EXE-00.toc
+104787 INFO: Copying bootloader EXE to D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\build\pyinstaller\BLACK_AI_DEV_TEAM\BLACK_AI_DEV_TEAM.exe
+104807 INFO: Copying icon to EXE
+104815 INFO: Copying 0 resources to EXE
+104815 INFO: Embedding manifest in EXE
+104818 INFO: Appending PKG archive to EXE
+104821 INFO: Fixing EXE headers
+104910 INFO: Building EXE from EXE-00.toc completed successfully.
+104950 INFO: checking COLLECT
+104950 INFO: Building COLLECT because COLLECT-00.toc is non existent
+104951 INFO: Building COLLECT COLLECT-00.toc
+116256 INFO: Building COLLECT COLLECT-00.toc completed successfully.
+116341 INFO: Build complete! The results are available in: D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\dist

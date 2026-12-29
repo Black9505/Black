@@ -1,0 +1,23 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "SandboxStagingNativeMoveProbe/1.0.0": {
+        "runtime": {
+          "SandboxStagingNativeMoveProbe.dll": {}
+        }
+      }
+    }
+  },
+  "libraries": {
+    "SandboxStagingNativeMoveProbe/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

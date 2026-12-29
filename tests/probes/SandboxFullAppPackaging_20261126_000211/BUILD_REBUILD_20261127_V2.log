@@ -1,0 +1,78 @@
+181 INFO: PyInstaller: 6.22.3, contrib hooks: 2026.9
+181 INFO: Python: 3.12.10
+230 INFO: Platform: Windows-11-10.0.22631-SP0
+230 INFO: Python environment: D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\.venv
+234 INFO: Module search paths (PYTHONPATH):
+['D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Scripts\\pyinstaller.exe',
+ 'C:\\Users\\Black\\AppData\\Local\\Programs\\Python\\Python312\\python312.zip',
+ 'C:\\Users\\Black\\AppData\\Local\\Programs\\Python\\Python312\\DLLs',
+ 'C:\\Users\\Black\\AppData\\Local\\Programs\\Python\\Python312\\Lib',
+ 'C:\\Users\\Black\\AppData\\Local\\Programs\\Python\\Python312',
+ 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv',
+ 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages',
+ 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\package_src',
+ 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\package_src\\core',
+ 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\package_src\\agents']
+853 INFO: Appending 'datas' from .spec
+857 INFO: checking Analysis
+858 INFO: Building Analysis because Analysis-00.toc is non existent
+858 INFO: Looking for Python shared library...
+858 INFO: Using Python shared library: C:\Users\Black\AppData\Local\Programs\Python\Python312\python312.dll
+858 INFO: Running Analysis Analysis-00.toc
+858 INFO: Target bytecode optimization level: 0
+858 INFO: Initializing module dependency graph...
+859 INFO: Initializing module graph hook caches...
+885 INFO: Analyzing modules for base_library.zip ...
+2584 INFO: Processing standard module hook 'hook-encodings.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+3427 INFO: Processing standard module hook 'hook-math.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+4759 INFO: Processing standard module hook 'hook-pickle.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+5895 INFO: Processing standard module hook 'hook-heapq.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+6462 INFO: Caching module dependency graph...
+6514 INFO: Analyzing D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\package_src\main.py
+7063 INFO: Processing standard module hook 'hook-PySide6.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+7392 INFO: Processing standard module hook 'hook-shiboken6.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+7624 INFO: Processing standard module hook 'hook-PySide6.QtNetwork.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+10924 INFO: Processing standard module hook 'hook-PySide6.QtCore.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+15048 INFO: Processing standard module hook 'hook-PySide6.QtGui.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+34678 INFO: Processing standard module hook 'hook-PySide6.QtWidgets.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+38554 INFO: Processing standard module hook 'hook-_ctypes.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+38657 INFO: Processing standard module hook 'hook-difflib.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+38724 INFO: Processing standard module hook 'hook-platform.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+38789 INFO: Processing module hooks (post-graph stage)...
+38800 INFO: Performing binary vs. data reclassification (146 entries)
+39171 INFO: Looking for ctypes DLLs
+39193 INFO: Analyzing run-time hooks ...
+39195 INFO: Including run-time hook 'pyi_rth_inspect.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+39203 INFO: Including run-time hook 'pyi_rth_pyside6.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+39218 INFO: Processing pre-find-module-path hook 'hook-_pyi_rth_utils.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_find_module_path'
+39261 INFO: Processing standard module hook 'hook-_pyi_rth_utils.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+39273 INFO: Creating base_library.zip...
+39300 INFO: Looking for dynamic libraries
+39647 INFO: Extra DLL search directories (AddDllDirectory): ['D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\shiboken6']
+39647 INFO: Extra DLL search directories (PATH): ['D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PySide6']
+41196 INFO: Warnings written to D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\build\pyinstaller_rebuild_20261127_V2\BLACK_AI_DEV_TEAM\warn-BLACK_AI_DEV_TEAM.txt
+41230 INFO: Graph cross-reference written to D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\build\pyinstaller_rebuild_20261127_V2\BLACK_AI_DEV_TEAM\xref-BLACK_AI_DEV_TEAM.html
+41293 INFO: checking PYZ
+41293 INFO: Building PYZ because PYZ-00.toc is non existent
+41293 INFO: Building PYZ (ZlibArchive) D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\build\pyinstaller_rebuild_20261127_V2\BLACK_AI_DEV_TEAM\PYZ-00.pyz
+41508 INFO: Building PYZ (ZlibArchive) D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\build\pyinstaller_rebuild_20261127_V2\BLACK_AI_DEV_TEAM\PYZ-00.pyz completed successfully.
+41515 INFO: checking PKG
+41515 INFO: Building PKG because PKG-00.toc is non existent
+41515 INFO: Building PKG (CArchive) BLACK_AI_DEV_TEAM.pkg
+41590 INFO: Building PKG (CArchive) BLACK_AI_DEV_TEAM.pkg completed successfully.
+41592 INFO: Bootloader D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\.venv\Lib\site-packages\PyInstaller\bootloader\Windows-64bit-intel\runw.exe
+41592 INFO: checking EXE
+41592 INFO: Building EXE because EXE-00.toc is non existent
+41592 INFO: Building EXE from EXE-00.toc
+41597 INFO: Copying bootloader EXE to D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\build\pyinstaller_rebuild_20261127_V2\BLACK_AI_DEV_TEAM\BLACK_AI_DEV_TEAM.exe
+41608 INFO: Copying icon to EXE
+41612 INFO: Copying 0 resources to EXE
+41613 INFO: Embedding manifest in EXE
+41616 INFO: Appending PKG archive to EXE
+41617 INFO: Fixing EXE headers
+41708 INFO: Building EXE from EXE-00.toc completed successfully.
+41741 INFO: checking COLLECT
+41741 INFO: Building COLLECT because COLLECT-00.toc is non existent
+41742 INFO: Building COLLECT COLLECT-00.toc
+42851 INFO: Building COLLECT COLLECT-00.toc completed successfully.
+42857 INFO: Build complete! The results are available in: D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\dist\BLACK_AI_DEV_TEAM_REBUILD_20261127_V2

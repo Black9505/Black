@@ -1,0 +1,14 @@
+D:\BLACK_AI_DEV_TEAM\tests\SandboxRenameRelativeProbe\bin\Release\net10.0\SandboxRenameRelativeProbe.exe
+D:\BLACK_AI_DEV_TEAM\tests\SandboxRenameRelativeProbe\bin\Release\net10.0\SandboxRenameRelativeProbe.deps.json
+D:\BLACK_AI_DEV_TEAM\tests\SandboxRenameRelativeProbe\bin\Release\net10.0\SandboxRenameRelativeProbe.runtimeconfig.json
+D:\BLACK_AI_DEV_TEAM\tests\SandboxRenameRelativeProbe\bin\Release\net10.0\SandboxRenameRelativeProbe.dll
+D:\BLACK_AI_DEV_TEAM\tests\SandboxRenameRelativeProbe\bin\Release\net10.0\SandboxRenameRelativeProbe.pdb
+D:\BLACK_AI_DEV_TEAM\tests\SandboxRenameRelativeProbe\obj\Release\net10.0\SandboxRenameRelativeProbe.GeneratedMSBuildEditorConfig.editorconfig
+D:\BLACK_AI_DEV_TEAM\tests\SandboxRenameRelativeProbe\obj\Release\net10.0\SandboxRenameRelativeProbe.AssemblyInfoInputs.cache
+D:\BLACK_AI_DEV_TEAM\tests\SandboxRenameRelativeProbe\obj\Release\net10.0\SandboxRenameRelativeProbe.AssemblyInfo.cs
+D:\BLACK_AI_DEV_TEAM\tests\SandboxRenameRelativeProbe\obj\Release\net10.0\SandboxRenameRelativeProbe.csproj.CoreCompileInputs.cache
+D:\BLACK_AI_DEV_TEAM\tests\SandboxRenameRelativeProbe\obj\Release\net10.0\SandboxRenameRelativeProbe.dll
+D:\BLACK_AI_DEV_TEAM\tests\SandboxRenameRelativeProbe\obj\Release\net10.0\refint\SandboxRenameRelativeProbe.dll
+D:\BLACK_AI_DEV_TEAM\tests\SandboxRenameRelativeProbe\obj\Release\net10.0\SandboxRenameRelativeProbe.pdb
+D:\BLACK_AI_DEV_TEAM\tests\SandboxRenameRelativeProbe\obj\Release\net10.0\SandboxRenameRelativeProbe.genruntimeconfig.cache
+D:\BLACK_AI_DEV_TEAM\tests\SandboxRenameRelativeProbe\obj\Release\net10.0\ref\SandboxRenameRelativeProbe.dll

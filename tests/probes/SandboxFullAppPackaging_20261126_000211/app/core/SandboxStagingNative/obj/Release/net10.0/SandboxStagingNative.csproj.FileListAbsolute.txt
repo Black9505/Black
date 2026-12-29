@@ -1,0 +1,11 @@
+D:\BLACK_AI_DEV_TEAM\app\core\SandboxStagingNative\bin\Release\net10.0\SandboxStagingNative.deps.json
+D:\BLACK_AI_DEV_TEAM\app\core\SandboxStagingNative\bin\Release\net10.0\SandboxStagingNative.dll
+D:\BLACK_AI_DEV_TEAM\app\core\SandboxStagingNative\bin\Release\net10.0\SandboxStagingNative.pdb
+D:\BLACK_AI_DEV_TEAM\app\core\SandboxStagingNative\obj\Release\net10.0\SandboxStagingNative.GeneratedMSBuildEditorConfig.editorconfig
+D:\BLACK_AI_DEV_TEAM\app\core\SandboxStagingNative\obj\Release\net10.0\SandboxStagingNative.AssemblyInfoInputs.cache
+D:\BLACK_AI_DEV_TEAM\app\core\SandboxStagingNative\obj\Release\net10.0\SandboxStagingNative.AssemblyInfo.cs
+D:\BLACK_AI_DEV_TEAM\app\core\SandboxStagingNative\obj\Release\net10.0\SandboxStagingNative.csproj.CoreCompileInputs.cache
+D:\BLACK_AI_DEV_TEAM\app\core\SandboxStagingNative\obj\Release\net10.0\SandboxStagingNative.dll
+D:\BLACK_AI_DEV_TEAM\app\core\SandboxStagingNative\obj\Release\net10.0\refint\SandboxStagingNative.dll
+D:\BLACK_AI_DEV_TEAM\app\core\SandboxStagingNative\obj\Release\net10.0\SandboxStagingNative.pdb
+D:\BLACK_AI_DEV_TEAM\app\core\SandboxStagingNative\obj\Release\net10.0\ref\SandboxStagingNative.dll

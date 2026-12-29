@@ -1,0 +1,242 @@
+--- PRODUCTION
++++ CANDIDATE
+@@ -12,8 +12,9 @@
+ import os
+ import re
+ import uuid
+ import tempfile
++import threading
+ 
+ from datetime import datetime
+ from pathlib import Path, PurePosixPath
+ from typing import Callable, Optional
+@@ -23,8 +24,83 @@
+     PatchValidationError,
+     RepairPatch,
+ )
+ from test_runner import TestRunner
++
++
++
++
++class _WorkspaceOperationRegistry:
++    """In-process operation and pending-patch ownership per workspace."""
++
++    def __init__(self):
++        self._lock = threading.Lock()
++        self._entries = {}
++
++    def _entry(self, key):
++        return self._entries.setdefault(
++            key,
++            {"active": None, "pending_owner": None},
++        )
++
++    def begin_prepare(self, key, owner):
++        with self._lock:
++            entry = self._entry(key)
++            if entry["active"] is not None:
++                return False
++            if entry["pending_owner"] is not None:
++                return False
++            entry["active"] = ("prepare", owner)
++            return True
++
++    def finish_prepare(self, key, owner, has_pending):
++        with self._lock:
++            entry = self._entry(key)
++            if entry["active"] != ("prepare", owner):
++                raise RuntimeError("Prepare registry ownership mismatch")
++            entry["active"] = None
++            entry["pending_owner"] = owner if has_pending else None
++
++    def begin_apply(self, key, owner):
++        with self._lock:
++            entry = self._entry(key)
++            if entry["active"] is not None:
++                return False
++            if entry["pending_owner"] != owner:
++                return False
++            entry["active"] = ("apply", owner)
++            return True
++
++    def finish_apply(self, key, owner, keep_pending):
++        with self._lock:
++            entry = self._entry(key)
++            if entry["active"] != ("apply", owner):
++                raise RuntimeError("Apply registry ownership mismatch")
++            entry["active"] = None
++            if not keep_pending:
++                entry["pending_owner"] = None
++
++    def begin_cancel(self, key, owner):
++        with self._lock:
++            entry = self._entry(key)
++            if entry["active"] is not None:
++                return False
++            if entry["pending_owner"] != owner:
++                return False
++            entry["active"] = ("cancel", owner)
++            return True
++
++    def finish_cancel(self, key, owner, cancelled):
++        with self._lock:
++            entry = self._entry(key)
++            if entry["active"] != ("cancel", owner):
++                raise RuntimeError("Cancel registry ownership mismatch")
++            entry["active"] = None
++            if cancelled:
++                entry["pending_owner"] = None
++
++
++_WORKSPACE_OPERATION_REGISTRY = _WorkspaceOperationRegistry()
+ 
+ 
+ class AutoRepairError(RuntimeError):
+     """Base error for the controlled auto-repair workflow."""
+@@ -56,8 +132,11 @@
+         if self.workspace_root.is_symlink() or self.workspace_root.is_junction():
+             raise AutoRepairError("Workspace cannot be a link or junction")
+ 
+         self.workspace_root = self.workspace_root.resolve()
++
++        self._registry_key = str(self.workspace_root).casefold()
++        self._registry_owner = uuid.uuid4().hex
+ 
+         if not callable(debugger):
+             raise AutoRepairError("A DEBUGGER callable is required")
+ 
+@@ -636,8 +715,25 @@
+             "requires_confirmation": True,
+         }
+ 
+     def prepare(self, project_name, timeout=TEST_TIMEOUT):
++        self._ensure_unlocked()
++        if not _WORKSPACE_OPERATION_REGISTRY.begin_prepare(
++            self._registry_key, self._registry_owner
++        ):
++            raise AutoRepairError(
++                "Workspace already has an active operation or pending patch"
++            )
++        try:
++            return self._prepare_impl(project_name, timeout)
++        finally:
++            _WORKSPACE_OPERATION_REGISTRY.finish_prepare(
++                self._registry_key,
++                self._registry_owner,
++                self.pending is not None,
++            )
++
++    def _prepare_impl(self, project_name, timeout=TEST_TIMEOUT):
+         """Run tests and prepare a validated patch without writing files."""
+ 
+         self._ensure_unlocked()
+ 
+@@ -717,17 +813,30 @@
+             ),
+         }
+ 
+     def cancel_pending(self):
+-        """Discard a prepared patch without changing project files."""
++        """Discard an owned prepared patch without changing project files."""
+ 
+         self._ensure_unlocked()
+ 
+-        if self.pending is None:
++        if not _WORKSPACE_OPERATION_REGISTRY.begin_cancel(
++            self._registry_key, self._registry_owner
++        ):
+             return False
+ 
+-        self.pending = None
+-        return True
++        cancelled = False
++        try:
++            if self.pending is None:
++                return False
++            self.pending = None
++            cancelled = True
++            return True
++        finally:
++            _WORKSPACE_OPERATION_REGISTRY.finish_cancel(
++                self._registry_key,
++                self._registry_owner,
++                cancelled,
++            )
+ 
+     def _write_manifest(self, session_dir, manifest):
+         temporary = session_dir / "manifest.json.tmp"
+         destination = session_dir / "manifest.json"
+@@ -1470,8 +1579,37 @@
+         project_name,
+         approved=False,
+         timeout=TEST_TIMEOUT,
+     ):
++        if approved is not True:
++            return self._apply_approved_impl(
++                project_name, approved=approved, timeout=timeout
++            )
++
++        self._ensure_unlocked()
++        if not _WORKSPACE_OPERATION_REGISTRY.begin_apply(
++            self._registry_key, self._registry_owner
++        ):
++            raise AutoRepairError(
++                "No owned pending patch is available, or workspace is busy"
++            )
++        try:
++            return self._apply_approved_impl(
++                project_name, approved=approved, timeout=timeout
++            )
++        finally:
++            _WORKSPACE_OPERATION_REGISTRY.finish_apply(
++                self._registry_key,
++                self._registry_owner,
++                self.pending is not None,
++            )
++
++    def _apply_approved_impl(
++        self,
++        project_name,
++        approved=False,
++        timeout=TEST_TIMEOUT,
++    ):
+         """Apply only after explicit approval, retest, and rollback if needed."""
+ 
+         self._ensure_unlocked()
+ 
+@@ -1523,22 +1661,23 @@
+                 patch,
+                 backup_callback,
+             )
+         except Exception as exc:
+-            self.pending = None
+-
+             critical = (
+                 isinstance(exc, PatchApplyError)
+                 and "CRITICAL" in str(exc)
+             )
+-
+-            if critical:
+-                self._lock(exc)
+ 
+             backup_failed = str(exc).startswith((
+                 "BACKUP_VALIDATION:",
+                 "BACKUP_WRITE:",
+             ))
++
++            if not backup_failed:
++                self.pending = None
++
++            if critical:
++                self._lock(exc)
+ 
+             return {
+                 "status": (
+                     "CRITICAL_ROLLBACK_FAILURE"
+@@ -1615,4 +1754,5 @@
+             "message": (
+                 "Post-repair tests did not pass. The patch was rolled back."
+             ),
+         }
++

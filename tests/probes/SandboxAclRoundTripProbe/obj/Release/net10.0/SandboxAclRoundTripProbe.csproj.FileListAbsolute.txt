@@ -1,0 +1,14 @@
+D:\BLACK_AI_DEV_TEAM\tests\SandboxAclRoundTripProbe\bin\Release\net10.0\SandboxAclRoundTripProbe.exe
+D:\BLACK_AI_DEV_TEAM\tests\SandboxAclRoundTripProbe\bin\Release\net10.0\SandboxAclRoundTripProbe.deps.json
+D:\BLACK_AI_DEV_TEAM\tests\SandboxAclRoundTripProbe\bin\Release\net10.0\SandboxAclRoundTripProbe.runtimeconfig.json
+D:\BLACK_AI_DEV_TEAM\tests\SandboxAclRoundTripProbe\bin\Release\net10.0\SandboxAclRoundTripProbe.dll
+D:\BLACK_AI_DEV_TEAM\tests\SandboxAclRoundTripProbe\bin\Release\net10.0\SandboxAclRoundTripProbe.pdb
+D:\BLACK_AI_DEV_TEAM\tests\SandboxAclRoundTripProbe\obj\Release\net10.0\SandboxAclRoundTripProbe.GeneratedMSBuildEditorConfig.editorconfig
+D:\BLACK_AI_DEV_TEAM\tests\SandboxAclRoundTripProbe\obj\Release\net10.0\SandboxAclRoundTripProbe.AssemblyInfoInputs.cache
+D:\BLACK_AI_DEV_TEAM\tests\SandboxAclRoundTripProbe\obj\Release\net10.0\SandboxAclRoundTripProbe.AssemblyInfo.cs
+D:\BLACK_AI_DEV_TEAM\tests\SandboxAclRoundTripProbe\obj\Release\net10.0\SandboxAclRoundTripProbe.csproj.CoreCompileInputs.cache
+D:\BLACK_AI_DEV_TEAM\tests\SandboxAclRoundTripProbe\obj\Release\net10.0\SandboxAclRoundTripProbe.dll
+D:\BLACK_AI_DEV_TEAM\tests\SandboxAclRoundTripProbe\obj\Release\net10.0\refint\SandboxAclRoundTripProbe.dll
+D:\BLACK_AI_DEV_TEAM\tests\SandboxAclRoundTripProbe\obj\Release\net10.0\SandboxAclRoundTripProbe.pdb
+D:\BLACK_AI_DEV_TEAM\tests\SandboxAclRoundTripProbe\obj\Release\net10.0\SandboxAclRoundTripProbe.genruntimeconfig.cache
+D:\BLACK_AI_DEV_TEAM\tests\SandboxAclRoundTripProbe\obj\Release\net10.0\ref\SandboxAclRoundTripProbe.dll

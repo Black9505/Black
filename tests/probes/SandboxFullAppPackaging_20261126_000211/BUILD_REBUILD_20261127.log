@@ -1,0 +1,65 @@
+611 INFO: PyInstaller: 6.22.3, contrib hooks: 2026.9
+612 INFO: Python: 3.12.10
+661 INFO: Platform: Windows-11-10.0.22631-SP0
+661 INFO: Python environment: D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\.venv
+430 WARNING: Failed to collect submodules for 'PySide6.scripts.deploy_lib' because importing 'PySide6.scripts.deploy_lib' raised: ModuleNotFoundError: No module named 'project_lib'
+1618 INFO: Module search paths (PYTHONPATH):
+['D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Scripts\\pyinstaller.exe',
+ 'C:\\Users\\Black\\AppData\\Local\\Programs\\Python\\Python312\\python312.zip',
+ 'C:\\Users\\Black\\AppData\\Local\\Programs\\Python\\Python312\\DLLs',
+ 'C:\\Users\\Black\\AppData\\Local\\Programs\\Python\\Python312\\Lib',
+ 'C:\\Users\\Black\\AppData\\Local\\Programs\\Python\\Python312',
+ 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv',
+ 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages',
+ 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\package_src',
+ 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\package_src\\core',
+ 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\package_src\\agents']
+2132 INFO: Appending 'datas' from .spec
+2138 INFO: checking Analysis
+2138 INFO: Building Analysis because Analysis-00.toc is non existent
+2138 INFO: Looking for Python shared library...
+2139 INFO: Using Python shared library: C:\Users\Black\AppData\Local\Programs\Python\Python312\python312.dll
+2139 INFO: Running Analysis Analysis-00.toc
+2139 INFO: Target bytecode optimization level: 0
+2140 INFO: Initializing module dependency graph...
+2141 INFO: Initializing module graph hook caches...
+2177 INFO: Analyzing modules for base_library.zip ...
+3593 INFO: Processing standard module hook 'hook-encodings.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+4660 INFO: Processing standard module hook 'hook-math.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+4919 INFO: Processing standard module hook 'hook-heapq.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+6090 INFO: Processing standard module hook 'hook-pickle.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+7848 INFO: Caching module dependency graph...
+7896 INFO: Analyzing D:\BLACK_AI_DEV_TEAM\tests\SandboxFullAppPackaging_20261126_000211\package_src\main.py
+8467 INFO: Processing standard module hook 'hook-PySide6.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+8928 INFO: Processing standard module hook 'hook-shiboken6.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+9138 INFO: Processing standard module hook 'hook-PySide6.QtNetwork.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+12911 INFO: Processing standard module hook 'hook-PySide6.QtCore.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+17165 INFO: Processing standard module hook 'hook-PySide6.QtGui.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+36142 INFO: Processing standard module hook 'hook-PySide6.QtWidgets.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+40110 INFO: Processing standard module hook 'hook-_ctypes.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+40221 INFO: Processing standard module hook 'hook-difflib.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+40295 INFO: Processing standard module hook 'hook-platform.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+40360 INFO: Analyzing hidden import 'PySide6.Qt3DAnimation'
+40409 INFO: Processing standard module hook 'hook-PySide6.Qt3DAnimation.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+41005 INFO: Processing standard module hook 'hook-PySide6.Qt3DCore.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+41865 INFO: Processing standard module hook 'hook-PySide6.Qt3DRender.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+47501 INFO: Processing standard module hook 'hook-PySide6.QtOpenGL.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+51559 INFO: Analyzing hidden import 'PySide6.Qt3DExtras'
+51681 INFO: Processing standard module hook 'hook-PySide6.Qt3DExtras.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+52423 INFO: Analyzing hidden import 'PySide6.Qt3DInput'
+52466 INFO: Processing standard module hook 'hook-PySide6.Qt3DInput.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+53012 INFO: Analyzing hidden import 'PySide6.Qt3DLogic'
+53026 INFO: Processing standard module hook 'hook-PySide6.Qt3DLogic.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+53521 INFO: Analyzing hidden import 'PySide6.QtAsyncio'
+53754 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+53873 INFO: Processing standard module hook 'hook-xml.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+54619 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+54626 INFO: SetuptoolsInfo: initializing cached setuptools info...
+55609 INFO: Analyzing hidden import 'PySide6.QtAxContainer'
+55635 INFO: Processing standard module hook 'hook-PySide6.QtAxContainer.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+56149 INFO: Analyzing hidden import 'PySide6.QtBluetooth'
+56238 INFO: Processing standard module hook 'hook-PySide6.QtBluetooth.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+56738 INFO: Analyzing hidden import 'PySide6.QtCanvasPainter'
+56962 INFO: Processing standard module hook 'hook-PySide6.QtQuick.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+58363 INFO: Processing standard module hook 'hook-PySide6.QtQml.py' from 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+63220 WARNING: QtLibraryInfo(PySide6): QML plugin binary 'D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxFullAppPackaging_20261126_000211\\.venv\\Lib\\site-packages\\PySide6\\qml\\Qt\\labs\\assetdownloader\\qmlassetdownloaderprivateplugin.dll' does not exist!

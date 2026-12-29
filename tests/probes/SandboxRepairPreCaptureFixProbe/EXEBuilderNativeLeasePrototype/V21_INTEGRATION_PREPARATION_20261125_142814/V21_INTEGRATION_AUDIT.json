@@ -1,0 +1,31 @@
+{
+  "production": "D:\\BLACK_AI_DEV_TEAM\\app\\core\\exe_builder.py",
+  "candidate": "D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxRepairPreCaptureFixProbe\\EXEBuilderNativeLeasePrototype\\exe_builder_prototype.v21_candidate_fixed2.py",
+  "lease": "D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxRepairPreCaptureFixProbe\\EXEBuilderNativeLeasePrototype\\native_handle_owner_lease_v21.py",
+  "backup": "D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxRepairPreCaptureFixProbe\\EXEBuilderNativeLeasePrototype\\V21_INTEGRATION_PREPARATION_20261125_142814\\ProductionBackup\\exe_builder.py",
+  "production_sha256": "5cc6daa185987b4f547dd88219e4d6d9a647e75b78e527f286eea7899176db88",
+  "candidate_sha256": "2c58cdf77b93cac414484bd8deb5c2b2aa3821f1445d5d448bc0d6d3af956cd4",
+  "lease_sha256": "b52a015148f03eeeef7b1e2c3b1ba20f09a8853345dece3fe6bcc60c8dcb7a04",
+  "backup_sha256": "5cc6daa185987b4f547dd88219e4d6d9a647e75b78e527f286eea7899176db88",
+  "changed_methods": [
+    "_assign_and_resume_windows_process",
+    "_close_windows_job",
+    "_create_windows_job",
+    "_run_build_process",
+    "_terminate_process_tree"
+  ],
+  "expected_changed_methods": [
+    "_assign_and_resume_windows_process",
+    "_close_windows_job",
+    "_create_windows_job",
+    "_run_build_process",
+    "_terminate_process_tree"
+  ],
+  "method_inventory_identical": true,
+  "init_signature_identical": true,
+  "build_project_signature_identical": true,
+  "production_ast_compile": "PASS",
+  "candidate_ast_compile": "PASS",
+  "lease_ast_compile": "PASS",
+  "diff_file": "D:\\BLACK_AI_DEV_TEAM\\tests\\SandboxRepairPreCaptureFixProbe\\EXEBuilderNativeLeasePrototype\\V21_INTEGRATION_PREPARATION_20261125_142814\\V21_FIVE_METHODS_UNIFIED_DIFF.txt"
+}
