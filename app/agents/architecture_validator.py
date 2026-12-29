@@ -90,11 +90,7 @@ class ArchitectureValidator:
                 continue
 
             file_parts = file_path[:-3].split("/")
-
-            if file_parts[-1] == "__init__":
-                current_package = file_parts[:-1]
-            else:
-                current_package = file_parts[:-1]
+            current_package = file_parts[:-1]
 
             for node in ast.walk(tree):
 

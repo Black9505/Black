@@ -1,9 +1,13 @@
 from pathlib import Path
+from ._path_utils import _is_link
 import ast
 import importlib.util
 import re
 import sys
 
+__all__ = [
+    "CodeValidator",
+]
 
 SKIP_DIRS = {
     ".venv", "venv", "__pycache__", "build", "dist",
@@ -175,7 +179,7 @@ class CodeValidator:
     def _check_imports(self, tree, filename, issues, project_root=None):
         project_root = Path(project_root or self.project_root)
 
-        if project_root.is_symlink() or project_root.is_junction():
+        if _is_link(project_root):
             project_root = self.project_root
 
         project_root = project_root.resolve()
@@ -183,7 +187,7 @@ class CodeValidator:
 
         try:
             for path in project_root.iterdir():
-                if path.is_symlink() or path.is_junction():
+                if _is_link(path):
                     continue
 
                 if path.is_file() and path.suffix == ".py":
@@ -206,7 +210,8 @@ class CodeValidator:
                 modules = [(node.module.split(".")[0], node.lineno)]
 
             for module, line in modules:
-                if module in sys.stdlib_module_names or module in local_roots:
+                stdlib = getattr(sys, "stdlib_module_names", set())
+                if module in stdlib or module in local_roots:
                     continue
 
                 try:
@@ -303,8 +308,7 @@ class CodeValidator:
             candidate_root
             if (
                 candidate_root.is_dir()
-                and not candidate_root.is_symlink()
-                and not candidate_root.is_junction()
+                and not _is_link(candidate_root)
             )
             else self.project_root
         )
@@ -324,7 +328,7 @@ class CodeValidator:
         while pending:
             directory = pending.pop()
 
-            if directory.is_symlink() or directory.is_junction():
+            if _is_link(directory):
                 continue
 
             try:
@@ -334,7 +338,7 @@ class CodeValidator:
 
             for entry in entries:
                 try:
-                    if entry.is_symlink() or entry.is_junction():
+                    if _is_link(entry):
                         continue
 
                     if entry.is_dir():
@@ -351,7 +355,7 @@ class CodeValidator:
             if project_name else self.project_root
         )
 
-        if candidate.is_symlink() or candidate.is_junction():
+        if _is_link(candidate):
             raise ValueError("Project root cannot be a symlink or junction.")
 
         root = candidate.resolve()

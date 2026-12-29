@@ -10,6 +10,8 @@ from urllib3.util.retry import Retry
 
 logger = logging.getLogger(__name__)
 
+__all__ = ["OllamaClient", "DEFAULT_RETRY_CONFIG"]
+
 # Default retry config: 3 attempts, backoff 0.5s -> 1s -> 2s
 DEFAULT_RETRY_CONFIG = Retry(
     total=3,
@@ -30,6 +32,7 @@ class OllamaClient:
     ):
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
+        self._session: Optional[Session] = None
         self._session = Session()
         self._session.headers.update({"Content-Type": "application/json"})
         if retry is None:
@@ -82,11 +85,19 @@ class OllamaClient:
             logger.error("Ollama tags request failed: %s", exc)
             raise
 
-    def close(self):
-        self._session.close()
+    def close(self) -> None:
+        if self._session is not None:
+            self._session.close()
+            self._session = None
 
-    def __enter__(self):
+    def __enter__(self) -> "OllamaClient":
         return self
 
-    def __exit__(self, *args):
+    def __exit__(self, *args: Any) -> None:
         self.close()
+
+    def __del__(self) -> None:
+        try:
+            self.close()
+        except Exception:
+            pass

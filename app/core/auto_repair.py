@@ -25,6 +25,7 @@ try:
         RepairPatch,
     )
     from .test_runner import TestRunner
+    from ._path_utils import _is_link
 except ImportError:
     from repair_patch import (
         PatchApplyError,
@@ -32,6 +33,12 @@ except ImportError:
         RepairPatch,
     )
     from test_runner import TestRunner
+    from _path_utils import _is_link
+
+__all__ = [
+    "AutoRepairError",
+    "AutoRepairManager",
+]
 
 
 class AutoRepairError(RuntimeError):
@@ -61,7 +68,7 @@ class AutoRepairManager:
         if not self.workspace_root.is_dir():
             raise AutoRepairError("Workspace directory does not exist")
 
-        if self.workspace_root.is_symlink() or self.workspace_root.is_junction():
+        if _is_link(self.workspace_root):
             raise AutoRepairError("Workspace cannot be a link or junction")
 
         self.workspace_root = self.workspace_root.resolve()
@@ -87,8 +94,7 @@ class AutoRepairManager:
 
         if (
             not self.backup_root.is_dir()
-            or self.backup_root.is_symlink()
-            or self.backup_root.is_junction()
+            or _is_link(self.backup_root)
         ):
             raise AutoRepairError(
                 "Backup directory must exist and cannot be a link or junction"
@@ -118,8 +124,7 @@ class AutoRepairManager:
 
         if (
             not lock_parent.is_dir()
-            or lock_parent.is_symlink()
-            or lock_parent.is_junction()
+            or _is_link(lock_parent)
         ):
             raise AutoRepairError(
                 "Persistent lock directory is missing or unsafe"
@@ -148,8 +153,7 @@ class AutoRepairManager:
 
         try:
             if (
-                self.lock_file.is_symlink()
-                or self.lock_file.is_junction()
+                _is_link(self.lock_file)
                 or not self.lock_file.is_file()
             ):
                 raise ValueError("Lock path is not a regular file")
@@ -244,8 +248,7 @@ class AutoRepairManager:
 
         if (
             not parent.is_dir()
-            or parent.is_symlink()
-            or parent.is_junction()
+            or _is_link(parent)
         ):
             raise AutoRepairError("Persistent lock directory became unsafe")
 
@@ -740,7 +743,7 @@ class AutoRepairManager:
         temporary = session_dir / "manifest.json.tmp"
         destination = session_dir / "manifest.json"
 
-        if temporary.is_symlink() or temporary.is_junction():
+        if _is_link(temporary):
             raise AutoRepairError("Unsafe manifest temporary path")
 
         data = json.dumps(
@@ -768,7 +771,7 @@ class AutoRepairManager:
         try:
             session_dir = Path(session_dir)
 
-            if session_dir.is_symlink() or session_dir.is_junction():
+            if _is_link(session_dir):
                 raise ValueError("Session directory is a link")
 
             if not session_dir.is_dir():
@@ -787,7 +790,7 @@ class AutoRepairManager:
             if temporary_path.exists() or temporary_path.is_symlink():
                 raise ValueError("Temporary manifest exists")
 
-            if manifest_path.is_symlink() or manifest_path.is_junction():
+            if _is_link(manifest_path):
                 raise ValueError("Manifest is a link")
 
             if not manifest_path.is_file():
@@ -909,8 +912,7 @@ class AutoRepairManager:
                     backup_path = resolved / expected_name
 
                     if (
-                        backup_path.is_symlink()
-                        or backup_path.is_junction()
+                        _is_link(backup_path)
                         or not backup_path.is_file()
                     ):
                         raise ValueError("Backup file missing or unsafe")
@@ -944,7 +946,7 @@ class AutoRepairManager:
                 raise ValueError("Unexpected files in backup session")
 
             for item in resolved.iterdir():
-                if item.is_symlink() or item.is_junction():
+                if _is_link(item):
                     raise ValueError("Link found in backup session")
 
             return {
@@ -966,7 +968,7 @@ class AutoRepairManager:
         try:
             session_dir = Path(session_dir)
 
-            if session_dir.is_symlink() or session_dir.is_junction():
+            if _is_link(session_dir):
                 raise ValueError("Legacy session directory is a link")
 
             if not session_dir.is_dir():
@@ -987,8 +989,7 @@ class AutoRepairManager:
                 raise ValueError("Temporary manifest exists")
 
             if (
-                manifest_path.is_symlink()
-                or manifest_path.is_junction()
+                _is_link(manifest_path)
                 or not manifest_path.is_file()
             ):
                 raise ValueError("Legacy manifest missing or unsafe")
@@ -997,8 +998,6 @@ class AutoRepairManager:
 
             if len(raw) > 1024 * 1024:
                 raise ValueError("Legacy manifest is too large")
-
-            import json
 
             manifest = json.loads(
                 raw.decode("utf-8", errors="strict"),
@@ -1113,7 +1112,7 @@ class AutoRepairManager:
                 for component in parts[:-1]:
                     current = current / component
 
-                    if current.is_symlink() or current.is_junction():
+                    if _is_link(current):
                         raise ValueError("Link in legacy path")
 
                     if not current.is_dir():
@@ -1122,8 +1121,7 @@ class AutoRepairManager:
                     expected_dirs.add(current.relative_to(resolved).as_posix())
 
                 if (
-                    target.is_symlink()
-                    or target.is_junction()
+                    _is_link(target)
                     or not target.is_file()
                 ):
                     raise ValueError("Legacy file missing or unsafe")
@@ -1161,7 +1159,7 @@ class AutoRepairManager:
                     for entry in entries:
                         item = Path(entry.path)
 
-                        if item.is_symlink() or item.is_junction():
+                        if _is_link(item):
                             raise ValueError("Link found in legacy session")
 
                         relative_name = item.relative_to(resolved).as_posix()
@@ -1198,8 +1196,6 @@ class AutoRepairManager:
 
     def audit_backup_sessions(self):
         """Read-only inventory of current and verified legacy sessions."""
-        import json
-
         results = []
 
         for session_dir in sorted(
@@ -1215,7 +1211,7 @@ class AutoRepairManager:
             }
 
             try:
-                if session_dir.is_symlink() or session_dir.is_junction():
+                if _is_link(session_dir):
                     record.update({
                         "status": "CORRUPT",
                         "reason": "Session directory is a link",
@@ -1241,7 +1237,7 @@ class AutoRepairManager:
 
                     if (
                         manifest_path.is_symlink()
-                        or manifest_path.is_junction()
+                        or _is_link(manifest_path)
                         or not manifest_path.is_file()
                     ):
                         raise ValueError("Manifest is missing or unsafe")
@@ -1303,7 +1299,7 @@ class AutoRepairManager:
         session_dir = self.backup_root / session_name
         session_dir.mkdir(exist_ok=False)
 
-        if session_dir.is_symlink() or session_dir.is_junction():
+        if _is_link(session_dir):
             raise AutoRepairError("Backup session cannot be a link")
 
         manifest = {

@@ -25,9 +25,10 @@ class TestRunnerWorker(QThread):
         self.approved_requirements_digest = approved_requirements_digest
 
     def run(self):
+        from core.test_runner import TestRunner
+        
         try:
             from core.project_environment import ProjectTestEnvironment
-            from core.test_runner import TestRunner
             from core.windows_sandbox import WindowsSandboxRunner
 
             environment = ProjectTestEnvironment(self.workspace_root)
@@ -61,4 +62,11 @@ class TestRunnerWorker(QThread):
                 self.project_name,
                 error,
             )
+            # Save error report even if tests failed
+            try:
+                TestRunner(self.workspace_root).save_error_report(
+                    self.project_name, str(error)
+                )
+            except Exception:
+                pass
             self.failed.emit(self.project_name, str(error))

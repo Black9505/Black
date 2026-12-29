@@ -1,6 +1,7 @@
-"""Qt stylesheet for BLACK AI DEV TEAM."""
+"""Qt stylesheets for BLACK AI DEV TEAM — dark and light themes."""
+from __future__ import annotations
 
-STYLE = """
+DARK_STYLE = """
 QMainWindow, QWidget {
     background: #0b0e14;
     color: #e8edf7;
@@ -79,3 +80,88 @@ QScrollBar::handle:vertical {
     border-radius: 4px;
 }
 """
+
+LIGHT_STYLE = """
+QMainWindow, QWidget {
+    background: #f5f7fa;
+    color: #1a1d23;
+    font-family: Segoe UI;
+    font-size: 10pt;
+}
+QFrame#Sidebar {
+    background: #e8ecf2;
+    border-right: 1px solid #c8d0dc;
+}
+QLabel#Logo {
+    color: #087eaa;
+    font-size: 19pt;
+    font-weight: 800;
+}
+QLabel#Subtitle {
+    color: #6b7a90;
+    font-size: 8pt;
+    letter-spacing: 2px;
+}
+QPushButton#Nav {
+    background: transparent;
+    color: #4a5568;
+    border: none;
+    text-align: left;
+    padding: 12px 15px;
+    border-radius: 8px;
+}
+QPushButton#Nav:hover {
+    background: #d0d7e2;
+    color: #1a1d23;
+}
+QPushButton#Nav:checked {
+    background: #c8ddf0;
+    color: #087eaa;
+    border-left: 3px solid #087eaa;
+}
+QFrame#Panel, QFrame#Card {
+    background: #ffffff;
+    border: 1px solid #d0d7e2;
+    border-radius: 12px;
+}
+QLabel#PageTitle {
+    font-size: 23pt;
+    font-weight: 700;
+    color: #1a1d23;
+}
+QLabel#Muted {
+    color: #6b7a90;
+}
+QPushButton#Action {
+    background: #087eaa;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-weight: 700;
+}
+QPushButton#Action:hover {
+    background: #0a9fd4;
+}
+QLineEdit, QTextEdit {
+    background: #ffffff;
+    border: 1px solid #c8d0dc;
+    border-radius: 8px;
+    padding: 10px;
+    color: #1a1d23;
+    selection-background-color: #087eaa;
+}
+QScrollBar:vertical {
+    background: #e8ecf2;
+    width: 8px;
+}
+QScrollBar::handle:vertical {
+    background: #b0b8c8;
+    border-radius: 4px;
+}
+"""
+
+__all__ = ["DARK_STYLE", "LIGHT_STYLE", "STYLE"]
+
+# Default style (dark theme)
+STYLE = DARK_STYLE

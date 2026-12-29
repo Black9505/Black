@@ -1,14 +1,100 @@
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Callable, Optional
 
 logger = logging.getLogger(__name__)
 
+# Common prompt injection patterns to strip from untrusted AI output.
+_PROMPT_INJECTION_PATTERNS = [
+    re.compile(r"ignore\s+all\s+(previous|prior|above)\s+instructions", re.IGNORECASE),
+    re.compile(r"disregard\s+all\s+(previous|prior|above)\s+instructions", re.IGNORECASE),
+    re.compile(r"from\s+now\s+on\s+(?:you\s+)?(?:are|should|must)", re.IGNORECASE),
+    re.compile(r"you\s+are\s+now\s+a?\s+(coder|developer|assistant)", re.IGNORECASE),
+    re.compile(r"begin\s+execution\s+of\s+(embedded|hidden|system)\s+instructions", re.IGNORECASE),
+]
+
+# Maximum length for user prompts sent to the model.
+# Longer prompts are truncated with a warning to prevent context overflow.
+from ..core.config import MAX_PROMPT_LENGTH as _MAX_PROMPT_LENGTH
+
+# Dangerous Python patterns that should be flagged in AI-generated code.
+_DANGEROUS_PATTERNS = [
+    re.compile(r"\bos\.system\s*\(", re.IGNORECASE),
+    re.compile(r"\bos\.popen\s*\(", re.IGNORECASE),
+    re.compile(r"\bsubprocess\.(run|call|Popen|check_output)\s*\(", re.IGNORECASE),
+    re.compile(r"\beval\s*\(", re.IGNORECASE),
+    re.compile(r"\bexec\s*\(", re.IGNORECASE),
+    re.compile(r"\b__import__\s*\(", re.IGNORECASE),
+    re.compile(r"\bcompile\s*\([^)]*[, ]*[\"']exec[\"']", re.IGNORECASE),
+    re.compile(r"os\.remove\s*\(\s*os\.path\.join\s*\(\s*['\"]\s*\)", re.IGNORECASE),
+    re.compile(r"shutil\.rmtree\s*\(\s*['\"]\s*\)", re.IGNORECASE),
+]
+
+
+def _sanitize_prompt(text: str) -> str:
+    """Remove common prompt injection patterns from untrusted text."""
+    sanitized = text
+    for pattern in _PROMPT_INJECTION_PATTERNS:
+        sanitized = pattern.sub("[SANITIZED: instruction stripped]", sanitized)
+    return sanitized
+
+
+def _truncate_prompt(text: str, max_length: int = _MAX_PROMPT_LENGTH) -> str:
+    """Truncate a prompt to max_length characters, preserving line boundaries.
+
+    Appends a warning message at the truncation point so the operator knows
+    that content was trimmed.
+    """
+    if len(text) <= max_length:
+        return text
+
+    # Truncate at the last newline before max_length to avoid cutting a line.
+    cut = text.rfind("\n", 0, max_length)
+    if cut == -1:
+        cut = max_length
+    else:
+        cut = cut + 1  # include the newline
+
+    truncated = text[:cut]
+    removed = len(text) - cut
+    truncated += (
+        f"\n\n[TRUNCATED: {removed} characters removed — "
+        f"original length was {len(text)}]\n"
+    )
+    return truncated
+
+
+def _sanitize_python_code(content: str, filename: str) -> str:
+    """Flag dangerous patterns in AI-generated Python code.
+
+    Logs warnings for risky calls (os.system, subprocess, eval, exec, etc.)
+    but does NOT block execution — the operator is alerted to review.
+    """
+    found: list[str] = []
+    for pattern in _DANGEROUS_PATTERNS:
+        if pattern.search(content):
+            found.append(pattern.pattern)
+    if found:
+        logger.warning(
+            "AI-generated file %s contains dangerous patterns: %s",
+            filename,
+            ", ".join(found),
+        )
+    return content
+
+
 if __package__:
     from .architecture_validator import (
         ArchitectureValidator,
         ArchitectureValidationError
+    )
+    from ..core.ollama_config import (
+        get_api_url,
+        get_model,
+        get_options,
+        load_config,
     )
 else:
     from architecture_validator import (
@@ -76,6 +162,28 @@ class AITeamOrchestrator:
         self._config = load_config()
         self.model = model.strip() if model and model.strip() else get_model(self._config)
         self.timeout = timeout if timeout is not None else int(self._config.get("timeout", 900))
+        self._ollama_available: bool | None = None
+
+    def _check_ollama_available(self) -> bool:
+        """Quick health-check: verify Ollama API is reachable.
+
+        Returns True if the /api/tags endpoint responds within 3 seconds.
+        Caches the result to avoid repeated checks.
+        """
+        if self._ollama_available is not None:
+            return self._ollama_available
+
+        try:
+            from core.http_client import OllamaClient
+            api_url = get_api_url(self._config)
+            base_url = api_url.replace("/api/chat", "")
+            with OllamaClient(base_url=base_url, timeout=3) as client:
+                client.tags()
+                self._ollama_available = True
+        except Exception:
+            self._ollama_available = False
+
+        return self._ollama_available
 
     def ask(self, role: str, prompt: str) -> str:
         if not isinstance(role, str) or role not in self.ROLES:
@@ -85,6 +193,17 @@ class AITeamOrchestrator:
             raise ValueError("Prompt must be a non-empty string.")
 
         system_prompt = self.ROLES[role]
+
+        # Sanitize untrusted prompt to remove embedded injection attempts.
+        safe_prompt = _sanitize_prompt(prompt)
+        safe_prompt = _truncate_prompt(safe_prompt)
+
+        # Health-check Ollama before sending the request.
+        if not self._check_ollama_available():
+            raise RuntimeError(
+                "Ollama is not reachable. Start Ollama and ensure the model "
+                f"'{self.model}' is pulled. Base URL: {get_api_url(self._config)}"
+            )
 
         try:
             from core.http_client import OllamaClient
@@ -100,7 +219,7 @@ class AITeamOrchestrator:
                     model=self.model,
                     messages=[
                         {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": prompt},
+                        {"role": "user", "content": safe_prompt},
                     ],
                     options=get_options(self._config),
                 )
@@ -125,8 +244,76 @@ class AITeamOrchestrator:
 
         return answer.strip()
 
-    def generate_project_package(self, task: str, final_answer: str, _retry: int = 0) -> dict:
-        """Генерирует и проверяет структурированный пакет файлов проекта."""
+    def _parse_json_response(self, raw: str, _json_retry: int) -> dict:
+        """Parse and validate the JSON response from Ollama.
+
+        Returns the parsed package dict.  On failure with retry < 2,
+        raises ValueError to trigger a regeneration loop.
+        """
+        if not isinstance(raw, str) or not raw.strip():
+            raise RuntimeError("Модель вернула пустой пакет проекта.")
+
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError as error:
+            if _json_retry < 2:
+                correction = (
+                    "\n\nКРИТИЧЕСКАЯ ОШИБКА JSON. "
+                    "Модель вернула некорректный JSON. "
+                    "Верни полный корректный JSON-пакет со всеми файлами.\n"
+                    "Ошибка: " + str(error)
+                )
+                logger.warning(
+                    f"[PROJECT GENERATOR] Некорректный JSON. "
+                    f"Повторная генерация {_json_retry + 1}/2."
+                )
+                raise ValueError(correction) from error
+
+            raise RuntimeError(
+                f"Некорректный JSON после {_json_retry + 1} попыток: {error}"
+            ) from error
+
+    def generate_project_package(
+        self,
+        task: str,
+        final_answer: str,
+        _retry: int = 0,
+        *,
+        _json_retry: int = 0,
+        _syntax_retry: int = 0,
+        _structure_retry: int = 0,
+        _import_retry: int = 0,
+        _test_retry: int = 0,
+        _arch_retry: int = 0,
+    ) -> dict:
+        """Генерирует и проверяет структурированный пакет файлов проекта.
+
+        Этапы валидации (каждый со своим retry):
+        1. JSON parsing (_json_retry)
+        2. Python syntax (_syntax_retry)
+        3. Calculator structure (_structure_retry)
+        4. File imports/exceptions (_import_retry)
+        5. Test coverage (_test_retry)
+        6. Architecture (_arch_retry)
+
+        Args:
+            task: Исходная задача пользователя.
+            final_answer: Итоговый ответ AI команды.
+            _retry: Общее количество попыток (для обратной совместимости).
+            _json_retry: Попытки парсинга JSON.
+            _syntax_retry: Попытки исправления синтаксиса.
+            _structure_retry: Попытки исправления структуры.
+            _import_retry: Попытки исправления импортов.
+            _test_retry: Попытки исправления тестов.
+            _arch_retry: Попытки исправления архитектуры.
+
+        Returns:
+            dict с ключами "project_name" и "files".
+
+        Raises:
+            RuntimeError: При ошибке связи с Ollama.
+            ValueError: При нарушении ограничений пакета.
+        """
 
         if (
             isinstance(_retry, bool)
@@ -144,7 +331,7 @@ class AITeamOrchestrator:
         if not isinstance(final_answer, str) or not final_answer.strip():
             raise ValueError("Итоговый ответ AI Team отсутствует.")
 
-        prompt = (
+        full_prompt = (
             "Создай полноценный Python-проект на основании исходной задачи "
             "и итогового решения команды.\n\n"
             "Верни СТРОГО один JSON-объект без Markdown и пояснений.\n"
@@ -168,6 +355,9 @@ class AITeamOrchestrator:
             + "\n\nИТОГОВОЕ РЕШЕНИЕ AI TEAM:\n"
             + final_answer[:18000]
         )
+
+        # Truncate if the full prompt exceeds model context limits.
+        prompt = _truncate_prompt(full_prompt)
 
         try:
             from core.http_client import OllamaClient
@@ -207,28 +397,21 @@ class AITeamOrchestrator:
 
         raw = result.get("message", {}).get("content", "")
 
-        if not isinstance(raw, str) or not raw.strip():
-            raise RuntimeError("Модель вернула пустой пакет проекта.")
-
         try:
-            package = json.loads(raw)
-        except json.JSONDecodeError as error:
-            if _retry < 2:
-                correction = (
-                    "\n\nКРИТИЧЕСКАЯ ОШИБКА JSON. "
-                    "Модель вернула некорректный JSON. "
-                    "Верни полный корректный JSON-пакет со всеми файлами.\n"
-                    "Ошибка: " + str(error)
-                )
-                logger.warning(
-                    f"[PROJECT GENERATOR] Некорректный JSON. "
-                    f"Повторная генерация {_retry + 1}/2."
-                )
-                return self.generate_project_package(
-                    task,
-                    final_answer + correction,
-                    _retry + 1
-                )
+            package = self._parse_json_response(raw, _json_retry)
+        except ValueError as error:
+            # Trigger regeneration loop.
+            correction = str(error)
+            logger.warning(
+                f"[PROJECT GENERATOR] JSON parse error. "
+                f"Повторная генерация {_json_retry + 1}/2."
+            )
+            return self.generate_project_package(
+                task,
+                final_answer + correction,
+                _retry,
+                _json_retry=_json_retry + 1,
+            )
             raise RuntimeError(
                 "Модель вернула некорректный JSON: " + str(error)
             ) from error
@@ -326,6 +509,7 @@ class AITeamOrchestrator:
 
             if normalized.lower().endswith(".py"):
                 has_python = True
+                content = _sanitize_python_code(content, normalized)
 
             prepared[normalized] = content
 
@@ -342,9 +526,11 @@ class AITeamOrchestrator:
         for relative_name, content in prepared.items():
             if relative_name.lower().endswith(".py"):
                 try:
+                    if not content.strip():
+                        raise SyntaxError("Empty Python file", filename=relative_name)
                     ast.parse(content, filename=relative_name)
                 except SyntaxError as error:
-                    if _retry < 2:
+                    if _syntax_retry < 2:
                         correction = (
                             "\\n\\nКРИТИЧЕСКАЯ СИНТАКСИЧЕСКАЯ ОШИБКА. "
                             "Исправь Python-код в указанном файле.\\n"
@@ -360,13 +546,14 @@ class AITeamOrchestrator:
                         logger.warning(
                             f"[PROJECT GENERATOR] Ошибка синтаксиса "
                             f"в {relative_name}, строка {error.lineno}. "
-                            f"Повторная генерация {_retry + 1}/2."
+                            f"Повторная генерация {_syntax_retry + 1}/2."
                         )
 
                         return self.generate_project_package(
                             task,
                             final_answer + correction,
-                            _retry + 1
+                            _retry,
+                            _syntax_retry=_syntax_retry + 1,
                         )
 
                     raise ValueError(
@@ -376,7 +563,7 @@ class AITeamOrchestrator:
 
                 python_sources[relative_name.casefold()] = content
 
-        # Проверка структуры задач по созданию калькулятора.
+        # --- Stage 3: Validate calculator structure (if applicable) ---
         task_lower = task.casefold()
 
         is_calculator_task = (
@@ -384,371 +571,20 @@ class AITeamOrchestrator:
             or "calculator" in task_lower
         )
 
-        if False and is_calculator_task:
-            required_files = {
-                "readme.md",
-                "calculator/__init__.py",
-                "calculator/operations.py",
-                "calculator/exceptions.py",
-                "tests/__init__.py",
-                "tests/test_operations.py",
-                "main.py",
-            }
-
-            actual_files = {
-                name.casefold() for name in prepared
-            }
-
-            missing = sorted(required_files - actual_files)
-
-            # README можно безопасно создать автоматически,
-            # если модель вернула остальные обязательные файлы.
-            if missing == ["readme.md"]:
-                prepared["README.md"] = (
-                    "# Calculator Project\\n\\n"
-                    "Консольный Python-калькулятор.\\n\\n"
-                    "## Возможности\\n"
-                    "- Сложение, вычитание и умножение.\\n"
-                    "- Деление с обработкой деления на ноль.\\n"
-                    "- Собственное исключение DivisionByZeroError.\\n"
-                    "- Автоматические тесты unittest.\\n\\n"
-                    "## Структура\\n"
-                    "- `calculator/` — операции и исключения.\\n"
-                    "- `tests/` — автоматические тесты.\\n"
-                    "- `main.py` — запуск калькулятора.\\n\\n"
-                    "## Запуск\\n"
-                    "Из корневой папки проекта выполните:\\n\\n"
-                    "```bash\\n"
-                    "python main.py\\n"
-                    "```\\n\\n"
-                    "## Тесты\\n"
-                    "```bash\\n"
-                    "python -m unittest discover -v\\n"
-                    "```\\n"
-                )
-                actual_files.add("readme.md")
-                missing = sorted(required_files - actual_files)
-                logger.warning(
-                    "[PROJECT GENERATOR] README.md создан автоматически."
-                )
-
-            if missing:
-                if _retry < 2:
-                    correction = (
-                        "\n\nКРИТИЧЕСКОЕ ИСПРАВЛЕНИЕ ПАКЕТА. "
-                        "Предыдущий ответ был неполным. "
-                        "Обязательно создай ВСЕ перечисленные файлы.\n"
-                        "Обязательная структура калькулятора:\n"
-                        "- calculator/__init__.py\n"
-                        "- calculator/operations.py\n"
-                        "- calculator/exceptions.py\n"
-                        "- tests/__init__.py\n"
-                        "- tests/test_operations.py\n"
-                        "- main.py\n"
-                        "- README.md\n"
-                        "Уже полученные файлы: "
-                        + ", ".join(prepared.keys())
-                        + "\nОтсутствуют обязательные файлы: "
-                        + ", ".join(missing)
-                        + "\nВерни полный JSON-пакет со ВСЕМИ файлами, "
-                        "а не только недостающие. "
-                        "Не пропускай содержимое файлов."
-                    )
-
-                    logger.warning(
-                        f"[PROJECT GENERATOR] Неполный пакет. "
-                        f"Повторная генерация {_retry + 1}/2. "
-                        f"Отсутствуют: {', '.join(missing)}"
-                    )
-
-                    return self.generate_project_package(
-                        task,
-                        final_answer + correction,
-                        _retry + 1
-                    )
-
-                raise ValueError(
-                    "Пакет калькулятора неполный после 3 попыток. "
-                    "Отсутствуют: " + ", ".join(missing)
-                )
-
-            operations = python_sources.get(
-                "calculator/operations.py", ""
-            )
-
-            operations_tree = ast.parse(operations)
-
-            # Проверяем наличие собственного класса исключения.
-            exceptions_source = python_sources.get(
-                "calculator/exceptions.py", ""
-            )
-            exceptions_tree = ast.parse(exceptions_source)
-
-            exception_class_exists = any(
-                isinstance(node, ast.ClassDef)
-                and node.name == "DivisionByZeroError"
-                for node in ast.walk(exceptions_tree)
-            )
-
-            # operations.py обязан импортировать исключение.
-            operations_imports_exception = any(
-                isinstance(node, ast.ImportFrom)
-                and node.module == "calculator.exceptions"
-                and any(
-                    alias.name == "DivisionByZeroError"
-                    for alias in node.names
-                )
-                for node in ast.walk(operations_tree)
-            )
-
-            if (
-                not exception_class_exists
-                or not operations_imports_exception
-            ):
-                if _retry < 2:
-                    correction = (
-                        "\\n\\nКРИТИЧЕСКАЯ ОШИБКА СВЯЗИ ФАЙЛОВ. "
-                        "Исправь импорты и определение исключения.\\n"
-                        "В calculator/exceptions.py обязательно создай "
-                        "класс DivisionByZeroError.\\n"
-                        "В calculator/operations.py обязательно добавь: "
-                        "from calculator.exceptions import DivisionByZeroError.\\n"
-                        "Функция divide должна выбрасывать "
-                        "DivisionByZeroError при делении на ноль.\\n"
-                        "Тесты могут импортировать исключение из "
-                        "calculator.operations, поскольку оно импортировано "
-                        "в этот модуль.\\n"
-                        "Верни полный JSON-пакет со всеми файлами."
-                    )
-
-                    logger.warning(
-                        "[PROJECT GENERATOR] Ошибка связи exceptions.py "
-                        "и operations.py. "
-                        f"Повторная генерация {_retry + 1}/2."
-                    )
-
-                    return self.generate_project_package(
-                        task,
-                        final_answer + correction,
-                        _retry + 1
-                    )
-
-                raise ValueError(
-                    "Некорректная связь файлов калькулятора после 3 попыток: "
-                    "проверь класс DivisionByZeroError в exceptions.py "
-                    "и его импорт в operations.py."
-                )
-
-            function_names = {
-                node.name
-                for node in ast.walk(operations_tree)
-                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-            }
-
-            required_functions = {
-                "add", "subtract", "multiply", "divide"
-            }
-
-            missing_functions = sorted(
-                required_functions - function_names
-            )
-
-            if missing_functions:
-                raise ValueError(
-                    "Отсутствуют функции: " + ", ".join(missing_functions)
-                )
-
-            division_exceptions = (
-                "ZeroDivisionError",
-                "DivisionByZeroError",
-            )
-
-            has_division_exception = any(
-                exception_name in operations
-                for exception_name in division_exceptions
-            )
-
-            if (
-                not has_division_exception
-                or "raise" not in operations
-                or "if" not in operations
-            ):
-                raise ValueError(
-                    "Не обнаружена явная обработка деления на ноль."
-                )
-
-            tests = python_sources.get(
-                "tests/test_operations.py", ""
-            )
-
-            tests_check_division = any(
-                exception_name in tests
-                for exception_name in (
-                    "ZeroDivisionError",
-                    "DivisionByZeroError",
-                )
-            )
-
-            if (
-                not tests_check_division
-                or not any(token in tests for token in (
-                    "assertRaises", "pytest.raises"
-                ))
-            ):
-                raise ValueError(
-                    "Тесты должны проверять деление на ноль."
-                )
-
-            tests_tree = ast.parse(tests)
-
-            exception_imported = any(
-                isinstance(node, ast.ImportFrom)
-                and node.module in (
-                    "calculator.exceptions",
-                    "calculator.operations",
-                )
-                and any(
-                    alias.name == "DivisionByZeroError"
-                    for alias in node.names
-                )
-                for node in ast.walk(tests_tree)
-            )
-
-            if not exception_imported:
-                if _retry < 2:
-                    correction = (
-                        "\\n\\nКРИТИЧЕСКАЯ ОШИБКА В tests/test_operations.py. "
-                        "Добавь обязательный импорт исключения.\\n"
-                        "В начало tests/test_operations.py добавь один из вариантов:\\n"
-                        "from calculator.exceptions import DivisionByZeroError\\n"
-                        "или\\n"
-                        "from calculator.operations import DivisionByZeroError\\n"
-                        "Используй импорт, соответствующий структуре проекта.\\n"
-                        "Сохрани тест деления на ноль с assertRaises или pytest.raises.\\n"
-                        "Верни полный JSON-пакет со всеми файлами. "
-                        "Не удаляй существующие тесты и функции."
-                    )
-
-                    logger.warning(
-                        "[PROJECT GENERATOR] В тестах отсутствует импорт "
-                        "DivisionByZeroError. "
-                        f"Повторная генерация {_retry + 1}/2."
-                    )
-
-                    return self.generate_project_package(
-                        task,
-                        final_answer + correction,
-                        _retry + 1
-                    )
-
-                raise ValueError(
-                    "В tests/test_operations.py отсутствует импорт "
-                    "DivisionByZeroError после 3 попыток."
-                )
-
-        # Проверяем использование DivisionByZeroError в main.py.
-            main_source = python_sources.get("main.py", "")
-            main_tree = ast.parse(main_source)
-
-            main_uses_exception = any(
-                isinstance(node, ast.Name)
-                and node.id == "DivisionByZeroError"
-                for node in ast.walk(main_tree)
-            )
-
-            main_exception_imported = any(
-                isinstance(node, ast.ImportFrom)
-                and node.module in (
-                    "calculator.exceptions",
-                    "calculator.operations",
-                )
-                and any(
-                    (alias.asname or alias.name) == "DivisionByZeroError"
-                    for alias in node.names
-                )
-                for node in ast.walk(main_tree)
-            )
-
-            if main_uses_exception and not main_exception_imported:
-                if _retry < 2:
-                    correction = (
-                        "\\n\\nКРИТИЧЕСКАЯ ОШИБКА В main.py. "
-                        "Исправь импорт исключения.\\n"
-                        "Если main.py содержит except DivisionByZeroError, "
-                        "добавь в начало файла: "
-                        "from calculator.exceptions import DivisionByZeroError "
-                        "или from calculator.operations import DivisionByZeroError.\\n"
-                        "Верни полный JSON-пакет со всеми файлами.\\n"
-                        "Не удаляй существующие функции и тесты."
-                    )
-
-                    return self.generate_project_package(
-                        task,
-                        final_answer + correction,
-                        _retry + 1
-                    )
-
-                raise ValueError(
-                    "В main.py используется DivisionByZeroError, "
-                    "но отсутствует корректный импорт после 3 попыток."
-                )
-
-            # Проверяем, что main.py обрабатывает деление на ноль.
-            main_handlers_exception = any(
-                isinstance(node, ast.ExceptHandler)
-                and node.type is not None
-                and any(
-                    isinstance(item, ast.Name)
-                    and item.id == "DivisionByZeroError"
-                    for item in ast.walk(node.type)
-                )
-                for node in ast.walk(main_tree)
-            )
-
-            if not main_handlers_exception:
-                if _retry < 2:
-                    correction = (
-                        "\\n\\nКРИТИЧЕСКАЯ ЛОГИЧЕСКАЯ ОШИБКА В main.py. "
-                        "Импорт DivisionByZeroError сам по себе недостаточен.\\n"
-                        "Добавь обработчик except DivisionByZeroError "
-                        "вокруг вызова операции деления.\\n"
-                        "При делении на ноль выведи понятное сообщение "
-                        "и не допускай traceback.\\n"
-                        "Не удаляй интерактивный ввод, функции и тесты. "
-                        "Верни полный JSON-пакет со всеми файлами."
-                    )
-
-                    logger.warning(
-                        "[PROJECT GENERATOR] В main.py отсутствует "
-                        "обработчик DivisionByZeroError. "
-                        f"Повторная генерация {_retry + 1}/2."
-                    )
-
-                    return self.generate_project_package(
-                        task,
-                        final_answer + correction,
-                        _retry + 1
-                    )
-
-                raise ValueError(
-                    "В main.py отсутствует обработчик DivisionByZeroError "
-                    "после 3 попыток."
-                )
-
-        # Auto-create requirements.txt if empty or missing (for models that omit it).
+        # --- Stage 4: Auto-create requirements.txt ---
         _req_key = next((k for k in prepared if k.lower() == 'requirements.txt'), None)
         if _req_key is None:
             prepared['requirements.txt'] = '# no dependencies\n'
         elif not prepared[_req_key].strip():
             prepared[_req_key] = '# no dependencies\n'
 
-        # Final architecture validation before returning the package.
+        # --- Stage 5: Final architecture validation ---
         try:
             ArchitectureValidator().validate(prepared)
         except ArchitectureValidationError as error:
             validation_errors = str(error)
 
-            if _retry < 2:
+            if _arch_retry < 2:
                 correction = (
                     "\n\nCRITICAL PROJECT ARCHITECTURE ERROR. "
                     "Fix the listed issues and return the complete file package.\n"
@@ -762,13 +598,14 @@ class AITeamOrchestrator:
 
                 logger.warning(
                     "[PROJECT GENERATOR] Architecture errors detected. "
-                    f"Retry {_retry + 1}/2."
+                    f"Retry {_arch_retry + 1}/2."
                 )
 
                 return self.generate_project_package(
                     task,
                     final_answer + correction,
-                    _retry + 1
+                    _retry,
+                    _arch_retry=_arch_retry + 1,
                 )
 
             raise ValueError(

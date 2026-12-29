@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from PySide6.QtCore import Qt
 
 
 class TeamPage(QWidget):
@@ -29,30 +30,30 @@ class TeamPage(QWidget):
         self.team_intro.setObjectName("Muted")
         layout.addWidget(self.team_intro)
 
-        self.team_task_label = QLabel("AI TEAM TASK")
+        self.team_task_label = QLabel(self.language_manager.get("ai_team.task_label", "AI TEAM TASK"))
         layout.addWidget(self.team_task_label)
 
         self.team_task = QTextEdit()
         self.team_task.setPlaceholderText(
-            "Опиши программу или задачу, которую должна выполнить команда..."
+            self.language_manager.get("ai_team.task_placeholder", "Опиши программу или задачу, которую должна выполнить команда...")
         )
         self.team_task.setMaximumHeight(130)
         layout.addWidget(self.team_task)
 
         controls = QHBoxLayout()
 
-        self.team_start_button = QPushButton("ЗАПУСТИТЬ AI TEAM")
+        self.team_start_button = QPushButton(self.language_manager.get("ai_team.start", "ЗАПУСТИТЬ AI КОМАНДУ"))
         self.team_start_button.setObjectName("Action")
         controls.addWidget(self.team_start_button)
 
         self.team_create_project_button = QPushButton(
-            "СОЗДАТЬ ПРОЕКТ ИЗ AI TEAM"
+            self.language_manager.get("ai_team.create_project", "СОЗДАТЬ ПРОЕКТ ИЗ AI КОМАНДЫ")
         )
         self.team_create_project_button.setObjectName("Action")
         self.team_create_project_button.setEnabled(False)
         controls.addWidget(self.team_create_project_button)
 
-        self.team_status = QLabel("Ожидание задачи")
+        self.team_status = QLabel(self.language_manager.get("ai_team.waiting", "Ожидание задачи"))
         self.team_status.setObjectName("Muted")
         controls.addWidget(self.team_status, 1)
 
@@ -66,7 +67,7 @@ class TeamPage(QWidget):
             output = QTextEdit()
             output.setReadOnly(True)
             output.setPlaceholderText(
-                "Результат специалиста появится здесь."
+                self.language_manager.get("ai_team.output_placeholder", "Результат специалиста появится здесь.")
             )
             self.team_outputs[role] = output
             self.team_role_tabs[role] = self.team_tabs.addTab(
@@ -74,7 +75,6 @@ class TeamPage(QWidget):
             )
 
         layout.addWidget(self.team_tabs, 1)
-        layout.addStretch()
 
     def get_task(self):
         return self.team_task.toPlainText().strip()

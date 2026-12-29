@@ -2,7 +2,7 @@
 import logging
 from PySide6.QtCore import QThread, Signal
 
-from core.diagnostics import collect_all
+from app.core.diagnostics import collect_all
 
 logger = logging.getLogger(__name__)
 

@@ -10,11 +10,30 @@ import re
 from ctypes import wintypes
 
 
-if os.name != "nt":
-    raise OSError("Windows is required")
+def _require_windows():
+    """Raise OSError if not on Windows."""
+    if os.name != "nt":
+        raise OSError("Windows is required")
 
-_ntdll = ctypes.WinDLL("ntdll")
-_kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+_ntdll = None
+_kernel32 = None
+
+
+def _get_ntdll():
+    global _ntdll
+    if _ntdll is None:
+        _require_windows()
+        _ntdll = ctypes.WinDLL("ntdll")
+    return _ntdll
+
+
+def _get_kernel32():
+    global _kernel32
+    if _kernel32 is None:
+        _require_windows()
+        _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    return _kernel32
 
 HANDLE = wintypes.HANDLE
 ULONG = wintypes.ULONG
@@ -81,7 +100,7 @@ class FILE_DISPOSITION_INFORMATION_STRUCT(ctypes.Structure):
     _fields_ = [("DeleteFile", ctypes.c_ubyte)]
 
 
-_ntdll.NtCreateFile.argtypes = [
+_get_ntdll().NtCreateFile.argtypes = [
     ctypes.POINTER(HANDLE),
     ACCESS_MASK,
     ctypes.POINTER(OBJECT_ATTRIBUTES),
@@ -94,28 +113,28 @@ _ntdll.NtCreateFile.argtypes = [
     ctypes.c_void_p,
     ULONG,
 ]
-_ntdll.NtCreateFile.restype = NTSTATUS
+_get_ntdll().NtCreateFile.restype = NTSTATUS
 
-_ntdll.NtSetInformationFile.argtypes = [
+_get_ntdll().NtSetInformationFile.argtypes = [
     HANDLE,
     ctypes.POINTER(IO_STATUS_BLOCK),
     ctypes.c_void_p,
     ULONG,
     ULONG,
 ]
-_ntdll.NtSetInformationFile.restype = NTSTATUS
+_get_ntdll().NtSetInformationFile.restype = NTSTATUS
 
-_ntdll.NtClose.argtypes = [HANDLE]
-_ntdll.NtClose.restype = NTSTATUS
+_get_ntdll().NtClose.argtypes = [HANDLE]
+_get_ntdll().NtClose.restype = NTSTATUS
 
-_kernel32.WriteFile.argtypes = [
+_get_kernel32().WriteFile.argtypes = [
     HANDLE,
     ctypes.c_void_p,
     wintypes.DWORD,
     ctypes.POINTER(wintypes.DWORD),
     ctypes.c_void_p,
 ]
-_kernel32.WriteFile.restype = wintypes.BOOL
+_get_kernel32().WriteFile.restype = wintypes.BOOL
 
 
 def _check(status, operation):
@@ -170,7 +189,7 @@ def _nt_open(name, parent=None, disposition=FILE_OPEN,
             | FILE_OPEN_REPARSE_POINT
         )
 
-    status = _ntdll.NtCreateFile(
+    status = _get_ntdll().NtCreateFile(
         ctypes.byref(result),
         access,
         ctypes.byref(attributes),
@@ -194,7 +213,7 @@ def _nt_open(name, parent=None, disposition=FILE_OPEN,
 
 def _close(handle):
     if handle:
-        status = _ntdll.NtClose(handle)
+        status = _get_ntdll().NtClose(handle)
         _check(status, "NtClose")
 
 
@@ -206,7 +225,7 @@ def _delete_and_close(handle):
     iosb = IO_STATUS_BLOCK()
 
     try:
-        status = _ntdll.NtSetInformationFile(
+        status = _get_ntdll().NtSetInformationFile(
             handle,
             ctypes.byref(iosb),
             ctypes.byref(info),
@@ -259,7 +278,7 @@ def _remove_junction_if_present(parent_handle, name):
         | FILE_OPEN_REPARSE_POINT_LOCAL
     )
 
-    status = _ntdll.NtCreateFile(
+    status = _get_ntdll().NtCreateFile(
         ctypes.byref(result),
         access,
         ctypes.byref(attributes),
@@ -282,20 +301,20 @@ def _remove_junction_if_present(parent_handle, name):
             ("ReparseTag", wintypes.DWORD),
         ]
 
-    _ntdll.NtQueryInformationFile.argtypes = [
+    _get_ntdll().NtQueryInformationFile.argtypes = [
         HANDLE,
         ctypes.POINTER(IO_STATUS_BLOCK),
         ctypes.c_void_p,
         wintypes.ULONG,
         wintypes.ULONG,
     ]
-    _ntdll.NtQueryInformationFile.restype = NTSTATUS
+    _get_ntdll().NtQueryInformationFile.restype = NTSTATUS
 
     try:
         tag_info = FILE_ATTRIBUTE_TAG_INFORMATION_STRUCT()
         query_iosb = IO_STATUS_BLOCK()
 
-        status = _ntdll.NtQueryInformationFile(
+        status = _get_ntdll().NtQueryInformationFile(
             handle,
             ctypes.byref(query_iosb),
             ctypes.byref(tag_info),
@@ -330,15 +349,16 @@ def _remove_junction_if_present(parent_handle, name):
 def _close_tracked(handles, operation, uncertain_handles):
     errors = []
 
-    for handle in list(reversed(handles)):
+    i = 0
+    while i < len(handles):
+        handle = handles[i]
         try:
             _close(handle)
         except Exception as error:
             errors.append(f"{operation}: {error}")
-            handles.remove(handle)
             uncertain_handles.append(handle)
-        else:
-            handles.remove(handle)
+        # Remove from handles regardless of success/failure
+        handles.pop(i)
 
     return errors
 
@@ -567,7 +587,7 @@ def create_project_secure(workspace_root, project_name, files):
                 buffer = ctypes.create_string_buffer(chunk)
                 written = wintypes.DWORD()
 
-                ok = _kernel32.WriteFile(
+                ok = _get_kernel32().WriteFile(
                     file_handle,
                     buffer,
                     len(chunk),

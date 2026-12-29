@@ -1,7 +1,13 @@
-from pathlib import Path
-import sys
-import re
+from __future__ import annotations
+
 import os
+import re
+import sys
+from pathlib import Path
+
+from ._path_utils import _is_link
+
+__all__ = ["TestRunner"]
 
 
 class TestRunner:
@@ -26,7 +32,7 @@ class TestRunner:
 
         candidate = self.workspace_root / project_name
 
-        if candidate.is_symlink() or candidate.is_junction():
+        if _is_link(candidate):
             raise ValueError("Project root cannot be a symlink or junction.")
 
         root = candidate.resolve()
@@ -46,7 +52,7 @@ class TestRunner:
             directory = pending.pop()
 
             try:
-                if directory.is_symlink() or directory.is_junction():
+                if _is_link(directory):
                     return True
 
                 entries = list(directory.iterdir())
@@ -55,7 +61,7 @@ class TestRunner:
 
             for entry in entries:
                 try:
-                    if entry.is_symlink() or entry.is_junction():
+                    if _is_link(entry):
                         return True
 
                     if entry.is_dir():
@@ -71,7 +77,7 @@ class TestRunner:
             raise FileNotFoundError(f"Project not found: {root}")
 
         test_dir = root / "tests"
-        if test_dir.is_symlink() or test_dir.is_junction():
+        if _is_link(test_dir):
             raise ValueError(
                 "Tests directory cannot be a symlink or junction."
             )

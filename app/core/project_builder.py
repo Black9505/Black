@@ -1,12 +1,20 @@
 import ast
 import re
 from pathlib import Path
+from ._path_utils import _is_link
 import sys
+
+__all__ = ["ProjectBuilder"]
 
 try:
     from .windows_safe_writer import create_project_secure
+    from .git_manager import GitManager
 except ImportError:
     from windows_safe_writer import create_project_secure
+    try:
+        from git_manager import GitManager
+    except ImportError:
+        GitManager = None
 
 
 class ProjectBuilder:
@@ -21,8 +29,7 @@ class ProjectBuilder:
         )
 
         if (
-            workspace_candidate.is_symlink()
-            or workspace_candidate.is_junction()
+            _is_link(workspace_candidate)
         ):
             raise ValueError(
                 "Workspace root cannot be a symlink or junction"
@@ -30,6 +37,14 @@ class ProjectBuilder:
 
         self.workspace_root = workspace_candidate.resolve()
         self.workspace_root.mkdir(parents=True, exist_ok=True)
+        
+        # Initialize Git manager for project repositories
+        self.git_manager = None
+        if GitManager is not None:
+            try:
+                self.git_manager = GitManager(self.workspace_root)
+            except Exception:
+                pass  # Git initialization is optional
 
     def _validate_name(self, name):
         if not isinstance(name, str) or not re.fullmatch(
@@ -47,7 +62,7 @@ class ProjectBuilder:
         while pending:
             directory = pending.pop()
 
-            if directory.is_symlink() or directory.is_junction():
+            if _is_link(directory):
                 continue
 
             try:
@@ -57,7 +72,7 @@ class ProjectBuilder:
 
             for entry in entries:
                 try:
-                    if entry.is_symlink() or entry.is_junction():
+                    if _is_link(entry):
                         continue
 
                     if entry.is_dir():
@@ -141,6 +156,18 @@ class ProjectBuilder:
             str(Path(relative_name))
             for relative_name in result["files"]
         ]
+        
+        # Initialize Git repository for the new project
+        if self.git_manager is not None:
+            try:
+                git_result = self.git_manager.init_repository(root)
+                result["git"] = git_result
+            except Exception as git_error:
+                result["git"] = {
+                    "success": False,
+                    "error": str(git_error),
+                    "status": "error",
+                }
 
         return result
     def validate_project(self, name):
@@ -148,7 +175,7 @@ class ProjectBuilder:
 
         project_path = self.workspace_root / name
 
-        if project_path.is_symlink() or project_path.is_junction():
+        if _is_link(project_path):
             raise FileNotFoundError("Project root cannot be a symlink or junction")
 
         root = project_path.resolve()
@@ -184,7 +211,7 @@ class ProjectBuilder:
 
         project_path = self.workspace_root / name
 
-        if project_path.is_symlink() or project_path.is_junction():
+        if _is_link(project_path):
             raise FileNotFoundError("Project root cannot be a symlink or junction")
 
         root = project_path.resolve()
@@ -239,3 +266,140 @@ class ProjectBuilder:
                     pass
 
         return str(report)
+    
+    def commit_changes(self, name: str, message: str) -> dict:
+        """Commit all changes in the project.
+        
+        Args:
+            name: Project name.
+            message: Commit message.
+            
+        Returns:
+            dict with commit result.
+        """
+        self._validate_name(name)
+        
+        project_path = self.workspace_root / name
+        
+        if self.git_manager is None:
+            return {
+                "success": False,
+                "error": "Git manager not available",
+                "status": "not_available",
+            }
+        
+        try:
+            return self.git_manager.commit_changes(project_path, message)
+        except Exception as error:
+            return {
+                "success": False,
+                "error": str(error),
+                "status": "error",
+            }
+    
+    def get_project_status(self, name: str) -> dict:
+        """Get git status of the project.
+        
+        Args:
+            name: Project name.
+            
+        Returns:
+            dict with status information.
+        """
+        self._validate_name(name)
+        
+        project_path = self.workspace_root / name
+        
+        if self.git_manager is None:
+            return {"is_repo": False, "has_changes": False}
+        
+        try:
+            return self.git_manager.get_status(project_path)
+        except Exception as error:
+            return {
+                "is_repo": True,
+                "has_changes": False,
+                "error": str(error),
+            }
+    
+    def get_project_log(self, name: str, max_count: int = 20) -> dict:
+        """Get git commit log for the project.
+        
+        Args:
+            name: Project name.
+            max_count: Maximum number of commits to return.
+            
+        Returns:
+            dict with commit history.
+        """
+        self._validate_name(name)
+        
+        project_path = self.workspace_root / name
+        
+        if self.git_manager is None:
+            return {"is_repo": False, "commits": []}
+        
+        try:
+            return self.git_manager.get_log(project_path, max_count)
+        except Exception as error:
+            return {
+                "is_repo": True,
+                "commits": [],
+                "error": str(error),
+            }
+    
+    def get_project_diff(self, name: str, target: str = "HEAD") -> dict:
+        """Get diff between current state and target.
+        
+        Args:
+            name: Project name.
+            target: Git target (commit hash, branch, or HEAD).
+            
+        Returns:
+            dict with diff information.
+        """
+        self._validate_name(name)
+        
+        project_path = self.workspace_root / name
+        
+        if self.git_manager is None:
+            return {"is_repo": False, "diff": ""}
+        
+        try:
+            return self.git_manager.get_diff(project_path, target)
+        except Exception as error:
+            return {
+                "is_repo": True,
+                "diff": "",
+                "error": str(error),
+            }
+    
+    def rollback_project(self, name: str, commit_hash: str) -> dict:
+        """Rollback the project to a specific commit.
+        
+        Args:
+            name: Project name.
+            commit_hash: Target commit hash.
+            
+        Returns:
+            dict with rollback result.
+        """
+        self._validate_name(name)
+        
+        project_path = self.workspace_root / name
+        
+        if self.git_manager is None:
+            return {
+                "success": False,
+                "error": "Git manager not available",
+                "status": "not_available",
+            }
+        
+        try:
+            return self.git_manager.rollback_to_commit(project_path, commit_hash)
+        except Exception as error:
+            return {
+                "success": False,
+                "error": str(error),
+                "status": "error",
+            }

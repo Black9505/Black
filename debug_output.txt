@@ -1,0 +1,27 @@
+Title: BLACK AI DEV TEAM
+Geometry: PySide6.QtCore.QRect(2, 2, 1450, 900)
+Visible: True
+Pages: ['Dashboard', 'AI Chat', 'AI Team', 'Code Studio', 'Projects', 'UI Designer', 'Image Lab', '3D Lab', 'Build Center', 'File Manager', 'Diagnostics', 'Settings', 'Logs']
+Stack count: 13
+Sidebar visible: True
+Sidebar children: 3
+Widget 0: QWidget
+Widget 1: QWidget
+Widget 2: QWidget
+Widget 3: QWidget
+Widget 4: QWidget
+Widget 5: QWidget
+Widget 6: QWidget
+Widget 7: QWidget
+Widget 8: QWidget
+Widget 9: QWidget
+Widget 10: QWidget
+Widget 11: QWidget
+Widget 12: QWidget
+Central widget: QWidget
+Central children: 4
+Main layout type: QHBoxLayout
+Main layout items: 2
+  Layout item 0: QFrame, visible=True, 235x900
+  Layout item 1: QStackedWidget, visible=True, 1215x900
+DEBUG COMPLETE

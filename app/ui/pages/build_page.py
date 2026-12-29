@@ -1,5 +1,6 @@
 """Build Center page widget."""
 from pathlib import Path
+from app.core._path_utils import _is_link
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QDesktopServices
@@ -13,9 +14,11 @@ from PySide6.QtWidgets import (
     QListWidget,
     QMessageBox,
     QPushButton,
+    QFrame,
     QTextEdit,
     QVBoxLayout,
     QWidget,
+    QSizePolicy,
 )
 
 from PySide6.QtCore import QUrl
@@ -139,10 +142,14 @@ class BuildPage(QWidget):
         self.build_log = QTextEdit()
         self.build_log.setReadOnly(True)
         self.build_log.setMinimumHeight(220)
+        self.build_log.setSizePolicy(
+            QSizePolicy.Expanding,
+            QSizePolicy.Expanding
+        )
         layout.addWidget(self.build_log)
 
         self._populate_projects()
-        layout.addStretch()
+        # No addStretch() — let the scroll area handle it
 
     def _populate_projects(self):
         projects_dir = (self.app_root or Path(__file__).resolve().parent.parent.parent) / "projects"
@@ -152,7 +159,7 @@ class BuildPage(QWidget):
             names = sorted(
                 p.name
                 for p in projects_dir.iterdir()
-                if p.is_dir() and not p.is_symlink() and not p.is_junction()
+                if p.is_dir() and not _is_link(p)
             )
             for name in names:
                 self.build_project_combo.addItem(name)
@@ -179,8 +186,9 @@ class BuildPage(QWidget):
             self.build_icon_input.setText(path)
 
     def _card(self, title, description):
-        frame = QLabel()
+        frame = QFrame()
         frame.setObjectName("Card")
+        frame.setFixedHeight(80)
         box = QVBoxLayout(frame)
         box.setContentsMargins(18, 16, 18, 16)
         name = QLabel(title)

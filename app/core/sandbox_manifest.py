@@ -1,13 +1,16 @@
+from __future__ import annotations
+
 import ast
 import hashlib
 import re
 import uuid
 
-
-MAX_FILES = 40
-MAX_FILE_SIZE = 100_000
-MAX_TOTAL_SIZE = 1_000_000
-SCHEMA_VERSION = 1
+from .config import (
+    MANIFEST_MAX_FILE_SIZE as MAX_FILE_SIZE,
+    MANIFEST_MAX_FILES as MAX_FILES,
+    MANIFEST_MAX_TOTAL_SIZE as MAX_TOTAL_SIZE,
+    MANIFEST_SCHEMA_VERSION as SCHEMA_VERSION,
+)
 
 _PROJECT_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z")
 

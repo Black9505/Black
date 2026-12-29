@@ -36,7 +36,7 @@ class RepairPrepareWorker(QThread):
 
         except Exception as error:
             logger.error("RepairPrepareWorker failed: %s", error)
-            self.failed.emit(manager, str(error))
+            self.failed.emit(manager if manager is not None else self.project_name, str(error))
 
 
 class RepairApplyWorker(QThread):

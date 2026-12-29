@@ -2,6 +2,7 @@
 import logging
 import sys
 from pathlib import Path
+from urllib.parse import urlparse, urlunparse
 from PySide6.QtCore import QThread, Signal
 
 # Ensure core/ is importable when worker is imported directly
@@ -26,6 +27,16 @@ except ImportError:
     )
 
 logger = logging.getLogger(__name__)
+
+
+def _extract_base_url(api_url: str) -> str:
+    """Extract base URL (scheme + netloc) from an Ollama API endpoint.
+
+    Uses urllib.parse to safely handle URLs that may contain API path
+    segments like ``/api/chat`` or ``/api/tags``.
+    """
+    parsed = urlparse(api_url)
+    return urlunparse((parsed.scheme, parsed.netloc, "", "", "", ""))
 
 
 def _ollama_model_available(payload: dict, model: str) -> bool:
@@ -69,7 +80,7 @@ class OllamaWorker(QThread):
             ]
 
             with OllamaClient(
-                base_url=get_api_url(self._config).replace("/api/chat", ""),
+                base_url=_extract_base_url(get_api_url(self._config)),
                 timeout=240,
             ) as client:
                 result = client.chat(model=model, messages=messages)
@@ -99,7 +110,7 @@ class OllamaHealthWorker(QThread):
         try:
             from core.http_client import OllamaClient
 
-            base_url = get_tags_url(self._config).replace("/api/tags", "")
+            base_url = _extract_base_url(get_tags_url(self._config))
             with OllamaClient(base_url=base_url, timeout=5) as client:
                 payload = client.tags()
 

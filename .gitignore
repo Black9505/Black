@@ -24,6 +24,7 @@ projects/
 data/backups/
 data/team_runs/
 data/integration_sandbox/
+data/ollama.json
 data/language.json
 data/language_audit_temp.json
 data/team_test_results.txt
@@ -47,3 +48,6 @@ app/core/SandboxStagingNative/*.cs
 app/main.bak_*
 app/main_*_backup_*
 app/main_before_*
+
+# Uv lock file
+uv.lock

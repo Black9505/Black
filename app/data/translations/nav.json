@@ -12,7 +12,9 @@
     "nav.file_manager": "Файловый менеджер",
     "nav.diagnostics": "Диагностика",
     "nav.settings": "Настройки",
-    "nav.logs": "Журнал событий"
+    "nav.changelog": "Обновления",
+    "nav.logs": "Журнал событий",
+    "nav.tasks": "Задачи"
   },
   "en": {
     "nav.dashboard": "Dashboard",
@@ -27,6 +29,8 @@
     "nav.file_manager": "File Manager",
     "nav.diagnostics": "Diagnostics",
     "nav.settings": "Settings",
-    "nav.logs": "Logs"
+    "nav.changelog": "Changelog",
+    "nav.logs": "Logs",
+    "nav.tasks": "Tasks"
   }
 }

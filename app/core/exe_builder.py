@@ -1,3 +1,4 @@
+import hashlib
 import os
 import re
 import math
@@ -6,7 +7,10 @@ import shutil
 import signal
 import subprocess
 from pathlib import Path
+from ._path_utils import _is_link
 from datetime import datetime
+
+__all__ = ["EXEBuilder"]
 
 try:
     from .native_handle_owner_lease_v21 import NativeHandleOwner
@@ -21,7 +25,7 @@ class EXEBuilder:
         default_root = (
             Path(sys.executable).resolve().parent
             if getattr(sys, "frozen", False)
-            else Path(__file__).resolve().parents[2]
+            else Path(__file__).resolve().parent.parent
         )
 
         self.workspace_root = Path(
@@ -29,7 +33,7 @@ class EXEBuilder:
         ).resolve()
 
         self.projects_root = (self.workspace_root / "projects").resolve()
-        self.output_root = (self.workspace_root / "dist").resolve()
+        self.output_root = self.workspace_root / "dist"
         self.work_root = (
             self.workspace_root / "build" / "pyinstaller_work"
         ).resolve()
@@ -447,7 +451,9 @@ class EXEBuilder:
         onefile=True,
         windowed=True,
         icon_path=None,
-        timeout=600
+        timeout=600,
+        install_dependencies=False,
+        approved_requirements_digest=None,
     ):
         started = datetime.now()
         output_dir = None
@@ -475,6 +481,10 @@ class EXEBuilder:
                 or timeout <= 0
             ):
                 raise ValueError("Timeout must be a finite positive number")
+            if type(onefile) is not bool or type(windowed) is not bool:
+                raise TypeError("Build options must be booleans.")
+            if type(install_dependencies) is not bool:
+                raise TypeError("install_dependencies must be a bool.")
 
             project_dir = self._safe_child(
                 self.projects_root, project_name
@@ -497,132 +507,86 @@ class EXEBuilder:
 
             icon = None
             if icon_path:
-                icon = Path(icon_path).expanduser().resolve()
+                icon = Path(icon_path).expanduser()
+                if _is_link(icon):
+                    raise ValueError(
+                        "Icon file cannot be a symlink or junction."
+                    )
+                icon = icon.resolve()
                 if not icon.is_file() or icon.suffix.lower() != ".ico":
                     raise ValueError(
                         "Icon must be an existing ICO file"
                     )
+                if icon.stat().st_size > 10_000_000:
+                    raise ValueError("Icon file exceeds the 10 MB limit.")
 
+            if _is_link(self.output_root):
+                raise ValueError("Build output root cannot be a link.")
+            raw_output_dir = self.output_root / project_name
+            if _is_link(raw_output_dir):
+                raise ValueError("Project build output cannot be a link.")
             output_dir = self._safe_child(
                 self.output_root, project_name
             )
-            work_dir = self._safe_child(
-                self.work_root, project_name
-            )
-            spec_dir = self._safe_child(
-                self.spec_root, project_name
-            )
-
-            for directory in (output_dir, work_dir, spec_dir):
-                directory.mkdir(parents=True, exist_ok=True)
-
-                if directory.is_symlink():
-                    raise ValueError(
-                        f"Build directory cannot be a symlink: {directory}"
-                    )
-
-            python_runtime = self.resolve_python_runtime()
-
-            command = [
-                str(python_runtime),
-                "-m", "PyInstaller",
-                "--noconfirm",
-                "--clean",
-                "--name", name,
-                "--distpath", str(output_dir),
-                "--workpath", str(work_dir),
-                "--specpath", str(spec_dir),
-            ]
-
-            if onefile:
-                command.append("--onefile")
-
-            if windowed:
-                command.append("--windowed")
-
-            if icon:
-                command.extend(["--icon", str(icon)])
-
-            command.append(str(entry))
-
-            exe_path = (
-                output_dir / f"{name}.exe"
-                if onefile
-                else output_dir / name / f"{name}.exe"
-            )
-
-            previous_signature = self._artifact_signature(exe_path)
-
-            popen_kwargs = {
-                "cwd": str(project_dir),
-                "stdout": subprocess.PIPE,
-                "stderr": subprocess.PIPE,
-                "text": True,
-                "encoding": "utf-8",
-                "errors": "replace",
-                "shell": False
-            }
-
-            if os.name != "nt":
-                popen_kwargs["start_new_session"] = True
-
-            stdout, stderr, return_code, timed_out = (
-                self._run_build_process(
-                    command,
-                    popen_kwargs,
-                    float(timeout)
+            output_dir.mkdir(parents=True, exist_ok=True)
+            if _is_link(output_dir):
+                raise ValueError(
+                    f"Build output directory cannot be a link: {output_dir}"
                 )
+
+            try:
+                from .project_environment import ProjectTestEnvironment
+                from .windows_sandbox import WindowsSandboxBuildRunner
+            except ImportError:
+                from project_environment import ProjectTestEnvironment
+                from windows_sandbox import WindowsSandboxBuildRunner
+
+            environment = ProjectTestEnvironment(self.projects_root)
+            requirements_digest = environment.requirements_signature(
+                project_name,
+                include_build_tool=True,
             )
-
-            output = (stdout or "") + "\n" + (stderr or "")
-
-            if timed_out:
-                output += f"\nERROR: Build timeout after {timeout} seconds"
-
-                result.update({
-                    "success": False,
-                    "error": f"Build timeout after {timeout} seconds",
-                    "log": output,
-                    "runtime": str(python_runtime),
-                    "runtime_diagnostics": self.last_runtime_diagnostics,
-                    "return_code": return_code
-                })
-
-                result["finished"] = datetime.now().isoformat(
-                    timespec="seconds"
-                )
-                return self._write_report(output_dir, result)
-
-            success = return_code == 0
-            current_signature = self._artifact_signature(exe_path)
-
-            if success and current_signature is None:
-                success = False
-                output += "\nERROR: Expected EXE file was not found."
-
-            elif (
-                success
-                and previous_signature is not None
-                and current_signature == previous_signature
+            wheelhouse = environment.prepare(
+                project_name,
+                install_dependencies=install_dependencies,
+                approved_requirements_digest=(
+                    approved_requirements_digest
+                ),
+                include_build_tool=True,
+            )
+            requirements_payload = environment.requirements_payload(
+                project_name,
+                include_build_tool=True,
+            )
+            if (
+                requirements_digest is None
+                or hashlib.sha256(requirements_payload).hexdigest()
+                != requirements_digest
             ):
-                success = False
-                output += (
-                    "\nERROR: Existing EXE artifact was not changed "
-                    "by this build. It cannot be reported as a new result."
+                raise RuntimeError(
+                    "Build requirements changed after preparation."
                 )
 
-            result.update({
-                "success": success,
-                "app_name": name,
-                "return_code": return_code,
-                "exe_path": str(exe_path) if success else None,
-                "output_dir": str(output_dir),
-                "runtime": str(python_runtime),
-                "runtime_diagnostics": self.last_runtime_diagnostics,
-                "log": output
-            })
+            sandbox_result = WindowsSandboxBuildRunner(
+                self.projects_root,
+                environment_root=environment.environment_root,
+                timeout=timeout,
+            ).build_project(
+                project_name=project_name,
+                entry_file=str(entry.relative_to(project_dir)),
+                app_name=name,
+                onefile=onefile,
+                windowed=windowed,
+                icon_path=icon,
+                wheelhouse=wheelhouse,
+                requirements_payload=requirements_payload,
+                output_dir=output_dir,
+            )
+            result.update(sandbox_result)
+            result["runtime"] = "Windows Sandbox"
+            result["log"] = sandbox_result.get("output", "")
 
-            if success and onefile:
+            if result["success"] and onefile:
                 launcher_path = self._write_runtime_launcher(
                     output_dir, name
                 )

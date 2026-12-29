@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import hashlib
 import json
 import os
@@ -6,16 +8,21 @@ import stat
 import tempfile
 from pathlib import Path
 
-from app.core.sandbox_manifest import (
+from .config import (
+    FILE_ATTRIBUTE_REPARSE_POINT,
+    MAX_WINDOWS_PATH_UNITS,
+    SANDBOX_TEMP_PREFIX,
+)
+from .sandbox_manifest import (
     ManifestError,
     build_manifest,
     validate_project_package,
 )
 
 
-_MAX_WINDOWS_PATH_UNITS = 240
-_FILE_ATTRIBUTE_REPARSE_POINT = 0x0400
-_TEMP_PREFIX = ".sandbox-stage-"
+_MAX_WINDOWS_PATH_UNITS = MAX_WINDOWS_PATH_UNITS
+_FILE_ATTRIBUTE_REPARSE_POINT = FILE_ATTRIBUTE_REPARSE_POINT
+_TEMP_PREFIX = SANDBOX_TEMP_PREFIX
 
 
 class StagingError(RuntimeError):

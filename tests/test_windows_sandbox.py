@@ -17,7 +17,9 @@ from app.core.windows_sandbox import (
 class WindowsSandboxConfigTests(unittest.TestCase):
     def test_guest_runner_and_logon_script_are_valid_python_and_reference_no_host_paths(self):
         compile(_GUEST_TEST_RUNNER, "run_tests.py", "exec")
-        self.assertIn("shutdown.exe /s /t 0", _GUEST_LOGON_SCRIPT)
+        # shutdown.exe command was removed as dangerous — VM shuts down automatically.
+        self.assertNotIn("shutdown.exe /s", _GUEST_LOGON_SCRIPT)
+        self.assertIn("exit 0", _GUEST_LOGON_SCRIPT)
         self.assertIn("Sandbox worker exceeded its time limit", _GUEST_LOGON_SCRIPT)
         self.assertNotIn("SandboxSitePackages", _GUEST_TEST_RUNNER)
         self.assertIn("C:\\SandboxWheelhouse", _GUEST_TEST_RUNNER)

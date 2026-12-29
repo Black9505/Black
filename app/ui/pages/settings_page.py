@@ -1,25 +1,82 @@
-"""Settings page widget."""
+"""Settings page widget with project preview panel."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Optional
+
+from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import (
-    QLabel,
     QComboBox,
+    QFrame,
+    QGroupBox,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QMessageBox,
+    QListWidgetItem,
+    QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
 
 class SettingsPage(QWidget):
-    """Settings page — language selection."""
+    """Settings page — language selection and project preview."""
 
-    def __init__(self, parent=None, language_manager=None):
+    LANGUAGE_SETTING = "ui/language"
+
+    def __init__(
+        self,
+        parent: Optional[QWidget] = None,
+        language_manager=None,
+        workspace_root: Optional[str] = None,
+        apply_stylesheet=None,
+    ) -> None:
         super().__init__(parent)
         self.language_manager = language_manager
+        self._settings = QSettings("BlackAI", "BlackDevTeam")
+        self._workspace_root = Path(workspace_root).resolve() if workspace_root else None
+        self._apply_stylesheet = apply_stylesheet
         self._build_ui()
+        self._connect_signals()
+        self._load_saved_language()
+        self._load_saved_theme()
+        self._load_model_profiles()
 
-    def _build_ui(self):
+    def _load_model_profiles(self):
+        """Load and display model profiles."""
+        try:
+            from app.core.model_manager import ModelManager
+            data_dir = Path(__file__).resolve().parents[3] / "data"
+            self.model_manager = ModelManager(data_dir)
+            
+            profiles = self.model_manager.list_profiles(enabled_only=True)
+            self.models_list.clear()
+            
+            for profile in profiles:
+                self.models_list.addItem(
+                    f"{profile['name']}: {profile['model_name']} "
+                    f"(temp={profile['temperature']}, ctx={profile['num_ctx']})"
+                )
+            
+            self.models_info_label.setText(
+                self.language_manager.get("settings.active_models", "Active models: {count}").format(count=len(profiles))
+            )
+            self.models_status.setText(
+                self.language_manager.get("settings.models_loaded", "Model profiles loaded")
+            )
+            
+        except Exception as error:
+            self.models_status.setText(f"Error loading models: {error}")
+            self.model_manager = None
+
+    def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
 
+        # --- Language section ---
         self.settings_language_label = QLabel()
         self.settings_language_label.setObjectName("PageTitle")
         layout.addWidget(self.settings_language_label)
@@ -30,16 +87,438 @@ class SettingsPage(QWidget):
         self.language_combo.addItem("English", "en")
         layout.addWidget(self.language_combo)
 
+        # --- Theme section ---
+        theme_group = QGroupBox("Тема оформления")
+        theme_layout = QVBoxLayout(theme_group)
+
+        self.theme_label = QLabel()
+        self.theme_label.setObjectName("Muted")
+        theme_layout.addWidget(self.theme_label)
+
+        self.theme_combo = QComboBox()
+        self.theme_combo.setMinimumWidth(240)
+        self.theme_combo.addItem("\u2600\ufe0f  Тёмная", "dark")
+        self.theme_combo.addItem("\u263c\ufe0f  Светлая", "light")
+        theme_layout.addWidget(self.theme_combo)
+
+        self.theme_status = QLabel("")
+        self.theme_status.setObjectName("Muted")
+        theme_layout.addWidget(self.theme_status)
+
+        layout.addWidget(theme_group)
+
+        # --- AI Models section ---
+        models_group = QGroupBox(self.language_manager.get("settings.ai_models", "AI Models"))
+        models_layout = QVBoxLayout(models_group)
+
+        self.models_info_label = QLabel()
+        self.models_info_label.setObjectName("Muted")
+        models_layout.addWidget(self.models_info_label)
+
+        self.models_list = QListWidget()
+        self.models_list.setMinimumHeight(150)
+        models_layout.addWidget(self.models_list)
+
+        models_buttons = QVBoxLayout()
+        self.add_model_button = QPushButton(self.language_manager.get("settings.add_model", "ADD MODEL"))
+        self.add_model_button.setObjectName("Action")
+        self.add_model_button.clicked.connect(self.add_model_dialog)
+        models_buttons.addWidget(self.add_model_button)
+
+        self.remove_model_button = QPushButton(self.language_manager.get("settings.remove_model", "REMOVE MODEL"))
+        self.remove_model_button.setObjectName("Action")
+        self.remove_model_button.clicked.connect(self.remove_selected_model)
+        models_buttons.addWidget(self.remove_model_button)
+
+        self.compare_models_button = QPushButton(self.language_manager.get("settings.compare_models", "COMPARE MODELS"))
+        self.compare_models_button.setObjectName("Action")
+        self.compare_models_button.clicked.connect(self.compare_models_dialog)
+        models_buttons.addWidget(self.compare_models_button)
+
+        models_layout.addLayout(models_buttons)
+
+        self.models_status = QLabel("")
+        self.models_status.setObjectName("Muted")
+        models_layout.addWidget(self.models_status)
+
+        layout.addWidget(models_group)
+
         self.settings_status = QLabel("")
         self.settings_status.setObjectName("Muted")
         layout.addWidget(self.settings_status)
 
-        layout.addStretch()
+        # --- Project Preview section ---
+        preview_group = QGroupBox("Предварительный просмотр проекта")
+        preview_layout = QVBoxLayout(preview_group)
 
-    def get_current_language(self):
+        # Project info label
+        self.preview_project_name = QLabel("Проект: не выбран")
+        self.preview_project_name.setObjectName("SubTitle")
+        preview_layout.addWidget(self.preview_project_name)
+
+        # File count label
+        self.preview_file_count = QLabel("Файлов: 0")
+        self.preview_file_count.setObjectName("Muted")
+        preview_layout.addWidget(self.preview_file_count)
+
+        # Size label
+        self.preview_total_size = QLabel("Размер: 0 Б")
+        self.preview_total_size.setObjectName("Muted")
+        preview_layout.addWidget(self.preview_total_size)
+
+        # File list with search
+        search_layout = QVBoxLayout()
+
+        self.preview_search = QLabel("Поиск:")
+        self.preview_search.setObjectName("Muted")
+        search_layout.addWidget(self.preview_search)
+
+        self.preview_search_input = QLineEdit()
+        self.preview_search_input.setPlaceholderText("Введите текст для поиска...")
+        self.preview_search_input.textChanged.connect(self._filter_file_list)
+        search_layout.addWidget(self.preview_search_input)
+
+    def _filter_file_list(self, text: str) -> None:
+        """Filter the file list based on search text."""
+        for i in range(self.preview_file_list.count()):
+            item = self.preview_file_list.item(i)
+            if text.lower() in item.text().lower():
+                item.setHidden(False)
+            else:
+                item.setHidden(True)
+
+        self.preview_file_list = QListWidget()
+        self.preview_file_list.setMaximumHeight(200)
+        search_layout.addWidget(self.preview_file_list)
+
+        preview_layout.addLayout(search_layout)
+
+        layout.addWidget(preview_group)
+
+        # Scan button
+        self.scan_button = QPushButton("Сканировать проект")
+        self.scan_button.clicked.connect(self._scan_project)
+        layout.addWidget(self.scan_button)
+
+    def _connect_signals(self) -> None:
+        """Connect language combo to save on change."""
+        self.language_combo.currentIndexChanged.connect(self._on_language_changed)
+        self.theme_combo.currentIndexChanged.connect(self._on_theme_changed)
+
+    def _load_saved_language(self) -> None:
+        """Load saved language from QSettings."""
+        saved = self._settings.value(self.LANGUAGE_SETTING, "ru")
+        self.set_current_language(saved)
+
+    def _load_saved_theme(self) -> None:
+        """Load saved theme from QSettings and apply it."""
+        theme = self._settings.value("ui/theme", "dark")
+        self.set_current_theme(theme)
+
+    def _on_language_changed(self, index: int) -> None:
+        """Save language selection when changed."""
+        language = self.language_combo.itemData(index)
+        if language:
+            self._settings.setValue(self.LANGUAGE_SETTING, language)
+            self.settings_status.setText(f"Language saved: {language}")
+            if self.language_manager:
+                self.language_manager.set_language(language)
+
+    def _on_theme_changed(self, index: int) -> None:
+        """Save and apply theme when changed."""
+        theme = self.theme_combo.itemData(index)
+        if theme and self._apply_stylesheet:
+            self._apply_stylesheet(theme)
+            self._settings.setValue("ui/theme", theme)
+            self.theme_status.setText(f"Theme applied: {theme}")
+
+    def get_current_language(self) -> Optional[str]:
+        """Return the currently selected language code."""
         return self.language_combo.currentData()
 
-    def set_current_language(self, language):
+    def set_current_language(self, language: str) -> None:
+        """Set the current language by code."""
         index = self.language_combo.findData(language)
         if index >= 0:
             self.language_combo.setCurrentIndex(index)
+
+    def set_current_theme(self, theme: str) -> None:
+        """Set the current theme by name."""
+        index = self.theme_combo.findData(theme)
+        if index >= 0:
+            self.theme_combo.setCurrentIndex(index)
+            if self._apply_stylesheet:
+                self._apply_stylesheet(theme)
+
+    def set_workspace_root(self, path: str) -> None:
+        """Update the workspace root path and auto-scan."""
+        self._workspace_root = Path(path).resolve()
+        self._scan_project()
+
+    def add_model_dialog(self) -> None:
+        """Open dialog to add a new model profile."""
+        if not hasattr(self, 'model_manager') or self.model_manager is None:
+            self.models_status.setText("Model manager not available")
+            return
+
+        from PySide6.QtWidgets import (
+            QInputDialog,
+            QMessageBox,
+            QSpinBox,
+            QDoubleSpinBox,
+            QDialog,
+            QFormLayout,
+        )
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Add AI Model")
+        dialog.resize(400, 300)
+        layout = QFormLayout(dialog)
+
+        name_input = QLineEdit()
+        name_input.setPlaceholderText("My Model")
+        layout.addRow("Name:", name_input)
+
+        model_input = QLineEdit()
+        model_input.setPlaceholderText("qwen2.5-coder:7b")
+        layout.addRow("Model Name:", model_input)
+
+        url_input = QLineEdit()
+        url_input.setText("http://localhost:11434")
+        layout.addRow("API URL:", url_input)
+
+        temp_spin = QDoubleSpinBox()
+        temp_spin.setRange(0.0, 2.0)
+        temp_spin.setValue(0.7)
+        layout.addRow("Temperature:", temp_spin)
+
+        ctx_spin = QSpinBox()
+        ctx_spin.setRange(1024, 65536)
+        ctx_spin.setValue(8192)
+        layout.addRow("Context Size:", ctx_spin)
+
+        ok_button = QPushButton("Add")
+        cancel_button = QPushButton("Cancel")
+        buttons_layout = QVBoxLayout()
+        buttons_layout.addWidget(ok_button)
+        buttons_layout.addWidget(cancel_button)
+        layout.addRow("", buttons_layout)
+
+        def on_add():
+            name = name_input.text().strip()
+            model = model_input.text().strip()
+            
+            if not name or not model:
+                QMessageBox.warning(dialog, "Error", "Name and Model are required")
+                return
+
+            from app.core.model_manager import ModelProfile
+            profile = ModelProfile(
+                name=name,
+                model_name=model,
+                api_url=url_input.text().strip(),
+                temperature=temp_spin.value(),
+                num_ctx=ctx_spin.value(),
+            )
+            
+            result = self.model_manager.add_profile(profile)
+            if result.get("success"):
+                self._load_model_profiles()
+                dialog.accept()
+            else:
+                QMessageBox.critical(dialog, "Error", result.get("error", "Failed to add model"))
+
+        ok_button.clicked.connect(on_add)
+        cancel_button.clicked.connect(dialog.reject)
+        dialog.exec()
+
+    def remove_selected_model(self) -> None:
+        """Remove the selected model profile."""
+        if not hasattr(self, 'model_manager') or self.model_manager is None:
+            return
+
+        selected = self.models_list.selectedItems()
+        if not selected:
+            QMessageBox.information(self, "Info", "Please select a model to remove")
+            return
+
+        model_text = selected[0].text()
+        model_name = model_text.split(":")[0].strip() if ":" in model_text else model_text
+
+        confirm = QMessageBox.question(
+            self,
+            "Confirm Remove",
+            f"Remove model '{model_name}'?",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+
+        if confirm == QMessageBox.Yes:
+            result = self.model_manager.remove_profile(model_name)
+            if result.get("success"):
+                self._load_model_profiles()
+            else:
+                QMessageBox.critical(self, "Error", result.get("error", "Failed to remove model"))
+
+    def compare_models_dialog(self) -> None:
+        """Open dialog to compare models."""
+        if not hasattr(self, 'model_manager') or self.model_manager is None:
+            self.models_status.setText("Model manager not available")
+            return
+
+        from PySide6.QtWidgets import (
+            QMessageBox,
+            QTextEdit,
+            QDialog,
+            QVBoxLayout,
+            QPushButton,
+        )
+
+        # Get task from user
+        from PySide6.QtWidgets import QInputDialog
+        task, ok = QInputDialog.getText(
+            self,
+            "Compare Models",
+            "Enter task to test (short prompt):",
+            text="Explain Python decorators",
+        )
+
+        if not ok or not task.strip():
+            return
+
+        # Get profile names
+        profiles = self.model_manager.list_profiles(enabled_only=True)
+        if len(profiles) < 2:
+            QMessageBox.information(
+                self,
+                "Not Enough Models",
+                "At least 2 enabled models required for comparison",
+            )
+            return
+
+        profile_names = [p["name"] for p in profiles]
+
+        # Run comparison
+        self.models_status.setText("Comparing models...")
+        self.models_list.setEnabled(False)
+
+        try:
+            result = self.model_manager.compare_models(task.strip(), profile_names)
+
+            if result.get("success"):
+                # Show results in dialog
+                dialog = QDialog(self)
+                dialog.setWindowTitle("Model Comparison Results")
+                dialog.resize(800, 600)
+                layout = QVBoxLayout(dialog)
+
+                info_label = QLabel(
+                    f"Task: {result.get('task', '')}\n"
+                    f"Models compared: {result.get('profiles_compared', 0)}"
+                )
+                layout.addWidget(info_label)
+
+                text_edit = QTextEdit()
+                text_edit.setReadOnly(True)
+
+                for profile_name, data in result.get("results", {}).items():
+                    text_edit.append(f"\n{'='*60}")
+                    text_edit.append(f"MODEL: {profile_name}")
+                    text_edit.append(f"{'='*60}\n")
+
+                    if data.get("success"):
+                        text_edit.append(data.get("response", "No response"))
+                    else:
+                        text_edit.append(f"ERROR: {data.get('error', 'Unknown')}")
+
+                layout.addWidget(text_edit)
+
+                close_button = QPushButton("Close")
+                close_button.clicked.connect(dialog.accept)
+                layout.addWidget(close_button)
+
+                dialog.exec()
+
+                self.models_status.setText("Comparison complete")
+            else:
+                QMessageBox.critical(
+                    self,
+                    "Comparison Failed",
+                    result.get("error", "Unknown error"),
+                )
+
+        except Exception as error:
+            QMessageBox.critical(self, "Error", str(error))
+        finally:
+            self.models_list.setEnabled(True)
+
+    def _scan_project(self) -> None:
+        """Scan the workspace root and populate the preview panel."""
+        if not self._workspace_root or not self._workspace_root.is_dir():
+            self.preview_project_name.setText("Проект: папка не найдена")
+            self.preview_file_count.setText("Файлов: 0")
+            self.preview_total_size.setText("Размер: 0 Б")
+            self.preview_file_list.clear()
+            return
+
+        # List subdirectories as projects
+        projects = [
+            d for d in self._workspace_root.iterdir()
+            if d.is_dir() and not d.name.startswith(".")
+        ]
+
+        if not projects:
+            self.preview_project_name.setText("Проект: нет проектов")
+            self.preview_file_count.setText("Файлов: 0")
+            self.preview_total_size.setText("Размер: 0 Б")
+            self.preview_file_list.clear()
+            return
+
+        # Show info for the first project
+        project = projects[0]
+        self.preview_project_name.setText(f"Проект: {project.name}")
+
+        # Count files and total size
+        file_count = 0
+        total_size = 0
+        file_names: list[str] = []
+
+        for root_dir, dirs, files in self._walk_project(project):
+            for fname in files:
+                fpath = root_dir / fname
+                if fpath.is_file() and not fpath.is_symlink():
+                    try:
+                        total_size += fpath.stat().st_size
+                        rel_path = fpath.relative_to(project)
+                        file_names.append(str(rel_path))
+                    except OSError:
+                        pass
+                file_count += 1
+
+        self.preview_file_count.setText(f"Файлов: {file_count}")
+        self.preview_total_size.setText(f"Размер: {self._format_size(total_size)}")
+
+        # Populate file list (limit to 100 items)
+        self.preview_file_list.clear()
+        for fname in sorted(file_names)[:100]:
+            self.preview_file_list.addItem(fname)
+
+        if len(file_names) > 100:
+            self.preview_file_list.addItem(f"... и ещё {len(file_names) - 100} файлов")
+
+    @staticmethod
+    def _walk_project(root: Path):
+        """Walk project directory, skipping common ignore patterns."""
+        ignore = {".git", ".venv", "venv", "node_modules", "__pycache__"}
+        for current, dirs, files in os.walk(root, topdown=True, followlinks=False):
+            dirs[:] = [d for d in dirs if d not in ignore]
+            yield Path(current), dirs, files
+
+    @staticmethod
+    def _format_size(size: int) -> str:
+        """Format bytes into human-readable string."""
+        for unit in ("Б", "КБ", "МБ", "ГБ"):
+            if size < 1024:
+                return f"{size:.1f} {unit}"
+            size /= 1024
+        return f"{size:.1f} ТБ"

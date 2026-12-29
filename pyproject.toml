@@ -14,6 +14,14 @@ build = [
 ]
 dev = [
     "pytest>=8",
+    "pytest-cov>=4",
+]
+
+# Uv lock support — run `uv lock` to generate uv.lock
+[tool.uv]
+dev-dependencies = [
+    "pytest>=8",
+    "pytest-cov>=4",
 ]
 
 [build-system]
@@ -29,3 +37,24 @@ line-length = 88
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["app"]
+omit = [
+    "tests/*",
+    "examples/*",
+    "app/ui/style.py",
+    "app/ui/main_window.py",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+    "if TYPE_CHECKING:",
+]
+show_missing = true
+
+[tool.coverage.html]
+directory = "htmlcov"
