@@ -30,6 +30,7 @@ try:
         get_tags_url,
         load_config,
     )
+    from app.core.project_service import ProjectService
     from app.ui.__init__ import __version__
     from app.ui.style import STYLE, LIGHT_STYLE
 except ImportError:
@@ -476,13 +477,11 @@ class MainWindow(QMainWindow):
 
     def create_projects_page(self, layout):
         try:
-            from .core.project_builder import ProjectBuilder
-        except ImportError:
-            from core.project_builder import ProjectBuilder
-
         self.projects_root = APP_ROOT / "projects"
-        self.project_builder = ProjectBuilder(
-            workspace_root=self.projects_root
+        self.project_service = ProjectService(
+            projects_root=self.projects_root,
+            backups_dir=APP_ROOT / "data" / "backups",
+            language_manager=self.language_manager,
         )
         self.staged_project_files = {}
 
@@ -702,7 +701,7 @@ class MainWindow(QMainWindow):
             return
 
         try:
-            result = self.project_builder.create_project(
+            result = self.project_service.create_project(
                 name, dict(self.staged_project_files)
             )
 
@@ -740,65 +739,18 @@ class MainWindow(QMainWindow):
                 str(error)
             )
 
-    def _iter_project_files_safe(self, root):
-        """List project files without following symlinks or junctions."""
-        from pathlib import Path
-
-        pending = [Path(root)]
-
-        while pending:
-            directory = pending.pop()
-
-            if _is_link(directory):
-                continue
-
-            try:
-                entries = list(directory.iterdir())
-            except OSError:
-                continue
-
-            for entry in entries:
-                try:
-                    if _is_link(entry):
-                        continue
-
-                    if entry.is_dir():
-                        pending.append(entry)
-                    elif entry.is_file():
-                        yield entry
-                except OSError:
-                    continue
-
-    def refresh_projects(self):
+    def run_project_tests(self):
+        projects = self.project_service.refresh_projects()
         self.projects_list.clear()
 
-        try:
-            if _is_link(APP_ROOT):
-                raise OSError("Application root is a link or junction.")
+        for folder in projects:
+            self.projects_list.addItem(folder)
 
-            root = self.projects_root
-            if _is_link(root):
-                raise OSError("Projects root is a link or junction.")
-
-            root.mkdir(parents=True, exist_ok=True)
-
-            if _is_link(root):
-                raise OSError("Projects root changed into a link or junction.")
-
-            folders = []
-            for folder in root.iterdir():
-                if _is_link(folder):
-                    continue
-                if folder.is_dir():
-                    folders.append(folder)
-
-            for folder in sorted(folders, key=lambda item: item.name.casefold()):
-                self.projects_list.addItem(folder.name)
-
-            self.projects_status.setText(
-                self.language_manager.get("projects.found_count").format(
-                    count=self.projects_list.count()
-                )
+        self.projects_status.setText(
+            self.language_manager.get("projects.found_count").format(
+                count=len(projects)
+            )
+        )
             )
         except (OSError, RuntimeError, PermissionError) as error:
             self.projects_list.clear()
@@ -873,26 +825,9 @@ class MainWindow(QMainWindow):
             return
 
         name = selected[0].text()
-        folder = self.projects_root / name
-
-        lines = [f"PROJECT: {name}", "", "FILES:"]
-
-        try:
-            if _is_link(folder):
-                raise OSError("Project root cannot be a symlink or junction")
-
-            if not folder.is_dir():
-                raise OSError("Project directory does not exist")
-
-            for file_path in sorted(
-                self._iter_project_files_safe(folder)
-            ):
-                relative = file_path.relative_to(folder)
-                lines.append(f"  {relative}")
-        except OSError as error:
-            lines.append(f"Cannot read project: {error}")
-
-        self.project_details.setPlainText("\n".join(lines))
+        self.project_details.setPlainText(
+            self.project_service.show_project_details(name)
+        )
 
 
 
@@ -922,75 +857,42 @@ class MainWindow(QMainWindow):
         return False
 
     def _start_project_tests(self, name, generated=False):
-        if name in self.repair_blocked_projects:
-            QMessageBox.critical(
-                self,
-                self.language_manager.get("repair.critical_title"),
-                self.language_manager.get("repair.blocked_body"),
-            )
-            return
-        if self.repair_manager is not None and getattr(self.repair_manager, "pending", None) is not None:
-            QMessageBox.information(
-                self,
-                self.language_manager.get("repair.pending_title"),
-                self.language_manager.get("repair.pending_body"),
-            )
-            return
-        if self.repair_worker is not None and self.repair_worker.isRunning():
-            return
+        result = self.project_service.start_project_tests(name)
 
-        if hasattr(self, "test_worker") and self.test_worker is not None:
-            if self.test_worker.isRunning():
+        if not result.get("success"):
+            error = result.get("error", "Unknown error")
+            if "blocked" in error.lower():
+                QMessageBox.critical(
+                    self,
+                    self.language_manager.get("repair.critical_title"),
+                    self.language_manager.get("repair.blocked_body"),
+                )
+            elif "pending" in error.lower():
+                QMessageBox.information(
+                    self,
+                    self.language_manager.get("repair.pending_title"),
+                    self.language_manager.get("repair.pending_body"),
+                )
+            elif "running" in error.lower():
                 QMessageBox.information(
                     self,
                     self.language_manager.get("tests.running_title"),
                     self.language_manager.get("tests.running_body")
                 )
-                return
-
-        try:
-            from .core.project_environment import (
-                ProjectEnvironmentError,
-                ProjectTestEnvironment,
-            )
-            from .core.test_runner import TestRunner
-        except ImportError:
-            from core.project_environment import (
-                ProjectEnvironmentError,
-                ProjectTestEnvironment,
-            )
-            from core.test_runner import TestRunner
-
-        try:
-            if not TestRunner(self.projects_root).has_test_files(name):
-                message = self.language_manager.get(
-                    "tests.no_tests"
-                ).format(name=name)
-                self.projects_status.setText(message)
+            elif "no_tests" in error.lower():
+                self.projects_status.setText(error)
                 if generated:
-                    self.team_status.setText(message)
+                    self.team_status.setText(error)
                 else:
                     QMessageBox.information(
                         self,
                         self.language_manager.get("tests.no_tests_title"),
-                        message,
+                        error,
                     )
-                return
-
-            environment = ProjectTestEnvironment(self.projects_root)
-            requirements_digest = environment.requirements_signature(name)
-            install_dependencies = environment.dependencies_need_install(name)
-        except (
-            OSError,
-            ValueError,
-            ProjectEnvironmentError,
-        ) as error:
-            QMessageBox.critical(
-                self,
-                self.language_manager.get("tests.error_title"),
-                str(error),
-            )
             return
+
+        worker = result["worker"]
+        needs_install = result.get("needs_install", False)
 
         answer = QMessageBox.question(
             self,
@@ -1009,7 +911,7 @@ class MainWindow(QMainWindow):
                 )
             return
 
-        if install_dependencies:
+        if needs_install:
             install_answer = QMessageBox.question(
                 self,
                 self.language_manager.get(
@@ -1049,24 +951,16 @@ class MainWindow(QMainWindow):
                 )
             )
 
-        self.test_worker = TestRunnerWorker(
-            name,
-            self.projects_root,
-            install_dependencies=install_dependencies,
-            approved_requirements_digest=(
-                requirements_digest if install_dependencies else None
-            ),
-        )
-        self.test_worker.completed.connect(
+        worker.completed.connect(
             self._on_project_tests_completed
         )
-        self.test_worker.failed.connect(
+        worker.failed.connect(
             self._on_project_tests_error
         )
-        self.test_worker.finished.connect(
+        worker.finished.connect(
             self._on_project_tests_worker_finished
         )
-        self.test_worker.start()
+        worker.start()
 
     def _on_project_tests_completed(self, name, result, report_path):
         message = (
@@ -1140,7 +1034,7 @@ class MainWindow(QMainWindow):
         )
 
     def _on_project_tests_worker_finished(self):
-        self.test_worker = None
+        self.project_service.reset_state()
         self._refresh_repair_controls()
 
 
@@ -1155,34 +1049,29 @@ class MainWindow(QMainWindow):
             return
 
         name = selected[0].text()
-        self.repair_project_name = name
 
-        if name in self.repair_blocked_projects:
-            QMessageBox.critical(
-                self,
-                self.language_manager.get("repair.critical_title"),
-                self.language_manager.get("repair.blocked_body"),
-            )
-            return
+        result = self.project_service.prepare_repair(name)
 
-        if self.repair_worker is not None and self.repair_worker.isRunning():
-            return
-
-        if self.repair_manager is not None and getattr(self.repair_manager, "pending", None) is not None:
-            QMessageBox.information(
-                self,
-                self.language_manager.get("repair.pending_title"),
-                self.language_manager.get("repair.pending_body"),
-            )
-            return
-
-        active_test_worker = getattr(self, "test_worker", None)
-        if active_test_worker is not None and active_test_worker.isRunning():
-            QMessageBox.information(
-                self,
-                self.language_manager.get("repair.active_test_title"),
-                self.language_manager.get("repair.active_test_body"),
-            )
+        if not result.get("success"):
+            error = result.get("error", "Unknown error")
+            if "blocked" in error.lower():
+                QMessageBox.critical(
+                    self,
+                    self.language_manager.get("repair.critical_title"),
+                    self.language_manager.get("repair.blocked_body"),
+                )
+            elif "pending" in error.lower():
+                QMessageBox.information(
+                    self,
+                    self.language_manager.get("repair.pending_title"),
+                    self.language_manager.get("repair.pending_body"),
+                )
+            elif "active_test" in error.lower():
+                QMessageBox.information(
+                    self,
+                    self.language_manager.get("repair.active_test_title"),
+                    self.language_manager.get("repair.active_test_body"),
+                )
             return
 
         answer = QMessageBox.question(
@@ -1204,22 +1093,18 @@ class MainWindow(QMainWindow):
             self.language_manager.get("repair.preparing_status").format(name=name)
         )
 
-        self.repair_worker = RepairPrepareWorker(
-            name,
-            self.projects_root,
-            APP_ROOT / "data" / "backups",
-        )
-        self.repair_worker.completed.connect(self._on_repair_prepare_completed)
-        self.repair_worker.failed.connect(self._on_repair_prepare_error)
-        self.repair_worker.finished.connect(self._on_repair_worker_finished)
-        self.repair_worker.start()
+        worker = result["worker"]
+        worker.completed.connect(self._on_repair_prepare_completed)
+        worker.failed.connect(self._on_repair_prepare_error)
+        worker.finished.connect(self._on_repair_worker_finished)
+        worker.start()
 
     def _on_repair_prepare_completed(self, manager, result):
         status = result.get("status", "UNKNOWN")
-        name = self.repair_project_name
+        name = self.project_service.repair_project_name
 
         if status == "PATCH_READY" and manager is not None:
-            self.repair_manager = manager
+            self.project_service.repair_manager = manager
 
             preview = result.get("preview") or {}
             changes = preview.get("changes") or []
@@ -1265,8 +1150,8 @@ class MainWindow(QMainWindow):
             self.run_tests_button.setEnabled(False)
             return
 
-        self.repair_manager = None
-        self.repair_project_name = None
+        self.project_service.repair_manager = None
+        self.project_service.repair_project_name = None
         self.prepare_repair_button.setEnabled(True)
         self.cancel_repair_button.setEnabled(False)
         self.apply_repair_button.setEnabled(False)
@@ -1282,8 +1167,8 @@ class MainWindow(QMainWindow):
         )
 
     def _on_repair_prepare_error(self, manager, error):
-        self.repair_manager = None
-        self.repair_project_name = None
+        self.project_service.repair_manager = None
+        self.project_service.repair_project_name = None
         self.prepare_repair_button.setEnabled(True)
         self.cancel_repair_button.setEnabled(False)
         self.apply_repair_button.setEnabled(False)
@@ -1299,12 +1184,9 @@ class MainWindow(QMainWindow):
         )
 
     def _on_repair_worker_finished(self):
-        self.repair_worker = None
+        self.project_service.reset_state()
 
-        pending = (
-            self.repair_manager is not None
-            and getattr(self.repair_manager, "pending", None) is not None
-        )
+        pending = self.project_service.is_repair_pending()
 
         if pending:
             self._refresh_repair_controls()
@@ -1312,7 +1194,7 @@ class MainWindow(QMainWindow):
 
         selected = self.projects_list.selectedItems()
         selected_name = selected[0].text() if selected else None
-        blocked = selected_name in self.repair_blocked_projects
+        blocked = selected_name in self.project_service.repair_blocked_projects
 
         self.run_tests_button.setEnabled(not blocked)
         self.prepare_repair_button.setEnabled(not blocked)
@@ -1320,28 +1202,15 @@ class MainWindow(QMainWindow):
         self.apply_repair_button.setEnabled(False)
 
     def cancel_project_repair(self):
-        manager = self.repair_manager
+        result = self.project_service.cancel_repair()
 
-        if manager is None or getattr(manager, "pending", None) is None:
-            return
-
-        try:
-            cancelled = manager.cancel_pending()
-            if not cancelled:
-                self.projects_status.setText(
-                    "Операция выполняется. Отмена сейчас недоступна."
-                )
-                return
-        except Exception as error:
+        if not result.get("success"):
             QMessageBox.critical(
                 self,
                 self.language_manager.get("repair.error_title"),
-                str(error),
+                result.get("error", "Unknown error"),
             )
             return
-
-        self.repair_manager = None
-        self.repair_project_name = None
 
         self.prepare_repair_button.setEnabled(True)
         self.cancel_repair_button.setEnabled(False)
@@ -1353,10 +1222,9 @@ class MainWindow(QMainWindow):
         )
 
     def apply_project_repair(self):
-        manager = self.repair_manager
-        name = self.repair_project_name
+        result = self.project_service.apply_repair()
 
-        if manager is None or not name or getattr(manager, "pending", None) is None:
+        if not result.get("success"):
             QMessageBox.information(
                 self,
                 self.language_manager.get("repair.pending_title"),
@@ -1364,13 +1232,10 @@ class MainWindow(QMainWindow):
             )
             return
 
-        if self.repair_worker is not None and self.repair_worker.isRunning():
-            return
-
         answer = QMessageBox.question(
             self,
             self.language_manager.get("repair.apply_confirm_title"),
-            self.language_manager.get("repair.apply_confirm_body").format(name=name),
+            self.language_manager.get("repair.apply_confirm_body").format(name=self.project_service.repair_project_name),
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.No,
         )
@@ -1383,25 +1248,25 @@ class MainWindow(QMainWindow):
         self.apply_repair_button.setEnabled(False)
 
         self.projects_status.setText(
-            self.language_manager.get("repair.applying_status").format(name=name)
+            self.language_manager.get("repair.applying_status").format(name=self.project_service.repair_project_name)
         )
 
-        self.repair_worker = RepairApplyWorker(manager, name)
-        self.repair_worker.completed.connect(self._on_repair_apply_completed)
-        self.repair_worker.failed.connect(self._on_repair_apply_error)
-        self.repair_worker.finished.connect(self._on_repair_worker_finished)
-        self.repair_worker.start()
+        worker = result["worker"]
+        worker.completed.connect(self._on_repair_apply_completed)
+        worker.failed.connect(self._on_repair_apply_error)
+        worker.finished.connect(self._on_repair_worker_finished)
+        worker.start()
 
     def _on_repair_apply_completed(self, result):
         status = result.get("status", "UNKNOWN")
-        name = self.repair_project_name or ""
+        name = self.project_service.repair_project_name or ""
 
         if status in ("CRITICAL_ROLLBACK_FAILURE", "CRITICAL_STATE_CHECK_FAILURE"):
             if name:
-                self.repair_blocked_projects.add(name)
+                self.project_service.repair_blocked_projects.add(name)
 
-            self.repair_manager = None
-            self.repair_project_name = None
+            self.project_service.repair_manager = None
+            self.project_service.repair_project_name = None
 
             self.run_tests_button.setEnabled(False)
             self.prepare_repair_button.setEnabled(False)
@@ -1420,16 +1285,13 @@ class MainWindow(QMainWindow):
             return
 
         if status in ("REPAIRED", "ROLLED_BACK"):
-            self.repair_manager = None
-            self.repair_project_name = None
-        elif self.repair_manager is not None and getattr(self.repair_manager, "pending", None) is None:
-            self.repair_manager = None
-            self.repair_project_name = None
+            self.project_service.repair_manager = None
+            self.project_service.repair_project_name = None
+        elif self.project_service.repair_manager is not None and getattr(self.project_service.repair_manager, "pending", None) is None:
+            self.project_service.repair_manager = None
+            self.project_service.repair_project_name = None
 
-        pending = (
-            self.repair_manager is not None
-            and getattr(self.repair_manager, "pending", None) is not None
-        )
+        pending = self.project_service.is_repair_pending()
 
         self.prepare_repair_button.setEnabled(not pending)
         self.cancel_repair_button.setEnabled(pending)
@@ -1447,13 +1309,13 @@ class MainWindow(QMainWindow):
         )
 
     def _on_repair_apply_error(self, error):
-        name = self.repair_project_name
+        name = self.project_service.repair_project_name
 
         if name:
-            self.repair_blocked_projects.add(name)
+            self.project_service.repair_blocked_projects.add(name)
 
-        self.repair_manager = None
-        self.repair_project_name = None
+        self.project_service.repair_manager = None
+        self.project_service.repair_project_name = None
 
         self.run_tests_button.setEnabled(False)
         self.prepare_repair_button.setEnabled(False)
@@ -1482,80 +1344,74 @@ class MainWindow(QMainWindow):
             return
 
         name = selected[0].text()
+        result = self.project_service.run_code_quality_check(name)
 
-        try:
-            from .core.code_validator import CodeValidator
-        except ImportError:
-            from core.code_validator import CodeValidator
-
-        try:
-            validator = CodeValidator(self.projects_root)
-            result = validator.validate_project(name)
-            report_path = validator.save_report(result)
-
-            issues = result.get("issues", [])
-            lines = [
-                f"{self.language_manager.get('quality.project')}: {name}",
-                f"{self.language_manager.get('quality.files_checked')}: {result['checked_files']}",
-                f"{self.language_manager.get('quality.errors')}: {result['errors']}",
-                f"{self.language_manager.get('quality.warnings')}: {result['warnings']}",
-                f"{self.language_manager.get('quality.info')}: {result['info']}",
-                "",
-                f"{self.language_manager.get('quality.report')}:",
-                report_path,
-                "",
-                f"{self.language_manager.get('quality.findings')}:"
-            ]
-
-            for item in issues[:12]:
-                lines.append(
-                    f"[{item['severity'].upper()}] "
-                    f"{item['file']}:{item['line']} "
-                    f"{item['code']}"
-                )
-                lines.append(f"  {item['message']}")
-                lines.append(
-                    f"  {self.language_manager.get('quality.fix')}: "
-                    f"{item['recommendation']}"
-                )
-
-            if len(issues) > 12:
-                count = len(issues) - 12
-                if self.language_manager.get_language() == "ru":
-                    lines.append(f"... и ещё {count} находок.")
-                else:
-                    lines.append(f"... and {count} more findings.")
-
-            if not issues:
-                lines.append(self.language_manager.get("quality.no_issues"))
-
-            message = "\n".join(lines)
-
-            if result["errors"] or result["warnings"]:
-                QMessageBox.warning(
-                    self,
-                    self.language_manager.get("quality.title"),
-                    message
-                )
-            else:
-                QMessageBox.information(
-                    self,
-                    self.language_manager.get("quality.title"),
-                    message
-                )
-
-            self.projects_status.setText(
-                self.language_manager.get("quality.finished").format(
-                    name=name
-                )
-            )
-
-        except Exception as error:
+        if not result.get("success"):
             QMessageBox.critical(
                 self,
                 self.language_manager.get("quality.error"),
-                str(error)
+                result.get("error", "Unknown error")
             )
+            return
+
+        result_data = result["result"]
+        report_path = result["report_path"]
+        issues = result_data.get("issues", [])
+        lines = [
+            f"{self.language_manager.get('quality.project')}: {name}",
+            f"{self.language_manager.get('quality.files_checked')}: {result_data['checked_files']}",
+            f"{self.language_manager.get('quality.errors')}: {result_data['errors']}",
+            f"{self.language_manager.get('quality.warnings')}: {result_data['warnings']}",
+            f"{self.language_manager.get('quality.info')}: {result_data['info']}",
+            "",
+            f"{self.language_manager.get('quality.report')}:",
+            report_path,
+            "",
+            f"{self.language_manager.get('quality.findings')}:"
+        ]
+
+        for item in issues[:12]:
+            lines.append(
+                f"[{item['severity'].upper()}] "
+                f"{item['file']}:{item['line']} "
+                f"{item['code']}"
+            )
+            lines.append(f"  {item['message']}")
+            lines.append(
+                f"  {self.language_manager.get('quality.fix')}: "
+                f"{item['recommendation']}"
+            )
+
+        if len(issues) > 12:
+            count = len(issues) - 12
+            if self.language_manager.get_language() == "ru":
+                lines.append(f"... и ещё {count} находок.")
+            else:
+                lines.append(f"... and {count} more findings.")
+
+        if not issues:
+            lines.append(self.language_manager.get("quality.no_issues"))
+
+        message = "\n".join(lines)
+
+        if result_data["errors"] or result_data["warnings"]:
+            QMessageBox.warning(
+                self,
+                self.language_manager.get("quality.title"),
+                message
+            )
+        else:
+            QMessageBox.information(
+                self,
+                self.language_manager.get("quality.title"),
+                message
+            )
+
+        self.projects_status.setText(
+            self.language_manager.get("quality.finished").format(
+                name=name
+            )
+        )
 
     def validate_selected_project(self):
         selected = self.projects_list.selectedItems()
@@ -1569,53 +1425,53 @@ class MainWindow(QMainWindow):
             return
 
         name = selected[0].text()
+        result = self.project_service.validate_project(name)
 
-        try:
-            result = self.project_builder.validate_project(name)
-            report_path = self.project_builder.save_report(name, result)
-
-            errors = result.get("errors", [])
-            if errors:
-                message = "\n".join(str(item) for item in errors)
-                QMessageBox.warning(
-                    self,
-                    self.language_manager.get("projects.validation_errors"),
-                    self.language_manager.get("projects.checked_files").format(
-                        count=result.get("checked_files", 0)
-                    ) + "\n\n" + message + "\n\n" +
-                    self.language_manager.get("projects.report").format(
-                        path=report_path
-                    )
-                )
-            else:
-                QMessageBox.information(
-                    self,
-                    self.language_manager.get("projects.validation_success"),
-                    self.language_manager.get("projects.validation_finished").format(
-                        name=name
-                    ) + "\n" +
-                    self.language_manager.get("projects.checked_files").format(
-                        count=result.get("checked_files", 0)
-                    ) + "\n" +
-                    self.language_manager.get("projects.no_syntax_errors") +
-                    "\n\n" +
-                    self.language_manager.get("projects.report").format(
-                        path=report_path
-                    )
-                )
-
-            self.projects_status.setText(
-                self.language_manager.get("projects.validation_finished").format(
-                    name=name
-                )
-            )
-
-        except Exception as error:
+        if not result.get("success"):
             QMessageBox.critical(
                 self,
                 self.language_manager.get("projects.validation_error"),
-                str(error)
+                result.get("error", "Unknown error")
             )
+            return
+
+        result_data = result["result"]
+        report_path = result["report_path"]
+        errors = result_data.get("errors", [])
+        if errors:
+            message = "\n".join(str(item) for item in errors)
+            QMessageBox.warning(
+                self,
+                self.language_manager.get("projects.validation_errors"),
+                self.language_manager.get("projects.checked_files").format(
+                    count=result_data.get("checked_files", 0)
+                ) + "\n\n" + message + "\n\n" +
+                self.language_manager.get("projects.report").format(
+                    path=report_path
+                )
+            )
+        else:
+            QMessageBox.information(
+                self,
+                self.language_manager.get("projects.validation_success"),
+                self.language_manager.get("projects.validation_finished").format(
+                    name=name
+                ) + "\n" +
+                self.language_manager.get("projects.checked_files").format(
+                    count=result_data.get("checked_files", 0)
+                ) + "\n" +
+                self.language_manager.get("projects.no_syntax_errors") +
+                "\n\n" +
+                self.language_manager.get("projects.report").format(
+                    path=report_path
+                )
+            )
+
+        self.projects_status.setText(
+            self.language_manager.get("projects.validation_finished").format(
+                name=name
+            )
+        )
 
     def retranslate_ui(self, show_saved=False):
         manager = self.language_manager
@@ -1901,32 +1757,34 @@ class MainWindow(QMainWindow):
         from PySide6.QtWidgets import QInputDialog
         message, ok = QInputDialog.getText(
             self,
-            "Git Commit Message",
-            "Enter commit message:"
+            self.language_manager.get("git.commit_title", "Git Commit Message"),
+            self.language_manager.get("git.commit_prompt", "Enter commit message:")
         )
         
         if not ok or not message.strip():
             return
         
         try:
-            result = self.project_builder.commit_changes(name, message.strip())
+            from app.core.git_manager import GitManager
+            git = GitManager(self.projects_root / name)
+            result = git.commit(message.strip())
             if result.get("success"):
                 self.projects_status.setText(f"Committed: {message.strip()}")
                 QMessageBox.information(
                     self,
-                    "Git Commit",
+                    self.language_manager.get("git.commit_title", "Git Commit"),
                     f"Changes committed successfully.\nStatus: {result.get('status', 'unknown')}"
                 )
             else:
                 QMessageBox.warning(
                     self,
-                    "Git Commit Failed",
+                    self.language_manager.get("git.commit_title", "Git Commit"),
                     f"Failed to commit:\n{result.get('error', 'Unknown error')}"
                 )
         except Exception as error:
             QMessageBox.critical(
                 self,
-                "Git Error",
+                self.language_manager.get("git.error_title", "Git Error"),
                 str(error)
             )
     
@@ -1939,13 +1797,15 @@ class MainWindow(QMainWindow):
         name = selected[0].text()
         
         try:
-            result = self.project_builder.get_project_status(name)
+            from app.core.git_manager import GitManager
+            git = GitManager(self.projects_root / name)
+            result = git.get_status()
             
             if not result.get("is_repo", False):
                 QMessageBox.information(
                     self,
-                    "Git Status",
-                    "Project is not a git repository."
+                    self.language_manager.get("git.status_title", "Git Status"),
+                    self.language_manager.get("git.not_repo", "Project is not a git repository.")
                 )
                 return
             
@@ -1961,17 +1821,17 @@ class MainWindow(QMainWindow):
                 for file_info in result.get("changed_files", []):
                     status_text += f"  [{file_info['status']}] {file_info['file']}\n"
             else:
-                status_text += "Working tree is clean."
+                status_text += self.language_manager.get("git.clean", "Working tree is clean.")
             
             QMessageBox.information(
                 self,
-                "Git Status",
+                self.language_manager.get("git.status_title", "Git Status"),
                 status_text
             )
         except Exception as error:
             QMessageBox.critical(
                 self,
-                "Git Error",
+                self.language_manager.get("git.error_title", "Git Error"),
                 str(error)
             )
     
@@ -1984,13 +1844,15 @@ class MainWindow(QMainWindow):
         name = selected[0].text()
         
         try:
-            result = self.project_builder.get_project_log(name, max_count=20)
+            from app.core.git_manager import GitManager
+            git = GitManager(self.projects_root / name)
+            result = git.get_log(max_count=20)
             
             if not result.get("is_repo", False):
                 QMessageBox.information(
                     self,
-                    "Git Log",
-                    "Project is not a git repository."
+                    self.language_manager.get("git.log_title", "Git Log"),
+                    self.language_manager.get("git.not_repo", "Project is not a git repository.")
                 )
                 return
             
@@ -1998,8 +1860,8 @@ class MainWindow(QMainWindow):
             if not commits:
                 QMessageBox.information(
                     self,
-                    "Git Log",
-                    "No commits found."
+                    self.language_manager.get("git.log_title", "Git Log"),
+                    self.language_manager.get("git.no_commits", "No commits found.")
                 )
                 return
             
@@ -2012,13 +1874,13 @@ class MainWindow(QMainWindow):
             
             QMessageBox.information(
                 self,
-                "Git Log",
+                self.language_manager.get("git.log_title", "Git Log"),
                 log_text
             )
         except Exception as error:
             QMessageBox.critical(
                 self,
-                "Git Error",
+                self.language_manager.get("git.error_title", "Git Error"),
                 str(error)
             )
     
@@ -2031,21 +1893,23 @@ class MainWindow(QMainWindow):
         name = selected[0].text()
         
         try:
-            result = self.project_builder.get_project_diff(name, "HEAD")
+            from app.core.git_manager import GitManager
+            git = GitManager(self.projects_root / name)
+            result = git.get_diff("HEAD")
             
             if not result.get("is_repo", False):
                 QMessageBox.information(
                     self,
-                    "Git Diff",
-                    "Project is not a git repository."
+                    self.language_manager.get("git.diff_title", "Git Diff"),
+                    self.language_manager.get("git.not_repo", "Project is not a git repository.")
                 )
                 return
             
             if not result.get("has_diff", False):
                 QMessageBox.information(
                     self,
-                    "Git Diff",
-                    "No differences from HEAD."
+                    self.language_manager.get("git.diff_title", "Git Diff"),
+                    self.language_manager.get("git.no_diff", "No differences from HEAD.")
                 )
                 return
             
@@ -2055,13 +1919,13 @@ class MainWindow(QMainWindow):
             
             QMessageBox.information(
                 self,
-                "Git Diff",
+                self.language_manager.get("git.diff_title", "Git Diff"),
                 diff_text
             )
         except Exception as error:
             QMessageBox.critical(
                 self,
-                "Git Error",
+                self.language_manager.get("git.error_title", "Git Error"),
                 str(error)
             )
     
@@ -2075,13 +1939,15 @@ class MainWindow(QMainWindow):
         
         # Get commit history
         try:
-            log_result = self.project_builder.get_project_log(name, max_count=10)
+            from app.core.git_manager import GitManager
+            git = GitManager(self.projects_root / name)
+            log_result = git.get_log(max_count=10)
             
             if not log_result.get("is_repo", False):
                 QMessageBox.information(
                     self,
-                    "Git Rollback",
-                    "Project is not a git repository."
+                    self.language_manager.get("git.rollback_title", "Git Rollback"),
+                    self.language_manager.get("git.not_repo", "Project is not a git repository.")
                 )
                 return
             
@@ -2089,8 +1955,8 @@ class MainWindow(QMainWindow):
             if not commits:
                 QMessageBox.information(
                     self,
-                    "Git Rollback",
-                    "No commits found to rollback to."
+                    self.language_manager.get("git.rollback_title", "Git Rollback"),
+                    self.language_manager.get("git.no_commits", "No commits found to rollback to.")
                 )
                 return
             
@@ -2101,8 +1967,8 @@ class MainWindow(QMainWindow):
             
             item, ok = QInputDialog.getItem(
                 self,
-                "Git Rollback",
-                "Select commit to rollback to:",
+                self.language_manager.get("git.rollback_title", "Git Rollback"),
+                self.language_manager.get("git.rollback_select", "Select commit to rollback to:"),
                 commit_list,
                 0,
                 False
@@ -2117,8 +1983,8 @@ class MainWindow(QMainWindow):
             # Confirm rollback
             confirm = QMessageBox.question(
                 self,
-                "Confirm Rollback",
-                f"Rollback project '{name}' to commit {commit_hash}?\n\nThis will discard all uncommitted changes!",
+                self.language_manager.get("git.rollback_confirm", "Confirm Rollback"),
+                self.language_manager.get("git.rollback_confirm_body", "Rollback project '{name}' to commit {hash}?\n\nThis will discard all uncommitted changes!").format(name=name, hash=commit_hash),
                 QMessageBox.Yes | QMessageBox.No,
                 QMessageBox.No
             )
@@ -2126,12 +1992,12 @@ class MainWindow(QMainWindow):
             if confirm != QMessageBox.Yes:
                 return
             
-            result = self.project_builder.rollback_project(name, commit_hash)
+            result = git.rollback(commit_hash)
             
             if result.get("success"):
                 QMessageBox.information(
                     self,
-                    "Git Rollback",
+                    self.language_manager.get("git.rollback_title", "Git Rollback"),
                     f"Successfully rolled back to {commit_hash}."
                 )
                 self.projects_status.setText(f"Rolled back to {commit_hash}")
@@ -2139,14 +2005,14 @@ class MainWindow(QMainWindow):
             else:
                 QMessageBox.critical(
                     self,
-                    "Git Rollback Failed",
+                    self.language_manager.get("git.rollback_title", "Git Rollback"),
                     f"Failed to rollback:\n{result.get('error', 'Unknown error')}"
                 )
                 
         except Exception as error:
             QMessageBox.critical(
                 self,
-                "Git Error",
+                self.language_manager.get("git.error_title", "Git Error"),
                 str(error)
             )
 
@@ -2169,7 +2035,7 @@ class MainWindow(QMainWindow):
             if not result.get("success"):
                 QMessageBox.warning(
                     self,
-                    "Coverage Analysis Failed",
+                    self.language_manager.get("coverage.error_title", "Coverage Analysis Failed"),
                     f"Failed to run coverage:\n{result.get('error', 'Unknown error')}\n\n"
                     f"Message: {result.get('message', '')}"
                 )
@@ -2201,7 +2067,7 @@ class MainWindow(QMainWindow):
             
             QMessageBox.information(
                 self,
-                "Coverage Analysis",
+                self.language_manager.get("coverage.title", "Coverage Analysis"),
                 report
             )
             
@@ -2210,14 +2076,13 @@ class MainWindow(QMainWindow):
         except FileNotFoundError:
             QMessageBox.warning(
                 self,
-                "Coverage Not Available",
-                "Coverage module not installed.\n\n"
-                "Install with: pip install coverage"
+                self.language_manager.get("coverage.not_available", "Coverage Not Available"),
+                self.language_manager.get("coverage.install_hint", "Coverage module not installed.\n\nInstall with: pip install coverage")
             )
         except Exception as error:
             QMessageBox.critical(
                 self,
-                "Coverage Error",
+                self.language_manager.get("coverage.error_title", "Coverage Error"),
                 str(error)
             )
 
@@ -2276,7 +2141,7 @@ class MainWindow(QMainWindow):
             
             QMessageBox.information(
                 self,
-                "Quality Report",
+                self.language_manager.get("quality.report_title", "Quality Report"),
                 report
             )
             
@@ -2285,15 +2150,13 @@ class MainWindow(QMainWindow):
         except FileNotFoundError:
             QMessageBox.warning(
                 self,
-                "Quality Tools Not Available",
-                "Required tools not installed.\n\n"
-                "Install with:\n"
-                "  pip install coverage ruff pylint"
+                self.language_manager.get("quality.tools_not_available", "Quality Tools Not Available"),
+                self.language_manager.get("quality.install_hint", "Required tools not installed.\n\nInstall with:\n  pip install coverage ruff pylint")
             )
         except Exception as error:
             QMessageBox.critical(
                 self,
-                "Quality Report Error",
+                self.language_manager.get("quality.error_title", "Quality Report Error"),
                 str(error)
             )
 
@@ -2320,8 +2183,8 @@ class MainWindow(QMainWindow):
         if self.chat_session_manager is None:
             QMessageBox.warning(
                 self,
-                "Session Manager Not Available",
-                "Chat session manager is not initialized."
+                self.language_manager.get("session.manager_not_available", "Session Manager Not Available"),
+                self.language_manager.get("session.manager_init_error", "Chat session manager is not initialized.")
             )
             return
         
@@ -2330,8 +2193,8 @@ class MainWindow(QMainWindow):
         if not history_text.strip():
             QMessageBox.information(
                 self,
-                "No Chat History",
-                "Chat history is empty. Nothing to save."
+                self.language_manager.get("session.no_history", "No Chat History"),
+                self.language_manager.get("session.no_history_body", "Chat history is empty. Nothing to save.")
             )
             return
         
@@ -2339,8 +2202,8 @@ class MainWindow(QMainWindow):
         from PySide6.QtWidgets import QInputDialog
         name, ok = QInputDialog.getText(
             self,
-            "Save Session",
-            "Enter session name:"
+            self.language_manager.get("session.save_title", "Save Session"),
+            self.language_manager.get("session.save_prompt", "Enter session name:")
         )
         
         if not ok or not name.strip():
@@ -2388,14 +2251,14 @@ class MainWindow(QMainWindow):
         if result.get("success"):
             QMessageBox.information(
                 self,
-                "Session Saved",
-                f"Session '{name.strip()}' saved with {len(messages)} messages."
+                self.language_manager.get("session.saved", "Session Saved"),
+                self.language_manager.get("session.saved_body").format(name=name.strip(), count=len(messages))
             )
             self._refresh_session_list()
         else:
             QMessageBox.critical(
                 self,
-                "Save Failed",
+                self.language_manager.get("session.save_failed", "Save Failed"),
                 f"Failed to save session:\n{result.get('error', 'Unknown error')}"
             )
 
@@ -2404,8 +2267,8 @@ class MainWindow(QMainWindow):
         if self.chat_session_manager is None:
             QMessageBox.warning(
                 self,
-                "Session Manager Not Available",
-                "Chat session manager is not initialized."
+                self.language_manager.get("session.manager_not_available", "Session Manager Not Available"),
+                self.language_manager.get("session.manager_init_error", "Chat session manager is not initialized.")
             )
             return
         
@@ -2413,8 +2276,8 @@ class MainWindow(QMainWindow):
         if not selected:
             QMessageBox.information(
                 self,
-                "No Session Selected",
-                "Please select a session to load."
+                self.language_manager.get("session.no_selection", "No Session Selected"),
+                self.language_manager.get("session.no_selection_body", "Please select a session to load.")
             )
             return
         
@@ -2443,13 +2306,13 @@ class MainWindow(QMainWindow):
                     
                     QMessageBox.information(
                         self,
-                        "Session Loaded",
-                        f"Loaded session '{session_data.get('name', '')}' with {len(messages)} messages."
+                        self.language_manager.get("session.loaded", "Session Loaded"),
+                        self.language_manager.get("session.loaded_body").format(name=session_data.get('name', ''), count=len(messages))
                     )
                 else:
                     QMessageBox.critical(
                         self,
-                        "Load Failed",
+                        self.language_manager.get("session.load_failed", "Load Failed"),
                         f"Failed to load session:\n{result.get('error', 'Unknown error')}"
                     )
                 break
@@ -2459,8 +2322,8 @@ class MainWindow(QMainWindow):
         if self.chat_session_manager is None:
             QMessageBox.warning(
                 self,
-                "Session Manager Not Available",
-                "Chat session manager is not initialized."
+                self.language_manager.get("session.manager_not_available", "Session Manager Not Available"),
+                self.language_manager.get("session.manager_init_error", "Chat session manager is not initialized.")
             )
             return
         
@@ -2468,8 +2331,8 @@ class MainWindow(QMainWindow):
         if not selected:
             QMessageBox.information(
                 self,
-                "No Session Selected",
-                "Please select a session to delete."
+                self.language_manager.get("session.no_selection", "No Session Selected"),
+                self.language_manager.get("session.no_selection_body", "Please select a session to delete.")
             )
             return
         
@@ -2480,8 +2343,8 @@ class MainWindow(QMainWindow):
             if session.get("name") in session_text:
                 confirm = QMessageBox.question(
                     self,
-                    "Confirm Delete",
-                    f"Delete session '{session.get('name', '')}'?",
+                    self.language_manager.get("session.delete_confirm", "Confirm Delete"),
+                    self.language_manager.get("session.delete_confirm_body").format(name=session.get('name', '')),
                     QMessageBox.Yes | QMessageBox.No,
                     QMessageBox.No
                 )
@@ -2493,13 +2356,13 @@ class MainWindow(QMainWindow):
                         self._refresh_session_list()
                         QMessageBox.information(
                             self,
-                            "Session Deleted",
-                            "Session deleted successfully."
+                            self.language_manager.get("session.deleted", "Session Deleted"),
+                            self.language_manager.get("session.deleted_body", "Session deleted successfully.")
                         )
                     else:
                         QMessageBox.critical(
                             self,
-                            "Delete Failed",
+                            self.language_manager.get("session.delete_failed", "Delete Failed"),
                             f"Failed to delete session:\n{result.get('error', 'Unknown error')}"
                         )
                 break
@@ -2528,14 +2391,25 @@ class MainWindow(QMainWindow):
                 continue
 
         if active_tasks:
-            QMessageBox.warning(
-                self,
-                self.language_manager.get("close.tasks_title"),
-                self.language_manager.get("close.tasks_body") + chr(10) * 2
-                + chr(10).join(active_tasks),
+            dialog = QMessageBox(self)
+            dialog.setIcon(QMessageBox.Warning)
+            dialog.setWindowTitle(
+                self.language_manager.get("close.tasks_title", "Active Tasks")
             )
-            event.ignore()
-            return
+            dialog.setText(
+                self.language_manager.get("close.tasks_body", "The following tasks are still running:") + chr(10) * 2
+                + chr(10).join(active_tasks)
+            )
+            dialog.setStandardButtons(QMessageBox.Cancel | QMessageBox.Ok)
+            dialog.button(QMessageBox.Ok).setText(
+                self.language_manager.get("close.force_exit", "Force Exit")
+            )
+            dialog.setDefaultButton(QMessageBox.Cancel)
+            
+            result = dialog.exec()
+            if result == QMessageBox.Cancel:
+                event.ignore()
+                return
 
         event.accept()
 
