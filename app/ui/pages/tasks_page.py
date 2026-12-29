@@ -1,7 +1,11 @@
 """Tasks page widget — manage AI development tasks."""
 import json
+import logging
+import threading
 from pathlib import Path
 from datetime import datetime
+
+logger = logging.getLogger(__name__)
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QLabel,
@@ -28,6 +32,7 @@ class TasksPage(QWidget):
         self.language_manager = language_manager
         self.app_root = app_root
         self.tasks_file = self._get_tasks_file()
+        self._tasks_lock = threading.Lock()
         self.tasks = self._load_tasks()
         self._build_ui()
         self._refresh_task_list()
@@ -45,9 +50,19 @@ class TasksPage(QWidget):
         """Load tasks from JSON file."""
         if self.tasks_file.exists():
             try:
-                with open(self.tasks_file, 'r', encoding='utf-8') as f:
-                    return json.load(f)
-            except Exception:
+                with self._tasks_lock:
+                    with open(self.tasks_file, 'r', encoding='utf-8') as f:
+                        return json.load(f)
+            except Exception as e:
+                logger.error("Failed to load tasks from %s: %s", self.tasks_file, e)
+                QTimer.singleShot(0, lambda: QMessageBox.warning(
+                    self,
+                    self.language_manager.get("common.error", "Ошибка"),
+                    self.language_manager.get(
+                        "tasks.load_error",
+                        f"Не удалось загрузить задачи: {e}\nБудет создан новый список задач.",
+                    ),
+                ))
                 return []
         return []
 
@@ -55,10 +70,11 @@ class TasksPage(QWidget):
         """Save tasks to JSON file."""
         try:
             self.tasks_file.parent.mkdir(parents=True, exist_ok=True)
-            with open(self.tasks_file, 'w', encoding='utf-8') as f:
-                json.dump(self.tasks, f, ensure_ascii=False, indent=2)
+            with self._tasks_lock:
+                with open(self.tasks_file, 'w', encoding='utf-8') as f:
+                    json.dump(self.tasks, f, ensure_ascii=False, indent=2)
         except Exception as e:
-            print(f"Error saving tasks: {e}")
+            logger.error("Failed to save tasks to %s: %s", self.tasks_file, e)
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
@@ -116,11 +132,19 @@ class TasksPage(QWidget):
         # Action buttons
         actions_layout = QHBoxLayout()
         self.execute_button = QPushButton(
-            self.language_manager.get("tasks.execute", "ВЫПОЛНИТЬ ЗАДАЧУ")
+            self.language_manager.get("tasks.execute", "НАЧАТЬ ВЫПОЛНЕНИЕ")
         )
         self.execute_button.setObjectName("Action")
         self.execute_button.clicked.connect(self._execute_task)
         actions_layout.addWidget(self.execute_button)
+
+        self.complete_button = QPushButton(
+            self.language_manager.get("tasks.complete", "ЗАВЕРШИТЬ")
+        )
+        self.complete_button.setObjectName("Success")
+        self.complete_button.clicked.connect(self._complete_task)
+        self.complete_button.setEnabled(False)
+        actions_layout.addWidget(self.complete_button)
 
         self.delete_button = QPushButton(
             self.language_manager.get("tasks.delete", "УДАЛИТЬ ЗАДАЧУ")
@@ -308,20 +332,20 @@ class TasksPage(QWidget):
             self._save_tasks()
             self._refresh_task_list()
             self._on_task_clicked(current_item)
-            
-            # Simulate execution with delay
-            self.execute_button.setEnabled(False)
-            lang = "ru" if "tasks.title" in self.language_manager._translations else "en"
-            if lang == "ru":
-                self.execute_button.setText("ВЫПОЛНЕНИЕ...")
-            else:
-                self.execute_button.setText("EXECUTING...")
-            
-            # Simulate task execution
-            QTimer.singleShot(3000, lambda: self._complete_task(index))
 
-    def _complete_task(self, index):
-        """Complete the task after simulation."""
+            # Disable execute, enable complete button
+            self.execute_button.setEnabled(False)
+            executing_text = self.language_manager.get("tasks.executing", "ВЫПОЛНЕНИЕ...")
+            self.execute_button.setText(executing_text)
+            self.complete_button.setEnabled(True)
+
+    def _complete_task(self, _index=None):
+        """Mark the currently selected task as done."""
+        current_item = self.task_list.currentItem()
+        if not current_item:
+            return
+
+        index = current_item.data(Qt.UserRole)
         if 0 <= index < len(self.tasks):
             task = self.tasks[index]
             task["status"] = "done"
@@ -329,13 +353,13 @@ class TasksPage(QWidget):
             self._save_tasks()
             self._refresh_task_list()
             self._on_task_clicked(self.task_list.item(index))
-            
-            lang = "ru" if "tasks.title" in self.language_manager._translations else "en"
+
+            # Reset buttons for next task
             self.execute_button.setEnabled(True)
-            if lang == "ru":
-                self.execute_button.setText("ВЫПОЛНИТЬ ЗАДАЧУ")
-            else:
-                self.execute_button.setText("EXECUTE TASK")
+            self.execute_button.setText(
+                self.language_manager.get("tasks.execute", "НАЧАТЬ ВЫПОЛНЕНИЕ")
+            )
+            self.complete_button.setEnabled(False)
 
     def _delete_task(self):
         """Delete selected task."""

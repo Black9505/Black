@@ -1,9 +1,16 @@
 """Language manager — loads translations from JSON files."""
+from __future__ import annotations
+
 import json
+import logging
 import os
-import sys
 import tempfile
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
+
+from app.core._path_utils import DATA_DIR
+from app.core.app_settings import get_ui_language, set_ui_language
 
 
 class LanguageManager:
@@ -12,12 +19,7 @@ class LanguageManager:
 
     def __init__(self, config_path=None):
         if config_path is None:
-            project_root = (
-                Path(sys.executable).resolve().parent
-                if getattr(sys, "frozen", False)
-                else Path(__file__).resolve().parents[2]
-            )
-            config_path = project_root / "data" / "language.json"
+            config_path = DATA_DIR / "language.json"
 
         self.config_path = Path(config_path)
         self.config_path.parent.mkdir(parents=True, exist_ok=True)
@@ -97,9 +99,14 @@ class LanguageManager:
         previous_language = self.language
         self.language = language
 
+        # Save to unified settings store
+        set_ui_language(language)
+
+        # Also save to legacy config_path for backwards compatibility
         try:
             self.save()
-        except Exception:
+        except Exception as exc:
+            logger.error("Failed to save language setting: %s", exc)
             self.language = previous_language
             raise
 

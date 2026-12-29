@@ -1,5 +1,8 @@
 import ast
+import logging
 from pathlib import PurePosixPath
+
+logger = logging.getLogger(__name__)
 
 
 class ArchitectureValidationError(ValueError):
@@ -45,7 +48,8 @@ class ArchitectureValidator:
 
             try:
                 tree = ast.parse(content, filename=file_path)
-            except SyntaxError:
+            except SyntaxError as exc:
+                logger.warning("Syntax error in %s: %s", file_path, exc)
                 continue
 
             available = set()
@@ -86,7 +90,8 @@ class ArchitectureValidator:
 
             try:
                 tree = ast.parse(content, filename=file_path)
-            except SyntaxError:
+            except SyntaxError as exc:
+                logger.warning("Syntax error in %s: %s", file_path, exc)
                 continue
 
             file_parts = file_path[:-3].split("/")
@@ -223,7 +228,12 @@ class ArchitectureValidator:
                 errors.append(f"{raw_path!r}: unsafe relative file path.")
                 continue
 
-            path = PurePosixPath(raw_path)
+            # Normalize Unicode to prevent lookalike character attacks
+            # (e.g., \u2024 FULL STOP instead of ASCII dot)
+            import unicodedata
+            normalized_path = unicodedata.normalize("NFC", raw_path)
+
+            path = PurePosixPath(normalized_path)
 
             if path.is_absolute():
                 errors.append(f"{raw_path!r}: absolute paths are forbidden.")
@@ -335,8 +345,9 @@ class ArchitectureValidator:
                 continue
 
             try:
-                tree = ast.parse(content, filename=file_name)
-            except SyntaxError:
+                tree = ast.parse(content, filename=file_path)
+            except SyntaxError as exc:
+                logger.warning("Syntax error in %s: %s", file_path, exc)
                 continue
 
             available = set()

@@ -230,8 +230,10 @@ def get_network_info() -> Dict[str, Any]:
 
     # Check internet
     try:
+        import ssl
         import urllib.request
-        urllib.request.urlopen("https://www.google.com", timeout=3)
+        ssl_context = ssl.create_default_context()
+        urllib.request.urlopen("https://www.google.com", timeout=3, context=ssl_context)
         result["internet"] = True
     except Exception:
         pass

@@ -22,16 +22,30 @@ DEFAULT_RETRY_CONFIG = Retry(
 
 
 class OllamaClient:
-    """Thin wrapper around requests with retry and error handling."""
+    """Thin wrapper around requests with retry and error handling.
+
+    Supports both HTTP and HTTPS connections to local or remote Ollama instances.
+    For remote HTTPS servers, SSL verification can be disabled via the
+    ``verify_ssl`` parameter (useful for self-signed certificates).
+    """
 
     def __init__(
         self,
         base_url: str = "http://localhost:11434",
         timeout: int = 240,
         retry: Optional[Retry] = None,
+        verify_ssl: bool = True,
     ):
+        # Validate URL scheme to prevent SSRF-like behavior
+        from urllib.parse import urlparse
+        parsed = urlparse(base_url)
+        if parsed.scheme not in ("http", "https"):
+            raise ValueError(
+                f"Invalid URL scheme: {parsed.scheme!r}. Only 'http' and 'https' are allowed."
+            )
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
+        self.verify_ssl = verify_ssl
         self._session: Optional[Session] = None
         self._session = Session()
         self._session.headers.update({"Content-Type": "application/json"})
@@ -40,6 +54,10 @@ class OllamaClient:
         adapter = HTTPAdapter(max_retries=retry)
         self._session.mount("http://", adapter)
         self._session.mount("https://", adapter)
+        if not verify_ssl:
+            import urllib3
+            urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+            self._session.verify = False
 
     def chat(
         self,
@@ -100,4 +118,4 @@ class OllamaClient:
         try:
             self.close()
         except Exception:
-            pass
+            logger.debug("Failed to close OllamaClient session during garbage collection")

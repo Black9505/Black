@@ -11,10 +11,7 @@ from PySide6.QtWidgets import (
     QFrame, QGridLayout, QTabWidget, QListWidget, QMessageBox
 , QComboBox, QCheckBox, QFileDialog, QDialog, QScrollArea, QSizePolicy)
 
-if getattr(sys, "frozen", False):
-    APP_ROOT = Path(sys.executable).resolve().parent
-else:
-    APP_ROOT = Path(__file__).resolve().parent.parent
+from app.core._path_utils import APP_ROOT
 
 try:
     from app.worker.ollama import OllamaWorker, OllamaHealthWorker
@@ -122,9 +119,6 @@ class MainWindow(QMainWindow):
         self.dashboard_worker = None
 
         # Navigation buttons
-        from PySide6.QtWidgets import QPushButton
-        from PySide6.QtCore import Qt
-
         nav_items = [
             ("Dashboard", "Dashboard"),
             ("AI Chat", "AI Chat"),
@@ -385,47 +379,6 @@ class MainWindow(QMainWindow):
                 team_widget = QWidget()
                 page_layout.addWidget(team_widget, 1)
                 team_page = TeamPage(parent=team_widget, language_manager=self.language_manager)
-                continue
-
-            if name == "Build Center":
-                from .pages.build_page import BuildPage
-                build_widget = QWidget()
-                page_layout.addWidget(build_widget, 1)
-                build_page = BuildPage(parent=build_widget, language_manager=self.language_manager, app_root=APP_ROOT)
-                continue
-
-            if name == "Projects":
-                self.create_projects_page(page_layout)
-                continue
-
-            if name == "Settings":
-                from .pages.settings_page import SettingsPage
-                settings_widget = QWidget()
-                page_layout.addWidget(settings_widget, 1)
-                settings_page = SettingsPage(
-                    parent=settings_widget,
-                    language_manager=self.language_manager,
-                    workspace_root=str(APP_ROOT),
-                    apply_stylesheet=self.apply_theme,
-                )
-                continue
-
-            if name == "Diagnostics":
-                from .pages.diagnostics_page import DiagnosticsPage
-                diag_widget = QWidget()
-                page_layout.addWidget(diag_widget, 1)
-                diag_page = DiagnosticsPage(parent=diag_widget, language_manager=self.language_manager)
-                continue
-
-            if name == "Changelog":
-                from .pages.changelog_page import ChangelogPage
-                changelog_widget = QWidget()
-                page_layout.addWidget(changelog_widget, 1)
-                changelog_page = ChangelogPage(
-                    parent=changelog_widget,
-                    language_manager=self.language_manager,
-                    app_root=APP_ROOT,
-                )
                 continue
 
             if name == "Build Center":
@@ -745,25 +698,6 @@ class MainWindow(QMainWindow):
                 str(error)
             )
 
-    def run_project_tests(self):
-        projects = self.project_service.refresh_projects()
-        self.projects_list.clear()
-
-        for folder in projects:
-            self.projects_list.addItem(folder)
-
-        self.projects_status.setText(
-            self.language_manager.get("projects.found_count").format(
-                count=len(projects)
-            )
-        )
-            )
-        except (OSError, RuntimeError, PermissionError) as error:
-            self.projects_list.clear()
-            self.projects_status.setText(
-                "Unable to read projects: " + str(error)
-            )
-
     def _refresh_repair_controls(self):
         selected = self.projects_list.selectedItems()
         selected_name = selected[0].text() if selected else None
@@ -835,7 +769,25 @@ class MainWindow(QMainWindow):
             self.project_service.show_project_details(name)
         )
 
+    def refresh_projects(self):
+        """Refresh the projects list from disk."""
+        try:
+            projects = self.project_service.refresh_projects()
+            self.projects_list.clear()
 
+            for folder in projects:
+                self.projects_list.addItem(folder)
+
+            self.projects_status.setText(
+                self.language_manager.get("projects.found_count").format(
+                    count=len(projects)
+                )
+            )
+        except (OSError, RuntimeError, PermissionError) as error:
+            self.projects_list.clear()
+            self.projects_status.setText(
+                "Unable to read projects: " + str(error)
+            )
 
     def run_project_tests(self):
         selected = self.projects_list.selectedItems()
@@ -1590,7 +1542,10 @@ class MainWindow(QMainWindow):
         )
 
     def chat_finished(self):
-        self.chat_worker = None
+        if self.chat_worker is not None:
+            self.chat_worker.quit()
+            self.chat_worker.wait(3000)
+            self.chat_worker = None
         self.chat_input.setEnabled(True)
         self.chat_input.setFocus()
 
@@ -1673,7 +1628,8 @@ class MainWindow(QMainWindow):
                         f"AI ({', '.join(features) or 'CPU'}), project, sandbox and build workflows ready."
                     )
 
-        except Exception:
+        except Exception as e:
+            logger.error("Dashboard diagnostics update failed: %s", e, exc_info=True)
             for title in self.dashboard_card_labels:
                 self.dashboard_card_labels[title].setText("Error")
                 self.dashboard_card_labels[title].setStyleSheet("color: #f87171;")
@@ -2342,11 +2298,22 @@ class MainWindow(QMainWindow):
                 self.language_manager.get("close.force_exit", "Force Exit")
             )
             dialog.setDefaultButton(QMessageBox.Cancel)
-            
+
             result = dialog.exec()
             if result == QMessageBox.Cancel:
                 event.ignore()
                 return
 
         event.accept()
+
+        # Gracefully stop all running workers
+        for _label, attribute in workers:
+            worker = getattr(self, attribute, None)
+            if worker is not None:
+                try:
+                    if worker.isRunning():
+                        worker.quit()
+                        worker.wait(3000)
+                except RuntimeError:
+                    pass
 

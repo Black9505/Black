@@ -1,8 +1,14 @@
+"""Project builder — creates and manages Python projects."""
+from __future__ import annotations
+
 import ast
+import logging
 import re
 from pathlib import Path
-from ._path_utils import _is_link
-import sys
+
+logger = logging.getLogger(__name__)
+
+from ._path_utils import _is_link, PROJECTS_DIR
 
 __all__ = ["ProjectBuilder"]
 
@@ -19,13 +25,8 @@ except ImportError:
 
 class ProjectBuilder:
     def __init__(self, workspace_root=None):
-        base = (
-            Path(sys.executable).resolve().parent
-            if getattr(sys, "frozen", False)
-            else Path(__file__).resolve().parents[2]
-        )
         workspace_candidate = Path(
-            workspace_root or base / "projects"
+            workspace_root or PROJECTS_DIR
         )
 
         if (
@@ -43,8 +44,8 @@ class ProjectBuilder:
         if GitManager is not None:
             try:
                 self.git_manager = GitManager(self.workspace_root)
-            except Exception:
-                pass  # Git initialization is optional
+            except Exception as exc:
+                logger.debug("Git initialization failed for %s: %s", self.workspace_root, exc)
 
     def _validate_name(self, name):
         if not isinstance(name, str) or not re.fullmatch(

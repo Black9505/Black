@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import shutil
 import stat
 import tempfile
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 from .config import (
     FILE_ATTRIBUTE_REPARSE_POINT,
@@ -29,7 +32,7 @@ class StagingError(RuntimeError):
     """Raised when a project cannot be safely staged."""
 
 
-def _is_reparse_point(path_stat):
+def _is_reparse_point(path_stat: os.stat_result) -> bool:
     if stat.S_ISLNK(path_stat.st_mode):
         return True
 
@@ -37,7 +40,7 @@ def _is_reparse_point(path_stat):
     return bool(attributes & _FILE_ATTRIBUTE_REPARSE_POINT)
 
 
-def _assert_no_reparse_components(path):
+def _assert_no_reparse_components(path: str | Path) -> None:
     absolute = Path(os.path.abspath(os.fspath(path)))
     chain = list(reversed(absolute.parents)) + [absolute]
 
@@ -57,7 +60,7 @@ def _assert_no_reparse_components(path):
             )
 
 
-def _assert_directory(path):
+def _assert_directory(path: str | Path) -> None:
     _assert_no_reparse_components(path)
 
     try:
@@ -71,7 +74,7 @@ def _assert_directory(path):
         raise StagingError(f"Expected a directory: {path}")
 
 
-def _ensure_directory(path):
+def _ensure_directory(path: str | Path) -> None:
     try:
         path.mkdir()
     except FileExistsError:
@@ -80,7 +83,7 @@ def _ensure_directory(path):
     _assert_directory(path)
 
 
-def _check_path_length(path):
+def _check_path_length(path: str | Path) -> None:
     try:
         units = len(os.fspath(path).encode("utf-16-le")) // 2
     except UnicodeEncodeError as exc:
@@ -90,7 +93,7 @@ def _check_path_length(path):
         raise StagingError("Staging path exceeds the safe Windows path limit")
 
 
-def _write_exclusive(path, content):
+def _write_exclusive(path: str | Path, content: bytes) -> None:
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
 
     if hasattr(os, "O_BINARY"):
@@ -120,7 +123,7 @@ def _write_exclusive(path, content):
         raise StagingError(f"Staged object is not a regular file: {path}")
 
 
-def _cleanup_temporary_directory(path, runs_root):
+def _cleanup_temporary_directory(path: Path | None, runs_root: Path) -> None:
     if path is None:
         return
 
@@ -138,10 +141,10 @@ def _cleanup_temporary_directory(path, runs_root):
         shutil.rmtree(path)
     except Exception:
         # Never delete anything outside this operation's temporary directory.
-        pass
+        logger.debug("Failed to clean up temporary directory %s", path, exc_info=True)
 
 
-def stage_project_package(package, run_id, transfer_in_root):
+def stage_project_package(package: dict[str, str], run_id: str, transfer_in_root: str | os.PathLike[str]) -> Path:
     """
     Validate and atomically publish a project under:
         transfer_in_root/runs/<run_id>/

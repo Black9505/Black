@@ -1,14 +1,20 @@
+"""EXE Builder — creates PyInstaller executables from Python projects."""
+from __future__ import annotations
+
 import hashlib
+import logging
 import os
 import re
 import math
-import sys
 import shutil
 import signal
 import subprocess
 from pathlib import Path
-from ._path_utils import _is_link
 from datetime import datetime
+
+logger = logging.getLogger(__name__)
+
+from ._path_utils import _is_link, APP_ROOT
 
 __all__ = ["EXEBuilder"]
 
@@ -22,14 +28,8 @@ class EXEBuilder:
     PROJECT_NAME_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 
     def __init__(self, workspace_root=None):
-        default_root = (
-            Path(sys.executable).resolve().parent
-            if getattr(sys, "frozen", False)
-            else Path(__file__).resolve().parent.parent
-        )
-
         self.workspace_root = Path(
-            workspace_root or default_root
+            workspace_root or APP_ROOT
         ).resolve()
 
         self.projects_root = (self.workspace_root / "projects").resolve()
@@ -99,7 +99,8 @@ class EXEBuilder:
             ))
 
         # A frozen application must never execute itself as Python.
-        if not getattr(sys, "frozen", False):
+        from ._path_utils import is_frozen
+        if not is_frozen():
             candidates.append(("current interpreter", Path(sys.executable)))
 
         path_python = shutil.which("python")
@@ -331,11 +332,11 @@ class EXEBuilder:
             try:
                 process.kill()
             except Exception:
-                pass
+                logger.debug("Failed to kill process after timeout")
             try:
                 process.wait(timeout=5)
             except Exception:
-                pass
+                logger.debug("Process did not terminate after kill")
 
     def _run_build_process(self, command, popen_kwargs, timeout):
         job_owner = None
@@ -361,7 +362,7 @@ class EXEBuilder:
                         process.kill()
                         process.wait(timeout=5)
                     except Exception:
-                        pass
+                        logger.debug("Failed to clean up process after job assignment failure")
                     raise
 
             try:
@@ -372,6 +373,7 @@ class EXEBuilder:
                 try:
                     stdout, stderr = process.communicate(timeout=5)
                 except Exception:
+                    logger.debug("Failed to collect output after process termination")
                     stdout, stderr = "", ""
                 return stdout, stderr, process.poll(), True
 

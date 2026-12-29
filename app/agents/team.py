@@ -85,7 +85,7 @@ def _sanitize_python_code(content: str, filename: str) -> str:
     return content
 
 
-if __package__:
+try:
     from .architecture_validator import (
         ArchitectureValidator,
         ArchitectureValidationError
@@ -96,7 +96,7 @@ if __package__:
         get_options,
         load_config,
     )
-else:
+except ImportError:
     from architecture_validator import (
         ArchitectureValidator,
         ArchitectureValidationError
@@ -180,7 +180,8 @@ class AITeamOrchestrator:
             with OllamaClient(base_url=base_url, timeout=3) as client:
                 client.tags()
                 self._ollama_available = True
-        except Exception:
+        except Exception as exc:
+            logger.warning("Ollama health check failed: %s: %s", type(exc).__name__, exc)
             self._ollama_available = False
 
         return self._ollama_available
@@ -227,8 +228,7 @@ class AITeamOrchestrator:
         except Exception as error:
             logger.error("Ollama request failed: %s", error)
             raise RuntimeError(
-                "Could not connect to Ollama. Check whether Ollama is running: "
-                + str(error)
+                f"Could not connect to Ollama. Check whether Ollama is running: {error}"
             ) from error
 
         if not isinstance(result, dict):
@@ -322,7 +322,6 @@ class AITeamOrchestrator:
         ):
             raise ValueError("Invalid _retry value; expected an integer from 0 to 2.")
 
-        import re
         from pathlib import PurePosixPath
 
         if not isinstance(task, str) or not task.strip():
@@ -351,9 +350,9 @@ class AITeamOrchestrator:
             "или команды автоматического запуска.\n"
             "9. Не включай секреты, пароли и токены.\n\n"
             "ИСХОДНАЯ ЗАДАЧА:\n"
-            + task[:8000]
+            + _truncate_prompt(task, 8000)
             + "\n\nИТОГОВОЕ РЕШЕНИЕ AI TEAM:\n"
-            + final_answer[:18000]
+            + _truncate_prompt(final_answer, 18000)
         )
 
         # Truncate if the full prompt exceeds model context limits.
@@ -392,7 +391,7 @@ class AITeamOrchestrator:
         except Exception as error:
             logger.error("Project package generation failed: %s", error)
             raise RuntimeError(
-                "Не удалось получить пакет проекта от Ollama: " + str(error)
+                f"Не удалось получить пакет проекта от Ollama: {error}"
             ) from error
 
         raw = result.get("message", {}).get("content", "")
@@ -412,9 +411,6 @@ class AITeamOrchestrator:
                 _retry,
                 _json_retry=_json_retry + 1,
             )
-            raise RuntimeError(
-                "Модель вернула некорректный JSON: " + str(error)
-            ) from error
 
         if not isinstance(package, dict):
             raise ValueError("Пакет проекта должен быть JSON-объектом.")

@@ -38,13 +38,13 @@ class PatchApplyError(RuntimeError):
 class RepairPatch:
     """Validate and atomically apply repair patches to project files."""
 
-    VERSION = 1
+    VERSION: int = 1
     MAX_FILES: int = PATCH_MAX_FILES
     MAX_FILE_SIZE: int = PATCH_MAX_FILE_SIZE
     MAX_TOTAL_SIZE: int = PATCH_MAX_TOTAL_SIZE
     MAX_PATH_LENGTH: int = PATCH_MAX_PATH_LENGTH
 
-    BLOCKED_PARTS = {
+    BLOCKED_PARTS: set[str] = {
         ".git",
         ".venv",
         "venv",
@@ -55,7 +55,7 @@ class RepairPatch:
         "backups",
     }
 
-    BLOCKED_SUFFIXES = {
+    BLOCKED_SUFFIXES: set[str] = {
         ".exe", ".dll", ".pyd", ".so", ".bin", ".dat",
         ".db", ".sqlite", ".sqlite3", ".ico",
         ".png", ".jpg", ".jpeg", ".gif", ".webp",
@@ -63,17 +63,17 @@ class RepairPatch:
         ".docx", ".xlsx", ".pptx",
     }
 
-    RESERVED_NAMES = {
+    RESERVED_NAMES: set[str] = {
         "CON", "PRN", "AUX", "NUL",
         *(f"COM{i}" for i in range(1, 10)),
         *(f"LPT{i}" for i in range(1, 10)),
     }
 
-    HASH_RE = re.compile(r"^[0-9a-f]{64}$")
+    HASH_RE: re.Pattern[str] = re.compile(r"^[0-9a-f]{64}$")
 
     # Patterns that indicate potentially malicious patch content.
     # These are blocked to prevent supply-chain attacks via crafted patches.
-    _BLOCKED_CONTENT_PATTERNS = [
+    _BLOCKED_CONTENT_PATTERNS: list[re.Pattern[str]] = [
         # Shell/command execution
         re.compile(r"\bos\.system\s*\(", re.IGNORECASE),
         re.compile(r"\bos\.popen\s*\(", re.IGNORECASE),
@@ -92,6 +92,8 @@ class RepairPatch:
         re.compile(r"socket\.(socket|create_connection)\s*\(", re.IGNORECASE),
         re.compile(r"http\.server\.BaseHTTPRequestHandler", re.IGNORECASE),
     ]
+
+    workspace_root: Path
 
     def __init__(self, workspace_root: str | Path) -> None:
         raw = Path(os.path.abspath(os.fspath(workspace_root)))
@@ -322,12 +324,12 @@ class RepairPatch:
                         import fcntl
                         fcntl.flock(lock_handle, fcntl.LOCK_UN)
                 except Exception:
-                    pass
+                    logger.debug("Failed to release file lock on %s", target)
             if temporary is not None:
                 try:
                     temporary.unlink(missing_ok=True)
                 except OSError:
-                    pass
+                    logger.debug("Failed to remove temporary file %s", temporary)
 
     @staticmethod
     def _create_exclusive(
@@ -391,7 +393,7 @@ class RepairPatch:
 
             RepairPatch._assert_no_links(directory)
 
-    def _validate_patch(self, root: Path, patch: dict):
+    def _validate_patch(self, root: Path, patch: dict[str, Any]) -> list[dict[str, Any]]:
         if not isinstance(patch, dict):
             raise PatchValidationError("Patch must be a JSON object")
 
@@ -573,7 +575,7 @@ class RepairPatch:
         return original, original_identity
 
     def _apply_create(
-        self, item: dict, target: Path, applied: list[dict]
+        self, item: dict[str, Any], target: Path, applied: list[dict[str, Any]]
     ) -> None:
         """Apply a ``create`` patch entry."""
         if target.exists():
@@ -588,7 +590,7 @@ class RepairPatch:
         self._create_exclusive(target, item["data"], register_created)
 
     def _apply_replace(
-        self, item: dict, target: Path, applied: list[dict]
+        self, item: dict[str, Any], target: Path, applied: list[dict[str, Any]]
     ) -> None:
         """Apply a ``replace`` patch entry."""
         self._assert_no_links(target)
@@ -608,7 +610,7 @@ class RepairPatch:
         item["applied_identity"] = self._file_identity(target)
 
     def _rollback_create(
-        self, item: dict, target: Path
+        self, item: dict[str, Any], target: Path
     ) -> None:
         """Roll back a ``create`` entry."""
         if not target.exists():
@@ -626,7 +628,7 @@ class RepairPatch:
         target.unlink()
 
     def _rollback_replace(
-        self, item: dict, target: Path
+        self, item: dict[str, Any], target: Path
     ) -> None:
         """Roll back a ``replace`` entry to the original content."""
         if not target.exists():
@@ -673,10 +675,10 @@ class RepairPatch:
     def apply(
         self,
         project_root: str | Path,
-        patch: dict,
+        patch: dict[str, Any],
         backup_callback: Callable[[str, Path, bytes | None], None],
         expected_identities: dict[str, tuple[int, int]] | None = None,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """
         Apply a validated patch.
 
