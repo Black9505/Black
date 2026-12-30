@@ -11,17 +11,8 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-from .config import (
-    FILE_ATTRIBUTE_REPARSE_POINT,
-    MAX_WINDOWS_PATH_UNITS,
-    SANDBOX_TEMP_PREFIX,
-)
-from .sandbox_manifest import (
-    ManifestError,
-    build_manifest,
-    validate_project_package,
-)
-
+from .config import FILE_ATTRIBUTE_REPARSE_POINT, MAX_WINDOWS_PATH_UNITS, SANDBOX_TEMP_PREFIX
+from .sandbox_manifest import ManifestError, build_manifest, validate_project_package
 
 _MAX_WINDOWS_PATH_UNITS = MAX_WINDOWS_PATH_UNITS
 _FILE_ATTRIBUTE_REPARSE_POINT = FILE_ATTRIBUTE_REPARSE_POINT
@@ -50,14 +41,10 @@ def _assert_no_reparse_components(path: str | Path) -> None:
         except FileNotFoundError:
             continue
         except OSError as exc:
-            raise StagingError(
-                f"Cannot inspect path component: {candidate}"
-            ) from exc
+            raise StagingError(f"Cannot inspect path component: {candidate}") from exc
 
         if _is_reparse_point(candidate_stat):
-            raise StagingError(
-                f"Reparse point is forbidden: {candidate}"
-            )
+            raise StagingError(f"Reparse point is forbidden: {candidate}")
 
 
 def _assert_directory(path: str | Path) -> None:
@@ -66,9 +53,7 @@ def _assert_directory(path: str | Path) -> None:
     try:
         path_stat = path.lstat()
     except OSError as exc:
-        raise StagingError(
-            f"Cannot inspect directory: {path}"
-        ) from exc
+        raise StagingError(f"Cannot inspect directory: {path}") from exc
 
     if not stat.S_ISDIR(path_stat.st_mode):
         raise StagingError(f"Expected a directory: {path}")
@@ -106,18 +91,14 @@ def _write_exclusive(path: str | Path, content: bytes) -> None:
             stream.flush()
             os.fsync(stream.fileno())
     except OSError as exc:
-        raise StagingError(
-            f"Cannot create staged file: {path}"
-        ) from exc
+        raise StagingError(f"Cannot create staged file: {path}") from exc
 
     _assert_no_reparse_components(path)
 
     try:
         path_stat = path.lstat()
     except OSError as exc:
-        raise StagingError(
-            f"Cannot verify staged file: {path}"
-        ) from exc
+        raise StagingError(f"Cannot verify staged file: {path}") from exc
 
     if not stat.S_ISREG(path_stat.st_mode):
         raise StagingError(f"Staged object is not a regular file: {path}")
@@ -190,10 +171,7 @@ def stage_project_package(package: dict[str, str], run_id: str, transfer_in_root
         project_directory = temporary_directory / "project"
         _ensure_directory(project_directory)
 
-        manifest_entries = {
-            entry["path"]: entry
-            for entry in manifest["files"]
-        }
+        manifest_entries = {entry["path"]: entry for entry in manifest["files"]}
 
         for relative_path in sorted(validated["files"]):
             parts = relative_path.split("/")
@@ -212,16 +190,12 @@ def stage_project_package(package: dict[str, str], run_id: str, transfer_in_root
             entry = manifest_entries[relative_path]
 
             if len(content) != entry["size"]:
-                raise StagingError(
-                    f"Staged file size mismatch: {relative_path}"
-                )
+                raise StagingError(f"Staged file size mismatch: {relative_path}")
 
             actual_hash = hashlib.sha256(target.read_bytes()).hexdigest()
 
             if actual_hash != entry["sha256"]:
-                raise StagingError(
-                    f"Staged file SHA-256 mismatch: {relative_path}"
-                )
+                raise StagingError(f"Staged file SHA-256 mismatch: {relative_path}")
 
         manifest_bytes = (
             json.dumps(
@@ -229,7 +203,8 @@ def stage_project_package(package: dict[str, str], run_id: str, transfer_in_root
                 ensure_ascii=False,
                 sort_keys=True,
                 separators=(",", ":"),
-            ) + "\n"
+            )
+            + "\n"
         ).encode("utf-8")
 
         manifest_path = temporary_directory / "manifest.json"
@@ -249,9 +224,7 @@ def stage_project_package(package: dict[str, str], run_id: str, transfer_in_root
                 os.fspath(final_directory),
             )
         except OSError as exc:
-            raise StagingError(
-                "Atomic staging publication failed"
-            ) from exc
+            raise StagingError("Atomic staging publication failed") from exc
 
         published = True
         return final_directory
@@ -259,9 +232,7 @@ def stage_project_package(package: dict[str, str], run_id: str, transfer_in_root
     except StagingError:
         raise
     except Exception as exc:
-        raise StagingError(
-            f"Unexpected staging failure: {type(exc).__name__}"
-        ) from exc
+        raise StagingError(f"Unexpected staging failure: {type(exc).__name__}") from exc
     finally:
         if not published:
             if temporary_directory is not None:

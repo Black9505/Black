@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "RUrFXL5s8aY=",
+  "dgSpecHash": "/C1bVfdg5/Y=",
   "success": true,
-  "projectFilePath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxRenameRelativeProbe\\SandboxRenameRelativeProbe.csproj",
+  "projectFilePath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxRenameRelativeProbe\\SandboxRenameRelativeProbe.csproj",
   "expectedPackageFiles": [],
   "logs": []
 }

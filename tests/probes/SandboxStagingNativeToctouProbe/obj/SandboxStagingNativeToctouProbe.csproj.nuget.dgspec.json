@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeToctouProbe\\SandboxStagingNativeToctouProbe.csproj": {}
+    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeToctouProbe\\SandboxStagingNativeToctouProbe.csproj": {}
   },
   "projects": {
-    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeToctouProbe\\SandboxStagingNativeToctouProbe.csproj": {
+    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeToctouProbe\\SandboxStagingNativeToctouProbe.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeToctouProbe\\SandboxStagingNativeToctouProbe.csproj",
+        "projectUniqueName": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeToctouProbe\\SandboxStagingNativeToctouProbe.csproj",
         "projectName": "SandboxStagingNativeToctouProbe",
-        "projectPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeToctouProbe\\SandboxStagingNativeToctouProbe.csproj",
+        "projectPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeToctouProbe\\SandboxStagingNativeToctouProbe.csproj",
         "packagesPath": "C:\\Users\\Black\\.nuget\\packages\\",
-        "outputPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeToctouProbe\\obj\\",
+        "outputPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeToctouProbe\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Black\\AppData\\Roaming\\NuGet\\NuGet.Config"

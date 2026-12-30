@@ -41,33 +41,45 @@ and this project adheres to semantic versioning.
 - **UI Models**: кнопки ADD MODEL, REMOVE MODEL, COMPARE MODELS в Settings page
 
 ### Fixed
-- Removed dead code duplicate in `main_window.py` (lines 1427-1547)
-- Fixed `run_code_quality_check` logic moved out of `except` block
-- Fixed `QLabel` → `QFrame` in `build_page.py` card widget
-- Fixed `Path.is_junction()` compatibility for Python 3.12 (created `_is_junction()` helper)
-- Fixed list mutation during iteration in `windows_safe_writer.py`
-- Fixed shared retry counter — each validation stage now has independent retry
-- Removed dead `if False` block (~350 lines) in `agents/team.py`
-- Fixed fallback import for `ollama_config` in `agents/team.py`
-- Removed duplicate `if/else` in `architecture_validator.py`
-- Added empty content check before `ast.parse()` in `agents/team.py`
-- Fixed lost downloaded wheels in `project_environment.py`
-- Fixed fragile `parents[2]` path in `exe_builder.py`
-- Fixed `manager=None` emission in `worker/repair.py`
-- Added error report saving in `worker/test_runner.py`
-- Fixed `Session` leak in `http_client.py` (added `__del__`)
-- Added log rotation (`RotatingFileHandler`) in `logging_config.py`
-- Added missing attribute initialization in `main_window.py`
-- Moved dashboard diagnostics to background worker thread
-- Made `windows_safe_writer.py` lazy-init ctypes (no crash on non-Windows import)
-- Fixed hardcoded paths in 136 test files
-- Removed duplicate `test_http_client.py` / `ollama_helpers_test.py`
-- Converted `test_http_client.py` from pytest to unittest
-- Fixed URL parsing in `worker/ollama.py` (urllib.parse instead of .replace)
-- Added `sys.stdlib_module_names` fallback in `code_validator.py`
-- Cleaned `sys.path` duplication between `__init__.py` and `main.py`
-- Removed duplicate `import json` in `auto_repair.py`
-- Fixed README to use `pyproject.toml` instead of `requirements.txt`
-- Fixed CI workflow to use `pyproject.toml`
-- Added pre-commit hooks configuration
-- Added coverage configuration
+- **Импорт GitManager**: вынесен в top-level main_window.py (был 5 раз дублирован inline)
+- **Импорт QInputDialog**: удалены 2 дублирующих inline-импорта (были на строках 1680 и 2087)
+- **except Exception**: добавлено логирование в exe_builder.py (6 блоков — теперь логируют exc с exc_info)
+- **except Exception**: добавлено логирование в diagnostics.py (5 блоков — memory, disk, hostname, ollama, internet)
+- **except Exception**: добавлено логирование в http_client.py, test_runner.py, repair_patch.py
+- **F821 undefined names**: исправлено 27 ошибок (Any, Optional, Path, logger) в 10 файлах
+- **settings_page.py**: восстановлен `preview_file_list` и `scan_button` — код был вставлен в неправильный метод
+- **tasks_page.py**: исправлено замыкание lambda — ошибка `e`捕获 через default arg
+- **_path_utils.py**: F541 f-string без placeholder → обычная строка
+- **build_page.py**: восстановлен импорт QFrame
+- **repair.py / test_runner.py (worker)**: восстановлен импорт Path
+- **code_validator.py**: восстановлен импорт sys
+- **main_window.py**: setShortcutContext защищё try/except для совместимости с PySide6
+- **Фильтр проектов**: все строки переведены на русский (ПОИСК ПРОЕКТОВ, ВСЕ ТЕГИ, ЕСТЬ ТЕСТЫ)
+- **Фильтр проектов**: UI разделён на 2 строки — поиск и фильтры больше не сжаты
+
+### Critical fixes
+- **Worker imports**: все worker-файлы исправлены (`from core.*` → `from app.core.*`): team.py, ollama.py, test_runner.py, repair.py, exe_builder.py
+- **Agent imports**: team.py — `from core.http_client` → `from app.core.http_client` (3 места)
+- **Page widgets GC**: сохранены ссылки на `_team_page`, `_build_page`, `_settings_page`, `_diag_page`, `_changelog_page` в `self` — больше не собираются garbage collector
+- **Thread safety**: добавлен `_get_selected_project_name()` — все `selected[0].text()` заменены, нет риска IndexError
+- **Memory leak**: `StreamingTeamOrchestrator._events` очищается (`clear()`) при каждом вызове `run_task`
+- **Worker cleanup**: workers правильно очищаются через `project_service.reset_state()` в `finished` слотах
+- **Diagnostics CPU color**: `"CPU"` теперь жёлтый (#fbbf24), а не красный (#f87171)
+- **has_code check**: заменён ненадёжный маркер `` ` `` на `("def ", "class ", "import ", "return ", "async def ", "async with ")`
+- **_persist_lock**: добавлен `except Exception` с логированием — не падает молча при `FileExistsError`
+- **Process cleanup**: `_terminate_process_tree` теперь вызывает `process.terminate()` перед `kill()`
+- **http_client**: добавлен лог HTTP status code и body при ошибке
+- **project_builder**: git и profile теперь non-critical — проект создаётся даже если git/profile не инициализированы, добавлены `result["partial"]` и `result["warnings"]`
+
+### Optimized
+- **Кэширование тегов**: `_project_tags_cache` — теги проектов загружаются один раз при refresh, а не при каждом вводе символа
+- **Убраны дублирующие импорты**: GitManager (5 мест), QInputDialog (2 места) — теперь один раз в top-level
+- **BFS дублирование**: `iter_files_safe()` вынесен в `_path_utils.py` — используется project_service, project_builder, test_runner
+- **F821**: added `Any` to `typing` imports in `auto_repair.py` (375+ undefined name errors)
+- **Security**: `_sanitize_python_code` now blocks dangerous patterns (`os.system`, `subprocess`, `eval`, `exec`) via `ValueError` instead of just logging
+- **Formatting**: applied black + isort to all `app/` files (line-length=120)
+- **Unused imports**: removed unused imports from 25+ files (`Optional`, `sys`, `Path`, `QFrame`, `QTimer`, `QInputDialog`, `QLineEdit`, `hmac`, `QMessageBox`, `QDialog`, `QCheckBox`, `QComboBox`, `QUrl`, `QDesktopServices`, `QFont`, `QApplication`, `Qt`, `QFileDialog`, `QTabWidget`)
+- **Unused variables**: removed 8 unused variables (`is_calculator_task`, `dangerous_calls`, `status`, `_team_page`, `_build_page`, `_settings_page`, `_diag_page`, `_changelog_page`)
+- **E501**: fixed lines exceeding 120 characters in `changelog_page.py`
+- **W293**: fixed blank lines with whitespace (via black)
+- **noqa**: added `# noqa: F401` for conditional imports in `try/except` blocks

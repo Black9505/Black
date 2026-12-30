@@ -1,8 +1,10 @@
 """Ollama connection workers using requests with retry."""
+
 import logging
 import sys
 from pathlib import Path
 from urllib.parse import urlparse, urlunparse
+
 from PySide6.QtCore import QThread, Signal
 
 # Ensure core/ is importable when worker is imported directly
@@ -12,19 +14,9 @@ if str(_app_dir) not in sys.path:
     sys.path.insert(0, str(_app_dir))
 
 try:
-    from core.ollama_config import (
-        get_api_url,
-        get_model,
-        get_tags_url,
-        load_config,
-    )
+    from app.core.ollama_config import get_api_url, get_model, get_tags_url, load_config
 except ImportError:
-    from ollama_config import (
-        get_api_url,
-        get_model,
-        get_tags_url,
-        load_config,
-    )
+    from ollama_config import get_api_url, get_model, get_tags_url, load_config
 
 logger = logging.getLogger(__name__)
 
@@ -47,9 +39,7 @@ def _ollama_model_available(payload: dict, model: str) -> bool:
     if not isinstance(models, list):
         return False
     return any(
-        isinstance(item, dict)
-        and isinstance(item.get("name"), str)
-        and item["name"].casefold() == model.casefold()
+        isinstance(item, dict) and isinstance(item.get("name"), str) and item["name"].casefold() == model.casefold()
         for item in models
     )
 
@@ -64,7 +54,7 @@ class OllamaWorker(QThread):
 
     def run(self):
         try:
-            from core.http_client import OllamaClient
+            from app.core.http_client import OllamaClient
 
             model = get_model(self._config)
             messages = [
@@ -108,22 +98,18 @@ class OllamaHealthWorker(QThread):
 
     def run(self):
         try:
-            from core.http_client import OllamaClient
+            from app.core.http_client import OllamaClient
 
             base_url = _extract_base_url(get_tags_url(self._config))
             with OllamaClient(base_url=base_url, timeout=5) as client:
                 payload = client.tags()
 
-            if not isinstance(payload, dict) or not isinstance(
-                payload.get("models"), list
-            ):
+            if not isinstance(payload, dict) or not isinstance(payload.get("models"), list):
                 self.result.emit(
                     "error",
                     "Ollama returned an invalid /api/tags response.",
                 )
-            elif _ollama_model_available(
-                payload, get_model(self._config)
-            ):
+            elif _ollama_model_available(payload, get_model(self._config)):
                 self.result.emit("online", get_model(self._config))
             else:
                 self.result.emit("missing", get_model(self._config))

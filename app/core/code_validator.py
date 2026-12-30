@@ -1,49 +1,43 @@
-from pathlib import Path
-from ._path_utils import _is_link
+"""Code Validator — static analysis for Python projects."""
+
+from __future__ import annotations
+
 import ast
 import importlib.util
 import re
 import sys
+from pathlib import Path
+
+from ._path_utils import APP_ROOT, _is_link
 
 __all__ = [
     "CodeValidator",
 ]
 
-SKIP_DIRS = {
-    ".venv", "venv", "__pycache__", "build", "dist",
-    "node_modules", ".git"
-}
+SKIP_DIRS = {".venv", "venv", "__pycache__", "build", "dist", "node_modules", ".git"}
 
 SECRET_PATTERN = re.compile(
-    r"""(?i)\b(api[_-]?key|secret[_-]?key|password|passwd|token)\b"""
-    r"""\s*[:=]\s*["']([^"' ]{8,})["']"""
+    r"""(?i)\b(api[_-]?key|secret[_-]?key|password|passwd|token)\b""" r"""\s*[:=]\s*["']([^"' ]{8,})["']"""
 )
 
-PLACEHOLDERS = {
-    "your_api_key", "your_secret", "changeme",
-    "replace_me", "example", "password123"
-}
+PLACEHOLDERS = {"your_api_key", "your_secret", "changeme", "replace_me", "example", "password123"}
 
 
 class CodeValidator:
     def __init__(self, project_root=None):
-        self.project_root = Path(
-            project_root or (
-                Path(sys.executable).resolve().parent
-                if getattr(sys, "frozen", False)
-                else Path(__file__).resolve().parents[2]
-            )
-        ).resolve()
+        self.project_root = Path(project_root or APP_ROOT).resolve()
 
     def _issue(self, issues, severity, file, line, code, message, fix=""):
-        issues.append({
-            "severity": severity,
-            "file": str(file),
-            "line": line,
-            "code": code,
-            "message": message,
-            "recommendation": fix
-        })
+        issues.append(
+            {
+                "severity": severity,
+                "file": str(file),
+                "line": line,
+                "code": code,
+                "message": message,
+                "recommendation": fix,
+            }
+        )
 
     def _check_unused_imports(self, tree, source, filename, issues):
         imported = []
@@ -60,19 +54,18 @@ class CodeValidator:
                     name = item.asname or item.name
                     imported.append((name, node.lineno, item.name))
 
-        used = {
-            node.id for node in ast.walk(tree)
-            if isinstance(node, ast.Name)
-            and isinstance(node.ctx, ast.Load)
-        }
+        used = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)}
 
         for name, line, original in imported:
             if name not in used:
                 self._issue(
-                    issues, "warning", filename, line,
+                    issues,
+                    "warning",
+                    filename,
+                    line,
                     "UNUSED_IMPORT",
                     f"Import '{original}' may be unused.",
-                    "Remove the import if it is not needed."
+                    "Remove the import if it is not needed.",
                 )
 
     def _check_ast_security(self, tree, filename, issues):
@@ -85,9 +78,7 @@ class CodeValidator:
             if isinstance(node, ast.Import):
                 for item in node.names:
                     bound_name = item.asname or item.name.split(".")[0]
-                    aliases[bound_name] = (
-                        item.name if item.asname else item.name.split(".")[0]
-                    )
+                    aliases[bound_name] = item.name if item.asname else item.name.split(".")[0]
 
             elif isinstance(node, ast.ImportFrom) and node.module:
                 for item in node.names:
@@ -107,14 +98,10 @@ class CodeValidator:
             return ""
 
         dynamic_names = {
-            "eval", "builtins.eval",
-            "exec", "builtins.exec",
-        }
-
-        dangerous_calls = {
-            "os.system",
-            "pickle.load", "pickle.loads",
-            "yaml.load",
+            "eval",
+            "builtins.eval",
+            "exec",
+            "builtins.exec",
         }
 
         subprocess_calls = {
@@ -132,34 +119,46 @@ class CodeValidator:
 
             if name in dynamic_names:
                 self._issue(
-                    issues, "warning", filename, node.lineno,
+                    issues,
+                    "warning",
+                    filename,
+                    node.lineno,
                     "DYNAMIC_EXECUTION",
                     f"Use of {name}() can execute dynamically supplied code.",
-                    "Avoid dynamic execution or strictly validate the input."
+                    "Avoid dynamic execution or strictly validate the input.",
                 )
 
             elif name == "os.system":
                 self._issue(
-                    issues, "warning", filename, node.lineno,
+                    issues,
+                    "warning",
+                    filename,
+                    node.lineno,
                     "OS_SYSTEM",
                     "os.system() executes a system command.",
-                    "Prefer subprocess with explicit arguments and no shell."
+                    "Prefer subprocess with explicit arguments and no shell.",
                 )
 
             elif name in {"pickle.load", "pickle.loads"}:
                 self._issue(
-                    issues, "warning", filename, node.lineno,
+                    issues,
+                    "warning",
+                    filename,
+                    node.lineno,
                     "UNSAFE_PICKLE",
                     "Untrusted pickle data can execute arbitrary code.",
-                    "Only load trusted pickle files; consider JSON for data."
+                    "Only load trusted pickle files; consider JSON for data.",
                 )
 
             elif name == "yaml.load":
                 self._issue(
-                    issues, "warning", filename, node.lineno,
+                    issues,
+                    "warning",
+                    filename,
+                    node.lineno,
                     "UNSAFE_YAML",
                     "yaml.load() may be unsafe with untrusted input.",
-                    "Use yaml.safe_load() for untrusted YAML."
+                    "Use yaml.safe_load() for untrusted YAML.",
                 )
 
             if name in subprocess_calls:
@@ -170,10 +169,13 @@ class CodeValidator:
                         and keyword.value.value is True
                     ):
                         self._issue(
-                            issues, "warning", filename, node.lineno,
+                            issues,
+                            "warning",
+                            filename,
+                            node.lineno,
                             "SHELL_TRUE",
                             "Subprocess is called with shell=True.",
-                            "Use shell=False and pass arguments as a list."
+                            "Use shell=False and pass arguments as a list.",
                         )
 
     def _check_imports(self, tree, filename, issues, project_root=None):
@@ -201,10 +203,7 @@ class CodeValidator:
             modules = []
 
             if isinstance(node, ast.Import):
-                modules = [
-                    (item.name.split(".")[0], node.lineno)
-                    for item in node.names
-                ]
+                modules = [(item.name.split(".")[0], node.lineno) for item in node.names]
 
             elif isinstance(node, ast.ImportFrom) and node.module:
                 modules = [(node.module.split(".")[0], node.lineno)]
@@ -221,28 +220,37 @@ class CodeValidator:
 
                 if found is None:
                     self._issue(
-                        issues, "warning", filename, line,
+                        issues,
+                        "warning",
+                        filename,
+                        line,
                         "IMPORT_NOT_FOUND",
                         f"Module '{module}' was not found in this Python environment.",
-                        "Check requirements.txt or install the missing dependency."
+                        "Check requirements.txt or install the missing dependency.",
                     )
 
     def _check_source_lines(self, source, filename, issues):
         for number, line in enumerate(source.splitlines(), start=1):
             if len(line) > 120:
                 self._issue(
-                    issues, "info", filename, number,
+                    issues,
+                    "info",
+                    filename,
+                    number,
                     "LONG_LINE",
                     f"Line contains {len(line)} characters.",
-                    "Consider splitting the line for readability."
+                    "Consider splitting the line for readability.",
                 )
 
             if "TODO" in line or "FIXME" in line:
                 self._issue(
-                    issues, "info", filename, number,
+                    issues,
+                    "info",
+                    filename,
+                    number,
                     "TODO_MARKER",
                     "Unfinished TODO/FIXME marker found.",
-                    "Review whether this task still needs implementation."
+                    "Review whether this task still needs implementation.",
                 )
 
             match = SECRET_PATTERN.search(line)
@@ -250,10 +258,13 @@ class CodeValidator:
                 value = match.group(2).lower()
                 if value not in PLACEHOLDERS and not value.startswith("your_"):
                     self._issue(
-                        issues, "warning", filename, number,
+                        issues,
+                        "warning",
+                        filename,
+                        number,
                         "POSSIBLE_SECRET",
                         f"Possible hardcoded secret in '{match.group(1)}'.",
-                        "Move secrets to environment variables and rotate exposed credentials."
+                        "Move secrets to environment variables and rotate exposed credentials.",
                     )
 
     def validate_file(self, file_path):
@@ -263,60 +274,56 @@ class CodeValidator:
         try:
             path.relative_to(self.project_root)
         except ValueError:
-            return [{
-                "severity": "error",
-                "file": str(path),
-                "line": 0,
-                "code": "OUTSIDE_PROJECT",
-                "message": "File is outside the project directory.",
-                "recommendation": "Select a file inside the project."
-            }]
+            return [
+                {
+                    "severity": "error",
+                    "file": str(path),
+                    "line": 0,
+                    "code": "OUTSIDE_PROJECT",
+                    "message": "File is outside the project directory.",
+                    "recommendation": "Select a file inside the project.",
+                }
+            ]
 
         try:
             source = path.read_text(encoding="utf-8-sig")
         except (OSError, UnicodeError) as error:
-            return [{
-                "severity": "error",
-                "file": str(path),
-                "line": 0,
-                "code": "READ_ERROR",
-                "message": str(error),
-                "recommendation": "Check file encoding and permissions."
-            }]
+            return [
+                {
+                    "severity": "error",
+                    "file": str(path),
+                    "line": 0,
+                    "code": "READ_ERROR",
+                    "message": str(error),
+                    "recommendation": "Check file encoding and permissions.",
+                }
+            ]
 
         try:
             tree = ast.parse(source, filename=str(path))
         except SyntaxError as error:
-            return [{
-                "severity": "error",
-                "file": str(path),
-                "line": error.lineno or 0,
-                "code": "SYNTAX_ERROR",
-                "message": error.msg,
-                "recommendation": "Fix the Python syntax at the reported line."
-            }]
+            return [
+                {
+                    "severity": "error",
+                    "file": str(path),
+                    "line": error.lineno or 0,
+                    "code": "SYNTAX_ERROR",
+                    "message": error.msg,
+                    "recommendation": "Fix the Python syntax at the reported line.",
+                }
+            ]
 
         self._check_unused_imports(tree, source, path.name, issues)
         self._check_ast_security(tree, path.name, issues)
         relative_path = path.relative_to(self.project_root)
         candidate_root = (
-            self.project_root / relative_path.parts[0]
-            if len(relative_path.parts) >= 2
-            else self.project_root
+            self.project_root / relative_path.parts[0] if len(relative_path.parts) >= 2 else self.project_root
         )
         local_project_root = (
-            candidate_root
-            if (
-                candidate_root.is_dir()
-                and not _is_link(candidate_root)
-            )
-            else self.project_root
+            candidate_root if (candidate_root.is_dir() and not _is_link(candidate_root)) else self.project_root
         )
 
-        self._check_imports(
-            tree, path.name, issues,
-            project_root=local_project_root
-        )
+        self._check_imports(tree, path.name, issues, project_root=local_project_root)
         self._check_source_lines(source, path.name, issues)
 
         return issues
@@ -350,10 +357,7 @@ class CodeValidator:
                     continue
 
     def validate_project(self, project_name=None):
-        candidate = (
-            self.project_root / project_name
-            if project_name else self.project_root
-        )
+        candidate = self.project_root / project_name if project_name else self.project_root
 
         if _is_link(candidate):
             raise ValueError("Project root cannot be a symlink or junction.")
@@ -386,15 +390,11 @@ class CodeValidator:
             "errors": errors,
             "warnings": warnings,
             "info": info,
-            "issues": issues
+            "issues": issues,
         }
 
     def save_report(self, result, output_path=None):
-        destination = Path(
-            output_path or (
-                Path(result["path"]) / "code_quality_report.txt"
-            )
-        )
+        destination = Path(output_path or (Path(result["path"]) / "code_quality_report.txt"))
 
         lines = [
             "BLACK AI CODE VALIDATOR",
@@ -407,23 +407,25 @@ class CodeValidator:
             f"Info: {result['info']}",
             "",
             "ISSUES",
-            "-" * 60
+            "-" * 60,
         ]
 
         if not result["issues"]:
             lines.append("No issues found.")
 
         for item in result["issues"]:
-            lines.extend([
-                f"[{item['severity'].upper()}] "
-                f"{item['file']}:{item['line']} — {item['code']}",
-                f"  {item['message']}",
-                f"  Recommendation: {item['recommendation']}",
-                ""
-            ])
+            lines.extend(
+                [
+                    f"[{item['severity'].upper()}] " f"{item['file']}:{item['line']} — {item['code']}",
+                    f"  {item['message']}",
+                    f"  Recommendation: {item['recommendation']}",
+                    "",
+                ]
+            )
 
         _atomic_write_text(destination, "\n".join(lines))
         return str(destination)
+
 
 def _atomic_write_text(path, text):
     """Atomically write text to path via temp file + os.replace."""

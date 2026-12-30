@@ -1,20 +1,22 @@
 """EXE Builder — creates PyInstaller executables from Python projects."""
+
 from __future__ import annotations
 
 import hashlib
 import logging
+import math
 import os
 import re
-import math
 import shutil
 import signal
 import subprocess
-from pathlib import Path
+import sys
 from datetime import datetime
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-from ._path_utils import _is_link, APP_ROOT
+from ._path_utils import APP_ROOT, _is_link
 
 __all__ = ["EXEBuilder"]
 
@@ -28,27 +30,18 @@ class EXEBuilder:
     PROJECT_NAME_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 
     def __init__(self, workspace_root=None):
-        self.workspace_root = Path(
-            workspace_root or APP_ROOT
-        ).resolve()
+        self.workspace_root = Path(workspace_root or APP_ROOT).resolve()
 
         self.projects_root = (self.workspace_root / "projects").resolve()
         self.output_root = self.workspace_root / "dist"
-        self.work_root = (
-            self.workspace_root / "build" / "pyinstaller_work"
-        ).resolve()
-        self.spec_root = (
-            self.workspace_root / "build" / "pyinstaller_specs"
-        ).resolve()
+        self.work_root = (self.workspace_root / "build" / "pyinstaller_work").resolve()
+        self.spec_root = (self.workspace_root / "build" / "pyinstaller_specs").resolve()
 
         self.last_runtime_diagnostics = []
 
     @staticmethod
     def _is_valid_name(value):
-        return (
-            isinstance(value, str)
-            and bool(EXEBuilder.PROJECT_NAME_PATTERN.fullmatch(value))
-        )
+        return isinstance(value, str) and bool(EXEBuilder.PROJECT_NAME_PATTERN.fullmatch(value))
 
     @staticmethod
     def _safe_child(root, *parts):
@@ -64,22 +57,16 @@ class EXEBuilder:
     def _python_has_pyinstaller(executable, timeout=12):
         try:
             result = subprocess.run(
-                [
-                    str(executable),
-                    "-c",
-                    "import PyInstaller; print(PyInstaller.__version__)"
-                ],
+                [str(executable), "-c", "import PyInstaller; print(PyInstaller.__version__)"],
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
                 timeout=timeout,
-                shell=False
+                shell=False,
             )
 
-            return result.returncode == 0, (
-                result.stdout.strip() or result.stderr.strip()
-            )
+            return result.returncode == 0, (result.stdout.strip() or result.stderr.strip())
 
         except Exception as error:
             return False, str(error)
@@ -93,13 +80,11 @@ class EXEBuilder:
 
         # Search virtual environments in the workspace and its parents.
         for parent in (self.workspace_root, *self.workspace_root.parents):
-            candidates.append((
-                "workspace venv",
-                parent / ".venv" / "Scripts" / "python.exe"
-            ))
+            candidates.append(("workspace venv", parent / ".venv" / "Scripts" / "python.exe"))
 
         # A frozen application must never execute itself as Python.
         from ._path_utils import is_frozen
+
         if not is_frozen():
             candidates.append(("current interpreter", Path(sys.executable)))
 
@@ -122,9 +107,7 @@ class EXEBuilder:
             try:
                 candidate = candidate.expanduser().resolve()
             except Exception as error:
-                self.last_runtime_diagnostics.append(
-                    f"{label}: invalid path: {error}"
-                )
+                self.last_runtime_diagnostics.append(f"{label}: invalid path: {error}")
                 continue
 
             key = str(candidate).casefold()
@@ -133,28 +116,21 @@ class EXEBuilder:
             checked.add(key)
 
             if not candidate.is_file():
-                self.last_runtime_diagnostics.append(
-                    f"{label}: not found: {candidate}"
-                )
+                self.last_runtime_diagnostics.append(f"{label}: not found: {candidate}")
                 continue
 
             valid, details = self._python_has_pyinstaller(candidate)
 
             if valid:
-                self.last_runtime_diagnostics.append(
-                    f"{label}: selected {candidate}; PyInstaller {details}"
-                )
+                self.last_runtime_diagnostics.append(f"{label}: selected {candidate}; PyInstaller {details}")
                 return candidate
 
-            self.last_runtime_diagnostics.append(
-                f"{label}: PyInstaller unavailable: {candidate}; {details}"
-            )
+            self.last_runtime_diagnostics.append(f"{label}: PyInstaller unavailable: {candidate}; {details}")
 
         raise RuntimeError(
             "No usable Python interpreter with PyInstaller was found. "
             "Set BLACK_AI_PYTHON to a Python executable with PyInstaller "
-            "installed.\n"
-            + "\n".join(self.last_runtime_diagnostics)
+            "installed.\n" + "\n".join(self.last_runtime_diagnostics)
         )
 
     @staticmethod
@@ -203,9 +179,7 @@ class EXEBuilder:
         kernel32.CloseHandle.restype = wintypes.BOOL
         kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
         kernel32.CreateJobObjectW.restype = wintypes.HANDLE
-        kernel32.SetInformationJobObject.argtypes = [
-            wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD
-        ]
+        kernel32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
         kernel32.SetInformationJobObject.restype = wintypes.BOOL
 
         handle = kernel32.CreateJobObjectW(None, None)
@@ -235,21 +209,15 @@ class EXEBuilder:
             try:
                 close_job(raw_handle)
             except Exception as close_error:
-                primary_error.add_note(
-                    f"Job HANDLE cleanup also failed: {close_error!r}"
-                )
+                primary_error.add_note(f"Job HANDLE cleanup also failed: {close_error!r}")
             raise
 
         def assign_and_resume(job_handle, process_handle):
             process_handle = wintypes.HANDLE(int(process_handle))
-            kernel32.AssignProcessToJobObject.argtypes = [
-                wintypes.HANDLE, wintypes.HANDLE
-            ]
+            kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
             kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
 
-            ok = kernel32.AssignProcessToJobObject(
-                wintypes.HANDLE(int(job_handle)), process_handle
-            )
+            ok = kernel32.AssignProcessToJobObject(wintypes.HANDLE(int(job_handle)), process_handle)
             if not ok:
                 raise ctypes.WinError(ctypes.get_last_error())
 
@@ -259,15 +227,10 @@ class EXEBuilder:
             ntdll.NtResumeProcess.restype = ctypes.c_long
             status = ntdll.NtResumeProcess(process_handle)
             if status != 0:
-                raise OSError(
-                    "NtResumeProcess failed with NTSTATUS "
-                    f"0x{status & 0xFFFFFFFF:08X}"
-                )
+                raise OSError("NtResumeProcess failed with NTSTATUS " f"0x{status & 0xFFFFFFFF:08X}")
 
         def terminate_job(job_handle, exit_code):
-            kernel32.TerminateJobObject.argtypes = [
-                wintypes.HANDLE, wintypes.UINT
-            ]
+            kernel32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
             kernel32.TerminateJobObject.restype = wintypes.BOOL
             ok = kernel32.TerminateJobObject(
                 wintypes.HANDLE(int(job_handle)),
@@ -289,9 +252,7 @@ class EXEBuilder:
             try:
                 close_job(raw_handle)
             except Exception as close_error:
-                primary_error.add_note(
-                    f"NativeHandleOwner construction cleanup failed: {close_error!r}"
-                )
+                primary_error.add_note(f"NativeHandleOwner construction cleanup failed: {close_error!r}")
             raise
 
     @staticmethod
@@ -327,16 +288,21 @@ class EXEBuilder:
                 pass
 
         try:
+            process.terminate()
+        except Exception:
+            pass
+
+        try:
             process.wait(timeout=5)
         except subprocess.TimeoutExpired:
             try:
                 process.kill()
-            except Exception:
-                logger.debug("Failed to kill process after timeout")
+            except Exception as exc:
+                logger.debug("Failed to kill process after timeout: %s", exc)
             try:
                 process.wait(timeout=5)
-            except Exception:
-                logger.debug("Process did not terminate after kill")
+            except Exception as exc:
+                logger.debug("Process did not terminate after kill: %s", exc)
 
     def _run_build_process(self, command, popen_kwargs, timeout):
         job_owner = None
@@ -346,9 +312,7 @@ class EXEBuilder:
 
             if os.name == "nt":
                 job_owner = self._create_windows_job()
-                kwargs["creationflags"] = (
-                    kwargs.get("creationflags", 0) | 0x00000004
-                )
+                kwargs["creationflags"] = kwargs.get("creationflags", 0) | 0x00000004
             else:
                 kwargs["start_new_session"] = True
 
@@ -357,12 +321,13 @@ class EXEBuilder:
             if os.name == "nt":
                 try:
                     self._assign_and_resume_windows_process(job_owner, process)
-                except Exception:
+                except Exception as exc:
+                    logger.debug("Job assignment failed, cleaning up process: %s", exc)
                     try:
                         process.kill()
                         process.wait(timeout=5)
-                    except Exception:
-                        logger.debug("Failed to clean up process after job assignment failure")
+                    except Exception as cleanup_exc:
+                        logger.debug("Failed to clean up process after job assignment failure: %s", cleanup_exc)
                     raise
 
             try:
@@ -372,8 +337,8 @@ class EXEBuilder:
                 self._terminate_process_tree(process, job_owner)
                 try:
                     stdout, stderr = process.communicate(timeout=5)
-                except Exception:
-                    logger.debug("Failed to collect output after process termination")
+                except Exception as exc:
+                    logger.debug("Failed to collect output after process termination: %s", exc)
                     stdout, stderr = "", ""
                 return stdout, stderr, process.poll(), True
 
@@ -384,13 +349,9 @@ class EXEBuilder:
                     self._close_windows_job(job_owner)
                 except Exception as close_error:
                     if active_error is not None:
-                        active_error.add_note(
-                            "Job Object close also failed: "
-                            f"{close_error!r}"
-                        )
+                        active_error.add_note("Job Object close also failed: " f"{close_error!r}")
                     else:
                         raise
-
 
     @staticmethod
     def _artifact_signature(path):
@@ -424,26 +385,37 @@ class EXEBuilder:
     @staticmethod
     def _write_runtime_launcher(output_dir, app_name):
         launcher_path = output_dir / f"{app_name}_launcher.cmd"
-        runtime_temp = (
-            rf"%~dp0.runtime-temp\{app_name}"
+        runtime_temp = rf"%~dp0.runtime-temp\{app_name}"
+        content = "\r\n".join(
+            (
+                "@echo off",
+                "setlocal",
+                f'set "APP_RUNTIME_TEMP={runtime_temp}"',
+                'if not exist "%APP_RUNTIME_TEMP%\\" mkdir "%APP_RUNTIME_TEMP%" 2>nul',
+                'if not exist "%APP_RUNTIME_TEMP%\\" (',
+                "  echo ERROR: Cannot create runtime temp directory: %APP_RUNTIME_TEMP%",
+                "  exit /b 1",
+                ")",
+                'set "TEMP=%APP_RUNTIME_TEMP%"',
+                'set "TMP=%APP_RUNTIME_TEMP%"',
+                f'start "" /D "%~dp0" "%~dp0{app_name}.exe" %*',
+                "exit /b 0",
+                "",
+            )
         )
-        content = "\r\n".join((
-            "@echo off",
-            "setlocal",
-            f'set "APP_RUNTIME_TEMP={runtime_temp}"',
-            'if not exist "%APP_RUNTIME_TEMP%\\" mkdir "%APP_RUNTIME_TEMP%" 2>nul',
-            'if not exist "%APP_RUNTIME_TEMP%\\" (',
-            '  echo ERROR: Cannot create runtime temp directory: %APP_RUNTIME_TEMP%',
-            "  exit /b 1",
-            ")",
-            'set "TEMP=%APP_RUNTIME_TEMP%"',
-            'set "TMP=%APP_RUNTIME_TEMP%"',
-            f'start "" /D "%~dp0" "%~dp0{app_name}.exe" %*',
-            "exit /b 0",
-            "",
-        ))
         launcher_path.write_text(content, encoding="utf-8", newline="")
         return launcher_path
+
+    def _clean_build_directory(self) -> None:
+        """Remove stale PyInstaller artifacts from the build directory."""
+        for directory in (self.work_root, self.spec_root):
+            if directory.is_dir():
+                try:
+                    shutil.rmtree(directory)
+                    directory.mkdir(parents=True, exist_ok=True)
+                    logger.debug("Cleaned build directory: %s", directory)
+                except OSError as exc:
+                    logger.warning("Failed to clean build directory %s: %s", directory, exc)
 
     def build_project(
         self,
@@ -462,7 +434,7 @@ class EXEBuilder:
         result = {
             "success": False,
             "project": project_name if isinstance(project_name, str) else None,
-            "started": started.isoformat(timespec="seconds")
+            "started": started.isoformat(timespec="seconds"),
         }
 
         try:
@@ -488,9 +460,7 @@ class EXEBuilder:
             if type(install_dependencies) is not bool:
                 raise TypeError("install_dependencies must be a bool.")
 
-            project_dir = self._safe_child(
-                self.projects_root, project_name
-            )
+            project_dir = self._safe_child(self.projects_root, project_name)
 
             if not project_dir.is_dir():
                 raise FileNotFoundError("Project not found")
@@ -511,14 +481,10 @@ class EXEBuilder:
             if icon_path:
                 icon = Path(icon_path).expanduser()
                 if _is_link(icon):
-                    raise ValueError(
-                        "Icon file cannot be a symlink or junction."
-                    )
+                    raise ValueError("Icon file cannot be a symlink or junction.")
                 icon = icon.resolve()
                 if not icon.is_file() or icon.suffix.lower() != ".ico":
-                    raise ValueError(
-                        "Icon must be an existing ICO file"
-                    )
+                    raise ValueError("Icon must be an existing ICO file")
                 if icon.stat().st_size > 10_000_000:
                     raise ValueError("Icon file exceeds the 10 MB limit.")
 
@@ -527,14 +493,13 @@ class EXEBuilder:
             raw_output_dir = self.output_root / project_name
             if _is_link(raw_output_dir):
                 raise ValueError("Project build output cannot be a link.")
-            output_dir = self._safe_child(
-                self.output_root, project_name
-            )
+            output_dir = self._safe_child(self.output_root, project_name)
             output_dir.mkdir(parents=True, exist_ok=True)
             if _is_link(output_dir):
-                raise ValueError(
-                    f"Build output directory cannot be a link: {output_dir}"
-                )
+                raise ValueError(f"Build output directory cannot be a link: {output_dir}")
+
+            # Clean build directory before PyInstaller to avoid partial artifacts
+            self._clean_build_directory()
 
             try:
                 from .project_environment import ProjectTestEnvironment
@@ -551,23 +516,15 @@ class EXEBuilder:
             wheelhouse = environment.prepare(
                 project_name,
                 install_dependencies=install_dependencies,
-                approved_requirements_digest=(
-                    approved_requirements_digest
-                ),
+                approved_requirements_digest=(approved_requirements_digest),
                 include_build_tool=True,
             )
             requirements_payload = environment.requirements_payload(
                 project_name,
                 include_build_tool=True,
             )
-            if (
-                requirements_digest is None
-                or hashlib.sha256(requirements_payload).hexdigest()
-                != requirements_digest
-            ):
-                raise RuntimeError(
-                    "Build requirements changed after preparation."
-                )
+            if requirements_digest is None or hashlib.sha256(requirements_payload).hexdigest() != requirements_digest:
+                raise RuntimeError("Build requirements changed after preparation.")
 
             sandbox_result = WindowsSandboxBuildRunner(
                 self.projects_root,
@@ -589,21 +546,13 @@ class EXEBuilder:
             result["log"] = sandbox_result.get("output", "")
 
             if result["success"] and onefile:
-                launcher_path = self._write_runtime_launcher(
-                    output_dir, name
-                )
+                launcher_path = self._write_runtime_launcher(output_dir, name)
                 result["launcher_path"] = str(launcher_path)
 
         except Exception as error:
-            result.update({
-                "success": False,
-                "error": str(error),
-                "runtime_diagnostics": self.last_runtime_diagnostics
-            })
+            result.update({"success": False, "error": str(error), "runtime_diagnostics": self.last_runtime_diagnostics})
 
-        result["finished"] = datetime.now().isoformat(
-            timespec="seconds"
-        )
+        result["finished"] = datetime.now().isoformat(timespec="seconds")
 
         if output_dir is not None:
             return self._write_report(output_dir, result)

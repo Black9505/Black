@@ -3,13 +3,13 @@
 This script is executed INSIDE the sandbox VM. It copies the project,
 installs dependencies from the wheelhouse, and runs unittest discover.
 """
+
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
-import sys
 import tempfile
+from pathlib import Path
 
 source = Path(r"C:\SandboxProject")
 work = Path(r"C:\SandboxWork")
@@ -18,8 +18,13 @@ output_path = Path(r"C:\SandboxOutput\result.json")
 python = Path(r"C:\SandboxPython\python.exe")
 wheelhouse = Path(r"C:\SandboxWheelhouse")
 ignored_folders = {
-    ".git", ".venv", "venv", "node_modules",
-    "__pycache__", "build", "dist",
+    ".git",
+    ".venv",
+    "venv",
+    "node_modules",
+    "__pycache__",
+    "build",
+    "dist",
 }
 timeout = 75
 install_timeout = 60
@@ -37,10 +42,7 @@ try:
         shutil.rmtree(work)
 
     def ignored_names(_directory, names):
-        return {
-            name for name in names
-            if name.casefold() in ignored_folders
-        }
+        return {name for name in names if name.casefold() in ignored_folders}
 
     shutil.copytree(
         source,
@@ -67,10 +69,7 @@ try:
         requirements = work / "requirements.txt"
         if requirements.is_file() and wheelhouse.is_dir():
             lines = [
-                line.split("#", 1)[0].strip()
-                for line in requirements.read_text(
-                    encoding="utf-8-sig"
-                ).splitlines()
+                line.split("#", 1)[0].strip() for line in requirements.read_text(encoding="utf-8-sig").splitlines()
             ]
             if any(lines):
                 enriched_requirements = work / "requirements-with-hashes.txt"
@@ -80,11 +79,17 @@ try:
                     requirements_file = requirements
                 installed = subprocess.run(
                     [
-                        str(test_python), "-m", "pip", "install",
-                        "--disable-pip-version-check", "--no-index",
+                        str(test_python),
+                        "-m",
+                        "pip",
+                        "install",
+                        "--disable-pip-version-check",
+                        "--no-index",
                         "--require-hashes",
-                        "--find-links", str(wheelhouse),
-                        "-r", str(requirements_file),
+                        "--find-links",
+                        str(wheelhouse),
+                        "-r",
+                        str(requirements_file),
                     ],
                     cwd=str(work),
                     capture_output=True,
@@ -95,25 +100,27 @@ try:
                     shell=False,
                 )
                 if installed.returncode:
-                    details = (
-                        (installed.stdout or "")
-                        + "\n"
-                        + (installed.stderr or "")
-                    )[-max_output:]
+                    details = ((installed.stdout or "") + "\n" + (installed.stderr or ""))[-max_output:]
                     result.update(
                         status="DEPENDENCY_INSTALL_FAILED",
                         output=details.strip(),
                     )
                 else:
-                    result["output"] = (
-                        (installed.stdout or "") + "\n"
-                        + (installed.stderr or "")
-                    )[-max_output:].strip()
+                    result["output"] = ((installed.stdout or "") + "\n" + (installed.stderr or ""))[
+                        -max_output:
+                    ].strip()
 
         if result["status"] != "DEPENDENCY_INSTALL_FAILED":
             command = [
-                str(test_python), "-m", "unittest", "discover",
-                "-s", str(tests), "-p", "test*.py", "-v",
+                str(test_python),
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                str(tests),
+                "-p",
+                "test*.py",
+                "-v",
             ]
 
             with tempfile.TemporaryFile() as captured:

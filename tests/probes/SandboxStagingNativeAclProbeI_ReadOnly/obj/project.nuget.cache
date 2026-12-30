@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "3Xcs4I8fjMM=",
+  "dgSpecHash": "zMz5QCVRGjc=",
   "success": true,
-  "projectFilePath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeAclProbeI_ReadOnly\\SandboxStagingNativeAclProbeI_ReadOnly.csproj",
+  "projectFilePath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeAclProbeI_ReadOnly\\SandboxStagingNativeAclProbeI_ReadOnly.csproj",
   "expectedPackageFiles": [],
   "logs": []
 }

@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "z31viPDF9Ns=",
+  "dgSpecHash": "2N5LnMBYwEs=",
   "success": true,
-  "projectFilePath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeNtCreateFileAbiProbe\\SandboxStagingNativeNtCreateFileAbiProbe.csproj",
+  "projectFilePath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeNtCreateFileAbiProbe\\SandboxStagingNativeNtCreateFileAbiProbe.csproj",
   "expectedPackageFiles": [],
   "logs": []
 }

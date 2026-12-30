@@ -3,15 +3,253 @@ from pathlib import Path
 import unittest
 import xml.etree.ElementTree as ET
 
+import pytest
+from unittest.mock import patch
+
 from app.core.windows_sandbox import (
     SANDBOX_MEMORY_MB,
     WindowsSandboxBuildRunner,
     WindowsSandboxRunner,
+    WindowsSandboxError,
     _GUEST_BUILD_LOGON_SCRIPT,
     _GUEST_BUILD_RUNNER,
     _GUEST_LOGON_SCRIPT,
     _GUEST_TEST_RUNNER,
 )
+
+
+# ---------------------------------------------------------------------------
+# Pytest-style unit tests
+# ---------------------------------------------------------------------------
+
+
+class TestWindowsSandboxError:
+    """Test WindowsSandboxError exception."""
+
+    def test_is_runtime_error(self):
+        assert issubclass(WindowsSandboxError, RuntimeError)
+
+    def test_error_message(self):
+        err = WindowsSandboxError("test error")
+        assert str(err) == "test error"
+
+
+class TestGuestScripts:
+    """Test guest script loading."""
+
+    def test_guest_test_runner_has_sandbox_paths(self):
+        assert "C:\\SandboxWheelhouse" in _GUEST_TEST_RUNNER
+        assert "C:\\SandboxProject" in _GUEST_TEST_RUNNER
+
+    def test_guest_logon_script_has_timeout(self):
+        assert "Sandbox worker exceeded its time limit" in _GUEST_LOGON_SCRIPT
+
+    def test_guest_build_runner_has_pip_offline(self):
+        assert "--no-index" in _GUEST_BUILD_RUNNER
+        assert "--require-hashes" in _GUEST_BUILD_RUNNER
+
+    def test_guest_build_logon_script_has_timeout(self):
+        assert "Sandbox build exceeded its time limit" in _GUEST_BUILD_LOGON_SCRIPT
+
+
+class TestAssertNotLink:
+    """Test _assert_not_link helper."""
+
+    def test_real_path_passes(self, tmp_path):
+        from app.core.windows_sandbox import _assert_not_link
+
+        _assert_not_link(tmp_path)
+
+    def test_symlink_raises(self, tmp_path):
+        from app.core.windows_sandbox import _assert_not_link
+
+        link = tmp_path / "link"
+        try:
+            link.symlink_to(tmp_path, target_is_directory=True)
+        except OSError:
+            pytest.skip("Cannot create symlink (may require admin)")
+
+        with pytest.raises(WindowsSandboxError, match="Symlink"):
+            _assert_not_link(link)
+
+
+class TestAssertRealDir:
+    """Test _assert_real_dir helper."""
+
+    def test_real_dir_passes(self, tmp_path):
+        from app.core.windows_sandbox import _assert_real_dir
+
+        _assert_real_dir(tmp_path)
+
+    def test_file_raises(self, tmp_path):
+        from app.core.windows_sandbox import _assert_real_dir
+
+        file_path = tmp_path / "file.txt"
+        file_path.write_text("x")
+
+        with pytest.raises(WindowsSandboxError, match="Expected a real directory"):
+            _assert_real_dir(file_path)
+
+    def test_nonexistent_raises(self, tmp_path):
+        from app.core.windows_sandbox import _assert_real_dir
+
+        nonexistent = tmp_path / "nonexistent"
+
+        with pytest.raises(WindowsSandboxError, match="Expected a real directory"):
+            _assert_real_dir(nonexistent)
+
+
+class TestWriteConfig:
+    """Test WSB config generation."""
+
+    def test_config_disables_networking(self, tmp_path):
+        project = tmp_path / "project"
+        tools = tmp_path / "tools"
+        output = tmp_path / "output"
+        python = tmp_path / "python"
+        wheels = tmp_path / "wheels"
+
+        for d in (project, tools, output, python, wheels):
+            d.mkdir()
+
+        config = tmp_path / "config.wsb"
+        WindowsSandboxRunner._write_config(config, project, tools, output, python, wheels)
+
+        tree = ET.parse(config).getroot()
+        assert tree.findtext("Networking") == "Disable"
+        assert tree.findtext("ProtectedClient") == "Enable"
+        assert tree.findtext("MemoryInMB") == str(SANDBOX_MEMORY_MB)
+
+    def test_config_only_output_is_writable(self, tmp_path):
+        project = tmp_path / "project"
+        tools = tmp_path / "tools"
+        output = tmp_path / "output"
+        python = tmp_path / "python"
+        wheels = tmp_path / "wheels"
+
+        for d in (project, tools, output, python, wheels):
+            d.mkdir()
+
+        config = tmp_path / "config.wsb"
+        WindowsSandboxRunner._write_config(config, project, tools, output, python, wheels)
+
+        tree = ET.parse(config).getroot()
+        mappings = tree.findall("./MappedFolders/MappedFolder")
+        writable = [m.findtext("SandboxFolder") for m in mappings if m.findtext("ReadOnly") == "false"]
+        assert writable == [r"C:\SandboxOutput"]
+
+    def test_config_with_icon(self, tmp_path):
+        project = tmp_path / "project"
+        tools = tmp_path / "tools"
+        output = tmp_path / "output"
+        python = tmp_path / "python"
+        wheels = tmp_path / "wheels"
+        icon = tmp_path / "icon"
+
+        for d in (project, tools, output, python, wheels, icon):
+            d.mkdir()
+
+        config = tmp_path / "config.wsb"
+        WindowsSandboxRunner._write_config(
+            config, project, tools, output, python, wheels,
+            icon_root=icon,
+        )
+
+        tree = ET.parse(config).getroot()
+        folders = {m.findtext("SandboxFolder") for m in tree.findall("./MappedFolders/MappedFolder")}
+        assert r"C:\SandboxIcon" in folders
+
+
+class TestStageProject:
+    """Test project staging."""
+
+    def test_staging_excludes_git_and_venv(self, tmp_path):
+        source = tmp_path / "source"
+        source.mkdir()
+        (source / "main.py").write_text("x")
+        (source / ".git").mkdir()
+        (source / "venv").mkdir()
+        (source / "tests").mkdir()
+        (source / "tests" / "test_main.py").write_text("pass")
+
+        staged = tmp_path / "staged"
+        WindowsSandboxRunner._stage_project(source, staged)
+
+        assert (staged / "main.py").exists()
+        assert not (staged / ".git").exists()
+        assert not (staged / "venv").exists()
+        assert (staged / "tests" / "test_main.py").exists()
+
+    def test_staging_validates_tree(self, tmp_path):
+        source = tmp_path / "source"
+        source.mkdir()
+        (source / "main.py").write_text("x")
+
+        staged = tmp_path / "staged"
+        WindowsSandboxRunner._stage_project(source, staged)
+
+        # Should not raise
+        WindowsSandboxRunner._validate_project_tree(staged)
+
+
+class TestProjectRoot:
+    """Test _project_root resolution."""
+
+    def test_project_root_found(self, tmp_path):
+        project = tmp_path / "test_project"
+        project.mkdir()
+
+        with patch("app.core.windows_sandbox.ProjectTestEnvironment"), \
+             patch("app.core.windows_sandbox.TestRunner"):
+            runner = WindowsSandboxRunner(
+                workspace_root=tmp_path,
+                sandbox_executable="/dev/null",
+            )
+
+        root = runner._project_root("test_project")
+        assert root == project.resolve()
+
+    def test_project_root_not_found(self, tmp_path):
+        with patch("app.core.windows_sandbox.ProjectTestEnvironment"), \
+             patch("app.core.windows_sandbox.TestRunner"):
+            runner = WindowsSandboxRunner(
+                workspace_root=tmp_path,
+                sandbox_executable="/dev/null",
+            )
+
+        with pytest.raises(FileNotFoundError):
+            runner._project_root("nonexistent")
+
+
+class TestBuildPublish:
+    """Test build artifact publishing."""
+
+    def test_publish_file(self, tmp_path):
+        source = tmp_path / "sandbox.exe"
+        target = tmp_path / "dist" / "Sample.exe"
+        target.parent.mkdir()
+        source.write_bytes(b"new")
+
+        WindowsSandboxBuildRunner._publish_file(source, target)
+        assert target.read_bytes() == b"new"
+
+    def test_publish_directory(self, tmp_path):
+        source_dir = tmp_path / "sandbox-dir"
+        target_dir = tmp_path / "dist" / "Sample"
+        source_dir.mkdir()
+        target_dir.parent.mkdir(parents=True)
+        target_dir.mkdir()
+        (source_dir / "new.dll").write_bytes(b"new")
+        (target_dir / "old.dll").write_bytes(b"old")
+
+        WindowsSandboxBuildRunner._publish_directory(source_dir, target_dir)
+
+        assert sorted(p.name for p in target_dir.iterdir()) == ["new.dll"]
+
+
+# ---------------------------------------------------------------------------
+# Existing unittest tests
+# ---------------------------------------------------------------------------
 
 
 class WindowsSandboxConfigTests(unittest.TestCase):

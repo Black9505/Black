@@ -1,4 +1,5 @@
 """Ollama connection and model configuration."""
+
 from __future__ import annotations
 
 import json
@@ -18,6 +19,7 @@ __all__ = [
     "get_model",
     "get_timeout",
     "get_options",
+    "get_verify_ssl",
 ]
 
 DEFAULT_CONFIG: dict = {
@@ -25,6 +27,7 @@ DEFAULT_CONFIG: dict = {
     "tags_url": "http://localhost:11434/api/tags",
     "model": "qwen2.5-coder:7b",
     "timeout": 900,
+    "verify_ssl": True,
     "options": {
         "temperature": 0.2,
         "num_ctx": 16384,
@@ -41,6 +44,7 @@ _REQUIRED_FIELDS: dict[str, type] = {
     "tags_url": str,
     "model": str,
     "timeout": (int, float),
+    "verify_ssl": bool,
     "options": dict,
 }
 
@@ -76,6 +80,7 @@ def _validate_config(data: dict) -> dict:
         # Extra validation for URL fields.
         if key in ("api_url", "tags_url") and isinstance(value, str):
             from urllib.parse import urlparse
+
             parsed = urlparse(value)
             if parsed.scheme not in _VALID_SCHEMES:
                 logger.warning(
@@ -86,12 +91,22 @@ def _validate_config(data: dict) -> dict:
                 clean[key] = DEFAULT_CONFIG[key]
                 continue
 
+            # Security: Ollama must be local to prevent prompt exfiltration.
+            hostname = parsed.hostname or ""
+            if hostname not in ("localhost", "127.0.0.1", "::1", ""):
+                logger.warning(
+                    "Config field '%s' points to remote host '%s'. "
+                    "Ollama must run on localhost. Using default.",
+                    key,
+                    hostname,
+                )
+                clean[key] = DEFAULT_CONFIG[key]
+                continue
+
         # Extra validation for timeout.
         if key == "timeout" and isinstance(value, (int, float)):
             if value <= 0 or value >= 3600:
-                logger.warning(
-                    "Config field 'timeout' out of range (0, 3600), using default."
-                )
+                logger.warning("Config field 'timeout' out of range (0, 3600), using default.")
                 clean[key] = DEFAULT_CONFIG[key]
                 continue
 
@@ -111,9 +126,7 @@ def _validate_config(data: dict) -> dict:
             elif isinstance(opt_val, type(opt_default)):
                 clean_options[opt_key] = opt_val
             else:
-                logger.warning(
-                    "Config options '%s' has invalid type, using default.", opt_key
-                )
+                logger.warning("Config options '%s' has invalid type, using default.", opt_key)
                 clean_options[opt_key] = opt_default
         clean["options"] = clean_options
 
@@ -144,7 +157,15 @@ def load_config(project_root: Optional[Path] = None) -> dict:
 
 
 def save_config(config: dict, project_root: Optional[Path] = None) -> None:
-    """Persist Ollama configuration to file."""
+    """Persist Ollama configuration to file.
+
+    Parameters
+    ----------
+    config : dict
+        Configuration dictionary to save.
+    project_root : Path, optional
+        Project root directory. If ``None``, uses the global data directory.
+    """
     path = _config_path(project_root)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
@@ -154,25 +175,102 @@ def save_config(config: dict, project_root: Optional[Path] = None) -> None:
 
 
 def get_api_url(config: Optional[dict] = None) -> str:
+    """Get the Ollama API chat endpoint URL.
+
+    Parameters
+    ----------
+    config : dict, optional
+        Configuration dictionary. If ``None``, loads from file.
+
+    Returns
+    -------
+    str
+        The API URL (e.g. ``"http://localhost:11434/api/chat"``).
+    """
     cfg = config or load_config()
     return cfg.get("api_url", DEFAULT_CONFIG["api_url"])
 
 
 def get_tags_url(config: Optional[dict] = None) -> str:
+    """Get the Ollama tags listing endpoint URL.
+
+    Parameters
+    ----------
+    config : dict, optional
+        Configuration dictionary. If ``None``, loads from file.
+
+    Returns
+    -------
+    str
+        The tags URL (e.g. ``"http://localhost:11434/api/tags"``).
+    """
     cfg = config or load_config()
     return cfg.get("tags_url", DEFAULT_CONFIG["tags_url"])
 
 
 def get_model(config: Optional[dict] = None) -> str:
+    """Get the default model name.
+
+    Parameters
+    ----------
+    config : dict, optional
+        Configuration dictionary. If ``None``, loads from file.
+
+    Returns
+    -------
+    str
+        The model name (e.g. ``"qwen2.5-coder:7b"``).
+    """
     cfg = config or load_config()
     return cfg.get("model", DEFAULT_CONFIG["model"])
 
 
 def get_timeout(config: Optional[dict] = None) -> int:
+    """Get the API request timeout in seconds.
+
+    Parameters
+    ----------
+    config : dict, optional
+        Configuration dictionary. If ``None``, loads from file.
+
+    Returns
+    -------
+    int
+        Timeout in seconds (default ``900``).
+    """
     cfg = config or load_config()
     return int(cfg.get("timeout", DEFAULT_CONFIG["timeout"]))
 
 
 def get_options(config: Optional[dict] = None) -> dict:
+    """Get the Ollama model options.
+
+    Parameters
+    ----------
+    config : dict, optional
+        Configuration dictionary. If ``None``, loads from file.
+
+    Returns
+    -------
+    dict
+        Model options dict.
+    """
     cfg = config or load_config()
     return dict(cfg.get("options", DEFAULT_CONFIG["options"]))
+
+
+def get_verify_ssl(config: Optional[dict] = None) -> bool:
+    """Get SSL verification setting for remote Ollama connections.
+
+    Parameters
+    ----------
+    config : dict, optional
+        Configuration dictionary. If ``None``, loads from file.
+
+    Returns
+    -------
+    bool
+        ``True`` to verify SSL certificates, ``False`` to skip verification.
+    """
+    cfg = config or load_config()
+    return cfg.get("verify_ssl", DEFAULT_CONFIG["verify_ssl"])

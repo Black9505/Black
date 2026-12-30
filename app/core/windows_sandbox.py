@@ -4,6 +4,7 @@ Guest scripts (_GUEST_TEST_RUNNER, _GUEST_BUILD_RUNNER, _GUEST_LOGON_SCRIPT,
 _GUEST_BUILD_LOGON_SCRIPT) are loaded from separate files in app/core/sandbox/
 to enable linting, syntax checking, and IDE support for guest code.
 """
+
 from __future__ import annotations
 
 import json
@@ -17,21 +18,11 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Optional
+from typing import Any
 
 from ._path_utils import _is_junction
-
-from .config import (
-    MAX_BUILD_OUTPUT_SIZE,
-    MAX_OUTPUT_SIZE,
-    MAX_PROJECT_FILES,
-    MAX_PROJECT_SIZE,
-    MAX_WINDOWS_PATH_UNITS,
-    SANDBOX_BUILD_TIMEOUT_SECONDS,
-    SANDBOX_MEMORY_MB,
-    SANDBOX_TEMP_PREFIX,
-    SANDBOX_TIMEOUT_SECONDS,
-)
+from .config import (MAX_BUILD_OUTPUT_SIZE, MAX_OUTPUT_SIZE, MAX_PROJECT_FILES, MAX_PROJECT_SIZE,
+                     SANDBOX_BUILD_TIMEOUT_SECONDS, SANDBOX_MEMORY_MB, SANDBOX_TIMEOUT_SECONDS)
 
 __all__ = [
     "SANDBOX_MEMORY_MB",
@@ -43,16 +34,10 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 try:
-    from .project_environment import (
-        MAX_BUILD_WHEELHOUSE_SIZE,
-        ProjectTestEnvironment,
-    )
+    from .project_environment import MAX_BUILD_WHEELHOUSE_SIZE, ProjectTestEnvironment
     from .test_runner import TestRunner
 except ImportError:
-    from project_environment import (
-        MAX_BUILD_WHEELHOUSE_SIZE,
-        ProjectTestEnvironment,
-    )
+    from project_environment import MAX_BUILD_WHEELHOUSE_SIZE, ProjectTestEnvironment
     from test_runner import TestRunner
 
 
@@ -79,17 +64,11 @@ def _assert_not_link(path: Path, context: str = "") -> None:
         Extra description appended to the error message.
     """
     if path.is_symlink():
-        raise WindowsSandboxError(
-            f"Symlink is not allowed{f': {context}' if context else ''}: {path}"
-        )
+        raise WindowsSandboxError(f"Symlink is not allowed{f': {context}' if context else ''}: {path}")
     if hasattr(Path, "is_junction") and path.is_junction():
-        raise WindowsSandboxError(
-            f"Junction is not allowed{f': {context}' if context else ''}: {path}"
-        )
+        raise WindowsSandboxError(f"Junction is not allowed{f': {context}' if context else ''}: {path}")
     if not hasattr(Path, "is_junction") and _is_junction(path):
-        raise WindowsSandboxError(
-            f"Junction is not allowed{f': {context}' if context else ''}: {path}"
-        )
+        raise WindowsSandboxError(f"Junction is not allowed{f': {context}' if context else ''}: {path}")
 
 
 def _assert_real_dir(path: Path, context: str = "") -> None:
@@ -98,20 +77,16 @@ def _assert_real_dir(path: Path, context: str = "") -> None:
     Combines directory-existence and link checks in one call.
     """
     if not path.is_dir():
-        raise WindowsSandboxError(
-            f"Expected a real directory{f': {context}' if context else ''}: {path}"
-        )
+        raise WindowsSandboxError(f"Expected a real directory{f': {context}' if context else ''}: {path}")
     _assert_not_link(path, context)
 
 
 # Load guest scripts from separate files for linting and testability.
 _SANDBOX_SCRIPTS_DIR = Path(__file__).resolve().parent / "sandbox"
 
-_GUEST_TEST_RUNNER = (_SANDBOX_SCRIPTS_DIR / "guest_test_runner.py").read_text(
-    encoding="utf-8"
-)
+_GUEST_TEST_RUNNER = (_SANDBOX_SCRIPTS_DIR / "guest_test_runner.py").read_text(encoding="utf-8")
 
-_GUEST_LOGON_SCRIPT = r'''$ErrorActionPreference = 'Stop'
+_GUEST_LOGON_SCRIPT = r"""$ErrorActionPreference = 'Stop'
 $python = 'C:\SandboxPython\python.exe'
 $runner = 'C:\SandboxTools\run_tests.py'
 $output = 'C:\SandboxOutput\result.json'
@@ -148,9 +123,9 @@ try {
     # and could be dangerous if sandbox isolation is compromised.
     exit 0
 }
-'''
+"""
 
-_GUEST_BUILD_RUNNER = r'''import json
+_GUEST_BUILD_RUNNER = r"""import json
 import os
 from pathlib import Path
 import re
@@ -336,9 +311,9 @@ except Exception as error:
 temporary = output_path.with_suffix(".tmp")
 temporary.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
 os.replace(temporary, output_path)
-'''
+"""
 
-_GUEST_BUILD_LOGON_SCRIPT = r'''$ErrorActionPreference = 'Stop'
+_GUEST_BUILD_LOGON_SCRIPT = r"""$ErrorActionPreference = 'Stop'
 $python = 'C:\SandboxPython\python.exe'
 $runner = 'C:\SandboxTools\run_build.py'
 $config = 'C:\SandboxTools\build.json'
@@ -377,7 +352,7 @@ try {
     # Windows Sandbox VM shuts down automatically when the session ends.
     exit 0
 }
-'''
+"""
 
 
 class WindowsSandboxError(RuntimeError):
@@ -400,10 +375,7 @@ class WindowsSandboxRunner:
             environment_root=environment_root,
         )
         self.sandbox_executable = Path(
-            sandbox_executable
-            or Path(os.environ.get("WINDIR", r"C:\Windows"))
-            / "System32"
-            / "WindowsSandbox.exe"
+            sandbox_executable or Path(os.environ.get("WINDIR", r"C:\Windows")) / "System32" / "WindowsSandbox.exe"
         )
         self.timeout = timeout
 
@@ -411,15 +383,11 @@ class WindowsSandboxRunner:
         self,
         project_name: str,
         wheelhouse: str | Path | None = None,
-    ) -> dict:
+    ) -> dict[str, Any]:
         if os.name != "nt":
-            raise WindowsSandboxError(
-                "Windows Sandbox is available only on Windows."
-            )
+            raise WindowsSandboxError("Windows Sandbox is available only on Windows.")
         if not self.sandbox_executable.is_file():
-            raise WindowsSandboxError(
-                "Windows Sandbox is not installed. Test execution was blocked."
-            )
+            raise WindowsSandboxError("Windows Sandbox is not installed. Test execution was blocked.")
 
         test_runner = TestRunner(self.workspace_root)
         if not test_runner.has_test_files(project_name):
@@ -437,9 +405,7 @@ class WindowsSandboxRunner:
             _assert_real_dir(wheelhouse_path, "wheelhouse")
             ProjectTestEnvironment._validate_wheelhouse(wheelhouse_path)
 
-        run_root = Path(
-            tempfile.mkdtemp(prefix="black_ai_sandbox_")
-        )
+        run_root = Path(tempfile.mkdtemp(prefix="black_ai_sandbox_"))
         try:
             project = run_root / "project"
             tools = run_root / "tools"
@@ -474,7 +440,7 @@ class WindowsSandboxRunner:
             self._cleanup_run_directory(run_root)
 
     @staticmethod
-    def _cleanup_run_directory(run_root):
+    def _cleanup_run_directory(run_root: Path) -> None:
         deadline = time.monotonic() + 20
         while run_root.exists():
             try:
@@ -531,19 +497,13 @@ class WindowsSandboxRunner:
                 try:
                     size = path.stat().st_size
                 except OSError as error:
-                    raise WindowsSandboxError(
-                        f"Could not inspect project file: {path}: {error}"
-                    ) from error
+                    raise WindowsSandboxError(f"Could not inspect project file: {path}: {error}") from error
                 file_count += 1
                 total_size += size
                 if file_count > MAX_PROJECT_FILES:
-                    raise WindowsSandboxError(
-                        f"Project exceeds the {MAX_PROJECT_FILES} file limit."
-                    )
+                    raise WindowsSandboxError(f"Project exceeds the {MAX_PROJECT_FILES} file limit.")
                 if total_size > MAX_PROJECT_SIZE:
-                    raise WindowsSandboxError(
-                        "Project exceeds the 100 MB sandbox input limit."
-                    )
+                    raise WindowsSandboxError("Project exceeds the 100 MB sandbox input limit.")
 
     @classmethod
     def _stage_project(cls, source: Path, destination: Path) -> None:
@@ -610,29 +570,22 @@ class WindowsSandboxRunner:
             (python_root, r"C:\SandboxPython", True),
         ]
         if wheelhouse_root is not None:
-            mappings.append(
-                (wheelhouse_root, r"C:\SandboxWheelhouse", True)
-            )
+            mappings.append((wheelhouse_root, r"C:\SandboxWheelhouse", True))
         if icon_root is not None:
-            mappings.append(
-                (icon_root, r"C:\SandboxIcon", True)
-            )
+            mappings.append((icon_root, r"C:\SandboxIcon", True))
 
         for host_path, sandbox_path, read_only in mappings:
             host_path_obj = Path(host_path)
             _assert_not_link(host_path_obj, f"sandbox mapping {sandbox_path}")
             if not host_path_obj.is_dir():
-                raise WindowsSandboxError(
-                    f"Sandbox mapping must be a real directory: {host_path_obj}"
-                )
+                raise WindowsSandboxError(f"Sandbox mapping must be a real directory: {host_path_obj}")
             folder = ET.SubElement(mapped, "MappedFolder")
             ET.SubElement(folder, "HostFolder").text = str(host_path_obj.resolve())
             ET.SubElement(folder, "SandboxFolder").text = sandbox_path
             ET.SubElement(folder, "ReadOnly").text = str(read_only).lower()
 
         command = (
-            r"powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass "
-            rf"-File C:\SandboxTools\{command_script}"
+            r"powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass " rf"-File C:\SandboxTools\{command_script}"
         )
         ET.SubElement(
             ET.SubElement(configuration, "LogonCommand"),
@@ -679,42 +632,28 @@ class WindowsSandboxRunner:
             details = (stderr or "").strip()
             raise WindowsSandboxError(
                 "Windows Sandbox closed without returning a result. "
-                "Confirm that the Windows Sandbox feature is enabled. "
-                + details[-2000:]
+                "Confirm that the Windows Sandbox feature is enabled. " + details[-2000:]
             )
 
     @staticmethod
     def _read_result(result_path: Path) -> dict:
         try:
             if result_path.stat().st_size > MAX_OUTPUT_SIZE + 10_000:
-                raise WindowsSandboxError(
-                    "Sandbox result exceeded the allowed size."
-                )
-            result = json.loads(
-                result_path.read_text(encoding="utf-8-sig")
-            )
+                raise WindowsSandboxError("Sandbox result exceeded the allowed size.")
+            result = json.loads(result_path.read_text(encoding="utf-8-sig"))
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
-            raise WindowsSandboxError(
-                f"Could not read the Windows Sandbox result: {error}"
-            ) from error
+            raise WindowsSandboxError(f"Could not read the Windows Sandbox result: {error}") from error
 
         required = {"success", "status", "return_code", "output"}
         if not isinstance(result, dict) or set(result) != required:
-            raise WindowsSandboxError(
-                "Windows Sandbox returned a malformed test result."
-            )
+            raise WindowsSandboxError("Windows Sandbox returned a malformed test result.")
         if (
             type(result["success"]) is not bool
             or not isinstance(result["status"], str)
-            or (
-                result["return_code"] is not None
-                and type(result["return_code"]) is not int
-            )
+            or (result["return_code"] is not None and type(result["return_code"]) is not int)
             or not isinstance(result["output"], str)
         ):
-            raise WindowsSandboxError(
-                "Windows Sandbox returned invalid result fields."
-            )
+            raise WindowsSandboxError("Windows Sandbox returned invalid result fields.")
         return result
 
 
@@ -756,11 +695,9 @@ class WindowsSandboxBuildRunner:
         wheelhouse: str | Path,
         requirements_payload: bytes,
         output_dir: str | Path,
-    ) -> dict:
+    ) -> dict[str, Any]:
         if os.name != "nt":
-            raise WindowsSandboxError(
-                "Windows Sandbox builds are supported only on Windows."
-            )
+            raise WindowsSandboxError("Windows Sandbox builds are supported only on Windows.")
         if not isinstance(project_name, str) or not re.fullmatch(
             r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}",
             project_name,
@@ -779,11 +716,7 @@ class WindowsSandboxBuildRunner:
         project_root = self.sandbox._project_root(project_name)
         self.sandbox._validate_project_tree(project_root)
         entry = (project_root / entry_file).resolve()
-        if (
-            not entry.is_relative_to(project_root)
-            or not entry.is_file()
-            or entry.suffix.casefold() != ".py"
-        ):
+        if not entry.is_relative_to(project_root) or not entry.is_file() or entry.suffix.casefold() != ".py":
             raise ValueError("Python entry file is outside the project.")
         relative_entry = entry.relative_to(project_root).as_posix()
 
@@ -833,9 +766,7 @@ class WindowsSandboxBuildRunner:
                 json.dumps(build_config, ensure_ascii=True),
                 encoding="utf-8",
             )
-            (tools / "build-requirements.txt").write_bytes(
-                requirements_payload
-            )
+            (tools / "build-requirements.txt").write_bytes(requirements_payload)
             (tools / "run_build.py").write_text(
                 _GUEST_BUILD_RUNNER,
                 encoding="utf-8",
@@ -870,9 +801,7 @@ class WindowsSandboxBuildRunner:
             if onefile:
                 artifact = artifact_root / f"{app_name}.exe"
                 if not artifact.is_file():
-                    raise WindowsSandboxError(
-                        "Sandbox build succeeded without the expected EXE."
-                    )
+                    raise WindowsSandboxError("Sandbox build succeeded without the expected EXE.")
                 self._validate_artifact_file(artifact)
                 exe_path = output_dir / f"{app_name}.exe"
                 self._publish_file(artifact, exe_path)
@@ -880,18 +809,14 @@ class WindowsSandboxBuildRunner:
                 artifact = artifact_root / app_name
                 exe_path = artifact / f"{app_name}.exe"
                 if not exe_path.is_file():
-                    raise WindowsSandboxError(
-                        "Sandbox build succeeded without the expected EXE."
-                    )
+                    raise WindowsSandboxError("Sandbox build succeeded without the expected EXE.")
                 self._validate_artifact_file(exe_path)
                 self._validate_artifact_tree(artifact)
                 self._publish_directory(artifact, output_dir / app_name)
 
             result["app_name"] = app_name
             result["exe_path"] = str(
-                output_dir / f"{app_name}.exe"
-                if onefile
-                else output_dir / app_name / f"{app_name}.exe"
+                output_dir / f"{app_name}.exe" if onefile else output_dir / app_name / f"{app_name}.exe"
             )
             return result
         finally:
@@ -900,26 +825,18 @@ class WindowsSandboxBuildRunner:
     @staticmethod
     def _validate_artifact_file(path: Path) -> None:
         if not path.is_file():
-            raise WindowsSandboxError(
-                "Sandbox returned an invalid EXE artifact."
-            )
+            raise WindowsSandboxError("Sandbox returned an invalid EXE artifact.")
         _assert_not_link(path, "artifact file")
         if path.stat().st_size == 0:
-            raise WindowsSandboxError(
-                "Sandbox returned an empty EXE artifact."
-            )
+            raise WindowsSandboxError("Sandbox returned an empty EXE artifact.")
         if path.stat().st_size > MAX_BUILD_OUTPUT_SIZE:
-            raise WindowsSandboxError(
-                "Sandbox EXE exceeds the 1.5 GB output limit."
-            )
+            raise WindowsSandboxError("Sandbox EXE exceeds the 1.5 GB output limit.")
 
     @staticmethod
     def _validate_artifact_tree(root: Path) -> None:
         """Validate the build output directory tree for safety."""
         if not root.is_dir():
-            raise WindowsSandboxError(
-                "Sandbox returned an invalid build directory."
-            )
+            raise WindowsSandboxError("Sandbox returned an invalid build directory.")
         _assert_not_link(root, "artifact tree root")
         file_count = 0
         total_size = 0
@@ -935,28 +852,20 @@ class WindowsSandboxBuildRunner:
             for name in filenames:
                 item = current_path / name
                 if not item.is_file():
-                    raise WindowsSandboxError(
-                        "Sandbox build output contains an invalid file."
-                    )
+                    raise WindowsSandboxError("Sandbox build output contains an invalid file.")
                 _assert_not_link(item, "artifact file")
                 file_count += 1
                 total_size += item.stat().st_size
                 if file_count > MAX_PROJECT_FILES:
-                    raise WindowsSandboxError(
-                        "Sandbox build output contains too many files."
-                    )
+                    raise WindowsSandboxError("Sandbox build output contains too many files.")
                 if total_size > MAX_BUILD_OUTPUT_SIZE:
-                    raise WindowsSandboxError(
-                        "Sandbox build output exceeds the 1.5 GB limit."
-                    )
+                    raise WindowsSandboxError("Sandbox build output exceeds the 1.5 GB limit.")
 
     @staticmethod
     def _publish_file(source: Path, destination: Path) -> None:
         _assert_not_link(destination, "EXE output")
         if destination.exists() and not destination.is_file():
-            raise WindowsSandboxError(
-                "Existing EXE output is not a regular file."
-            )
+            raise WindowsSandboxError("Existing EXE output is not a regular file.")
         handle, temporary_name = tempfile.mkstemp(
             prefix=f".{destination.name}.",
             suffix=".tmp",
@@ -974,22 +883,24 @@ class WindowsSandboxBuildRunner:
     def _publish_directory(source: Path, destination: Path) -> None:
         _assert_not_link(destination, "build output directory")
         if destination.exists() and not destination.is_dir():
-            raise WindowsSandboxError(
-                "Existing build output is not a directory."
-            )
+            raise WindowsSandboxError("Existing build output is not a directory.")
         parent = destination.parent
-        staged = Path(tempfile.mkdtemp(
-            prefix=f".{destination.name}.stage-",
-            dir=parent,
-        ))
+        staged = Path(
+            tempfile.mkdtemp(
+                prefix=f".{destination.name}.stage-",
+                dir=parent,
+            )
+        )
         backup = None
         try:
             shutil.copytree(source, staged, dirs_exist_ok=True)
             if destination.exists():
-                backup = Path(tempfile.mkdtemp(
-                    prefix=f".{destination.name}.backup-",
-                    dir=parent,
-                ))
+                backup = Path(
+                    tempfile.mkdtemp(
+                        prefix=f".{destination.name}.backup-",
+                        dir=parent,
+                    )
+                )
                 backup.rmdir()
                 os.replace(destination, backup)
             try:

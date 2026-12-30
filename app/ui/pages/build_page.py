@@ -1,27 +1,10 @@
 """Build Center page widget."""
+
 from pathlib import Path
+
 from app.core._path_utils import _is_link
-
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (
-    QCheckBox,
-    QDialog,
-    QFileDialog,
-    QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QListWidget,
-    QMessageBox,
-    QPushButton,
-    QFrame,
-    QTextEdit,
-    QVBoxLayout,
-    QWidget,
-    QSizePolicy,
-)
-
-from PySide6.QtCore import QUrl
+from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+                               QPushButton, QSizePolicy, QTextEdit, QVBoxLayout, QWidget)
 
 
 class BuildPage(QWidget):
@@ -55,9 +38,7 @@ class BuildPage(QWidget):
         self.build_project_combo.setMinimumHeight(38)
         layout.addWidget(self.build_project_combo)
 
-        self.build_refresh_button = QPushButton(
-            self.language_manager.get("build.refresh")
-        )
+        self.build_refresh_button = QPushButton(self.language_manager.get("build.refresh"))
         self.build_refresh_button.clicked.connect(self._populate_projects)
         layout.addWidget(self.build_refresh_button)
 
@@ -69,14 +50,10 @@ class BuildPage(QWidget):
         layout.addWidget(self.build_entry_input)
 
         # App name
-        self.build_app_name_label = QLabel(
-            self.language_manager.get("build.app_name")
-        )
+        self.build_app_name_label = QLabel(self.language_manager.get("build.app_name"))
         layout.addWidget(self.build_app_name_label)
         self.build_app_name_input = QLineEdit()
-        self.build_app_name_input.setPlaceholderText(
-            self.language_manager.get("build.app_name_placeholder")
-        )
+        self.build_app_name_input.setPlaceholderText(self.language_manager.get("build.app_name_placeholder"))
         self.build_app_name_input.setMinimumHeight(38)
         layout.addWidget(self.build_app_name_input)
 
@@ -86,66 +63,47 @@ class BuildPage(QWidget):
         icon_row = QHBoxLayout()
         self.build_icon_input = QLineEdit()
         self.build_icon_input.setReadOnly(True)
-        self.build_icon_input.setPlaceholderText(
-            self.language_manager.get("build.icon_placeholder")
-        )
+        self.build_icon_input.setPlaceholderText(self.language_manager.get("build.icon_placeholder"))
         icon_row.addWidget(self.build_icon_input)
-        self.build_icon_button = QPushButton(
-            self.language_manager.get("build.select_icon")
-        )
+        self.build_icon_button = QPushButton(self.language_manager.get("build.select_icon"))
         self.build_icon_button.clicked.connect(self._select_build_icon)
         icon_row.addWidget(self.build_icon_button)
         layout.addLayout(icon_row)
 
         # Options
-        self.build_onefile_checkbox = QCheckBox(
-            self.language_manager.get("build.onefile")
-        )
+        self.build_onefile_checkbox = QCheckBox(self.language_manager.get("build.onefile"))
         self.build_onefile_checkbox.setChecked(True)
         layout.addWidget(self.build_onefile_checkbox)
 
-        self.build_windowed_checkbox = QCheckBox(
-            self.language_manager.get("build.windowed")
-        )
+        self.build_windowed_checkbox = QCheckBox(self.language_manager.get("build.windowed"))
         self.build_windowed_checkbox.setChecked(True)
         layout.addWidget(self.build_windowed_checkbox)
 
         # Build button
-        self.exe_build_button = QPushButton(
-            self.language_manager.get("build.button")
-        )
+        self.exe_build_button = QPushButton(self.language_manager.get("build.button"))
         self.exe_build_button.setMinimumHeight(48)
         layout.addWidget(self.exe_build_button)
 
         # Open folder
-        self.build_open_folder_button = QPushButton(
-            self.language_manager.get("build.open_folder")
-        )
+        self.build_open_folder_button = QPushButton(self.language_manager.get("build.open_folder"))
         self.build_open_folder_button.setEnabled(False)
         layout.addWidget(self.build_open_folder_button)
 
         # Status
-        self.build_status_label = QLabel(
-            self.language_manager.get("build.ready")
-        )
+        self.build_status_label = QLabel(self.language_manager.get("build.ready"))
         layout.addWidget(self.build_status_label)
 
         # Log
         self.build_log_label = QLabel(self.language_manager.get("build.log"))
         layout.addWidget(self.build_log_label)
 
-        self.build_full_log_button = QPushButton(
-            self.language_manager.get("build.full_log")
-        )
+        self.build_full_log_button = QPushButton(self.language_manager.get("build.full_log"))
         layout.addWidget(self.build_full_log_button)
 
         self.build_log = QTextEdit()
         self.build_log.setReadOnly(True)
         self.build_log.setMinimumHeight(220)
-        self.build_log.setSizePolicy(
-            QSizePolicy.Expanding,
-            QSizePolicy.Expanding
-        )
+        self.build_log.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         layout.addWidget(self.build_log)
 
         self._populate_projects()
@@ -156,23 +114,15 @@ class BuildPage(QWidget):
         self.build_project_combo.clear()
 
         if projects_dir.exists():
-            names = sorted(
-                p.name
-                for p in projects_dir.iterdir()
-                if p.is_dir() and not _is_link(p)
-            )
+            names = sorted(p.name for p in projects_dir.iterdir() if p.is_dir() and not _is_link(p))
             for name in names:
                 self.build_project_combo.addItem(name)
 
         if self.build_project_combo.count() == 0:
-            self.build_status_label.setText(
-                self.language_manager.get("build.no_projects")
-            )
+            self.build_status_label.setText(self.language_manager.get("build.no_projects"))
         else:
             self.build_status_label.setText(
-                self.language_manager.get("build.projects_found").format(
-                    count=self.build_project_combo.count()
-                )
+                self.language_manager.get("build.projects_found").format(count=self.build_project_combo.count())
             )
 
     def _select_build_icon(self):

@@ -13,11 +13,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeNtCreateFileRuntimeProbe\\SandboxStagingNativeNtCreateFileRuntimeProbe.csproj",
+      "projectUniqueName": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeNtCreateFileRuntimeProbe\\SandboxStagingNativeNtCreateFileRuntimeProbe.csproj",
       "projectName": "SandboxStagingNativeNtCreateFileRuntimeProbe",
-      "projectPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeNtCreateFileRuntimeProbe\\SandboxStagingNativeNtCreateFileRuntimeProbe.csproj",
+      "projectPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeNtCreateFileRuntimeProbe\\SandboxStagingNativeNtCreateFileRuntimeProbe.csproj",
       "packagesPath": "C:\\Users\\Black\\.nuget\\packages\\",
-      "outputPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeNtCreateFileRuntimeProbe\\obj\\",
+      "outputPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeNtCreateFileRuntimeProbe\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\Black\\AppData\\Roaming\\NuGet\\NuGet.Config"

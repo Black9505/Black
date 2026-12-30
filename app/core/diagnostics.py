@@ -1,12 +1,16 @@
 """Diagnostics — collect system information."""
+
 from __future__ import annotations
 
+import logging
 import platform
 import socket
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Dict
+
+logger = logging.getLogger(__name__)
 
 
 def get_python_info() -> Dict[str, Any]:
@@ -42,15 +46,11 @@ def get_ollama_info() -> Dict[str, Any]:
                 data = resp.json()
                 models = data.get("models", [])
                 result["status"] = "online"
-                result["models"] = [
-                    m.get("name", "unknown") for m in models
-                ]
+                result["models"] = [m.get("name", "unknown") for m in models]
                 result["model_count"] = len(models)
                 # Check if target model is available
                 target = result["target_model"]
-                result["target_available"] = any(
-                    target in m.get("name", "") for m in models
-                )
+                result["target_available"] = any(target in m.get("name", "") for m in models)
             else:
                 result["status"] = "error"
                 result["message"] = f"HTTP {resp.status_code}"
@@ -107,6 +107,7 @@ def get_gpu_info() -> Dict[str, Any]:
     # Check for Apple MPS (Metal Performance Shaders)
     try:
         import torch
+
         result["mps_available"] = torch.backends.mps.is_available()
     except (ImportError, AttributeError):
         pass
@@ -114,6 +115,7 @@ def get_gpu_info() -> Dict[str, Any]:
     # Check PyTorch CUDA
     try:
         import torch
+
         result["cuda_available"] = torch.cuda.is_available()
         if result["cuda_available"] and not result["detected"]:
             result["detected"] = True
@@ -131,6 +133,7 @@ def get_memory_info() -> Dict[str, Any]:
 
     try:
         import psutil
+
         vm = psutil.virtual_memory()
         result["total_gb"] = round(vm.total / (1024**3), 1)
         result["available_gb"] = round(vm.available / (1024**3), 1)
@@ -150,11 +153,10 @@ def get_memory_info() -> Dict[str, Any]:
             avail_kb = int(meminfo.get("MemAvailable", "0").split()[0])
             result["total_gb"] = round(total_kb / 1024 / 1024, 1)
             result["available_gb"] = round(avail_kb / 1024 / 1024, 1)
-            result["used_percent"] = round(
-                (1 - avail_kb / total_kb) * 100, 1
-            )
+            result["used_percent"] = round((1 - avail_kb / total_kb) * 100, 1)
             result["status"] = "ok"
-        except Exception:
+        except Exception as exc:
+            logger.debug("Memory info collection failed: %s", exc)
             result["status"] = "unavailable"
             result["message"] = "Could not read memory info"
 
@@ -186,7 +188,8 @@ def get_disk_info() -> Dict[str, Any]:
             _, _, proj_free = shutil.disk_usage(projects)
             result["projects_size_gb"] = round(size / (1024**3), 2)
             result["projects_free_gb"] = round(proj_free / (1024**3), 1)
-    except Exception:
+    except Exception as exc:
+        logger.debug("Disk info collection failed: %s", exc)
         result["status"] = "unavailable"
 
     return result
@@ -214,8 +217,8 @@ def get_network_info() -> Dict[str, Any]:
 
     try:
         result["hostname"] = socket.gethostname()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Hostname resolution failed: %s", exc)
 
     # Check local network
     try:
@@ -225,18 +228,19 @@ def get_network_info() -> Dict[str, Any]:
         sock.close()
         result["ollama_accessible"] = True
         result["connected"] = True
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Ollama connectivity check failed: %s", exc)
 
     # Check internet
     try:
         import ssl
         import urllib.request
+
         ssl_context = ssl.create_default_context()
         urllib.request.urlopen("https://www.google.com", timeout=3, context=ssl_context)
         result["internet"] = True
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Internet connectivity check failed: %s", exc)
 
     return result
 

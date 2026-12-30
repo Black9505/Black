@@ -13,11 +13,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeAclProbeI\\SandboxStagingNativeAclProbeI.csproj",
+      "projectUniqueName": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeAclProbeI\\SandboxStagingNativeAclProbeI.csproj",
       "projectName": "SandboxStagingNativeAclProbeI",
-      "projectPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeAclProbeI\\SandboxStagingNativeAclProbeI.csproj",
+      "projectPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeAclProbeI\\SandboxStagingNativeAclProbeI.csproj",
       "packagesPath": "C:\\Users\\Black\\.nuget\\packages\\",
-      "outputPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeAclProbeI\\obj\\",
+      "outputPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeAclProbeI\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\Black\\AppData\\Roaming\\NuGet\\NuGet.Config"

@@ -1,4 +1,5 @@
 """Language manager — loads translations from JSON files."""
+
 from __future__ import annotations
 
 import json
@@ -10,7 +11,7 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 from app.core._path_utils import DATA_DIR
-from app.core.app_settings import get_ui_language, set_ui_language
+from app.core.app_settings import set_ui_language
 
 
 class LanguageManager:
@@ -50,9 +51,7 @@ class LanguageManager:
             return
 
         try:
-            data = json.loads(
-                self.config_path.read_text(encoding="utf-8")
-            )
+            data = json.loads(self.config_path.read_text(encoding="utf-8"))
             language = data.get("language", self.DEFAULT_LANGUAGE)
             if language in self.SUPPORTED_LANGUAGES:
                 self.language = language
@@ -121,12 +120,8 @@ class LanguageManager:
 
     def get_available_languages(self):
         return {
-            "ru": self._translations.get("ru", {}).get(
-                "settings.language_ru", "Русский"
-            ),
-            "en": self._translations.get("en", {}).get(
-                "settings.language_en", "English"
-            ),
+            "ru": self._translations.get("ru", {}).get("settings.language_ru", "Русский"),
+            "en": self._translations.get("en", {}).get("settings.language_en", "English"),
         }
 
     def get_dashboard_translations(self):

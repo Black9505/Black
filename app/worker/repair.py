@@ -1,7 +1,8 @@
 """Repair workers — prepare and apply auto-repair patches."""
+
 import logging
-import sys
 from pathlib import Path
+
 from PySide6.QtCore import QThread, Signal
 
 logger = logging.getLogger(__name__)
@@ -21,7 +22,7 @@ class RepairPrepareWorker(QThread):
         manager = None
         try:
             from agents.team import AITeamOrchestrator
-            from core.auto_repair import AutoRepairManager
+            from app.core.auto_repair import AutoRepairManager
 
             orchestrator = AITeamOrchestrator()
 

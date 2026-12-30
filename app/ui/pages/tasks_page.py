@@ -1,27 +1,16 @@
 """Tasks page widget — manage AI development tasks."""
+
 import json
 import logging
 import threading
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (
-    QLabel,
-    QPushButton,
-    QTextEdit,
-    QVBoxLayout,
-    QHBoxLayout,
-    QWidget,
-    QFrame,
-    QListWidget,
-    QListWidgetItem,
-    QLineEdit,
-    QMessageBox,
-    QSizePolicy,
-)
 from PySide6.QtGui import QFont
+from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox,
+                               QPushButton, QSizePolicy, QTextEdit, QVBoxLayout, QWidget)
 
 
 class TasksPage(QWidget):
@@ -51,18 +40,19 @@ class TasksPage(QWidget):
         if self.tasks_file.exists():
             try:
                 with self._tasks_lock:
-                    with open(self.tasks_file, 'r', encoding='utf-8') as f:
+                    with open(self.tasks_file, "r", encoding="utf-8") as f:
                         return json.load(f)
-            except Exception as e:
-                logger.error("Failed to load tasks from %s: %s", self.tasks_file, e)
-                QTimer.singleShot(0, lambda: QMessageBox.warning(
-                    self,
-                    self.language_manager.get("common.error", "Ошибка"),
-                    self.language_manager.get(
-                        "tasks.load_error",
-                        f"Не удалось загрузить задачи: {e}\nБудет создан новый список задач.",
+            except Exception as exc:
+                logger.error("Failed to load tasks from %s: %s", self.tasks_file, exc)
+                error_msg = f"Не удалось загрузить задачи: {exc}\nБудет создан новый список задач."
+                QTimer.singleShot(
+                    0,
+                    lambda em=error_msg: QMessageBox.warning(
+                        self,
+                        self.language_manager.get("common.error", "Ошибка"),
+                        self.language_manager.get("tasks.load_error", em),
                     ),
-                ))
+                )
                 return []
         return []
 
@@ -71,7 +61,7 @@ class TasksPage(QWidget):
         try:
             self.tasks_file.parent.mkdir(parents=True, exist_ok=True)
             with self._tasks_lock:
-                with open(self.tasks_file, 'w', encoding='utf-8') as f:
+                with open(self.tasks_file, "w", encoding="utf-8") as f:
                     json.dump(self.tasks, f, ensure_ascii=False, indent=2)
         except Exception as e:
             logger.error("Failed to save tasks to %s: %s", self.tasks_file, e)
@@ -89,9 +79,7 @@ class TasksPage(QWidget):
         header.addStretch()
 
         # Add task button
-        self.add_task_button = QPushButton(
-            self.language_manager.get("tasks.add", "ДОБАВИТЬ ЗАДАЧУ")
-        )
+        self.add_task_button = QPushButton(self.language_manager.get("tasks.add", "ДОБАВИТЬ ЗАДАЧУ"))
         self.add_task_button.setObjectName("Action")
         self.add_task_button.clicked.connect(self._add_task_dialog)
         header.addWidget(self.add_task_button)
@@ -131,24 +119,18 @@ class TasksPage(QWidget):
 
         # Action buttons
         actions_layout = QHBoxLayout()
-        self.execute_button = QPushButton(
-            self.language_manager.get("tasks.execute", "НАЧАТЬ ВЫПОЛНЕНИЕ")
-        )
+        self.execute_button = QPushButton(self.language_manager.get("tasks.execute", "НАЧАТЬ ВЫПОЛНЕНИЕ"))
         self.execute_button.setObjectName("Action")
         self.execute_button.clicked.connect(self._execute_task)
         actions_layout.addWidget(self.execute_button)
 
-        self.complete_button = QPushButton(
-            self.language_manager.get("tasks.complete", "ЗАВЕРШИТЬ")
-        )
+        self.complete_button = QPushButton(self.language_manager.get("tasks.complete", "ЗАВЕРШИТЬ"))
         self.complete_button.setObjectName("Success")
         self.complete_button.clicked.connect(self._complete_task)
         self.complete_button.setEnabled(False)
         actions_layout.addWidget(self.complete_button)
 
-        self.delete_button = QPushButton(
-            self.language_manager.get("tasks.delete", "УДАЛИТЬ ЗАДАЧУ")
-        )
+        self.delete_button = QPushButton(self.language_manager.get("tasks.delete", "УДАЛИТЬ ЗАДАЧУ"))
         self.delete_button.setObjectName("Danger")
         self.delete_button.clicked.connect(self._delete_task)
         actions_layout.addWidget(self.delete_button)
@@ -163,11 +145,11 @@ class TasksPage(QWidget):
     def _refresh_task_list(self):
         """Refresh task list display."""
         self.task_list.clear()
-        
+
         for i, task in enumerate(self.tasks):
             status = task.get("status", "pending")
             title = task.get("title", "Без названия")
-            
+
             # Status icon
             if status == "done":
                 icon = "✅ "
@@ -175,27 +157,27 @@ class TasksPage(QWidget):
                 icon = "🔄 "
             else:
                 icon = "⏳ "
-            
+
             item = QListWidgetItem(f"{icon}{title}")
             item.setData(Qt.UserRole, i)
-            
+
             # Set font and color based on status
             font = QFont()
             font.setBold(status != "done")
             item.setFont(font)
-            
+
             if status == "done":
                 item.setForeground(Qt.darkGray)
             elif status == "in_progress":
                 item.setForeground(Qt.blue)
-            
+
             self.task_list.addItem(item)
-        
+
         # Update stats
         total = len(self.tasks)
         done = sum(1 for t in self.tasks if t.get("status") == "done")
         lang = "ru" if "tasks.title" in self.language_manager._translations else "en"
-        
+
         if lang == "ru":
             self.total_label.setText(f"Всего: {total}")
             self.done_label.setText(f"Выполнено: {done}")
@@ -205,8 +187,8 @@ class TasksPage(QWidget):
 
     def _add_task_dialog(self):
         """Show dialog to add a new task."""
-        from PySide6.QtWidgets import QDialog, QVBoxLayout, QLabel, QLineEdit, QTextEdit, QDialogButtonBox
-        
+        from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QLineEdit, QTextEdit, QVBoxLayout
+
         dialog = QDialog(self)
         dialog.setWindowTitle(
             self.language_manager.get("tasks.add_title", "Добавить задачу")
@@ -214,38 +196,32 @@ class TasksPage(QWidget):
             else "Add Task"
         )
         dialog.resize(500, 400)
-        
+
         layout = QVBoxLayout(dialog)
-        
+
         title_label = QLabel(self.language_manager.get("tasks.title_label", "Название:"))
         layout.addWidget(title_label)
-        
+
         title_input = QLineEdit()
-        title_input.setPlaceholderText(
-            self.language_manager.get("tasks.title_placeholder", "Введите название задачи")
-        )
+        title_input.setPlaceholderText(self.language_manager.get("tasks.title_placeholder", "Введите название задачи"))
         layout.addWidget(title_input)
-        
+
         desc_label = QLabel(self.language_manager.get("tasks.desc_label", "Описание:"))
         layout.addWidget(desc_label)
-        
+
         desc_input = QTextEdit()
-        desc_input.setPlaceholderText(
-            self.language_manager.get("tasks.desc_placeholder", "Опишите задачу подробно")
-        )
+        desc_input.setPlaceholderText(self.language_manager.get("tasks.desc_placeholder", "Опишите задачу подробно"))
         layout.addWidget(desc_input)
-        
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.Ok | QDialogButtonBox.Cancel
-        )
+
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)
-        
+
         if dialog.exec() == QDialog.Accepted:
             title = title_input.text().strip()
             description = desc_input.toPlainText().strip()
-            
+
             if title:
                 task = {
                     "id": len(self.tasks) + 1,
@@ -264,9 +240,8 @@ class TasksPage(QWidget):
         index = item.data(Qt.UserRole)
         if 0 <= index < len(self.tasks):
             task = self.tasks[index]
-            status = task.get("status", "pending").upper()
             lang = "ru" if "tasks.title" in self.language_manager._translations else "en"
-            
+
             if lang == "ru":
                 status_text = {"pending": "ОЖИДАНИЕ", "in_progress": "В ПРОЦЕССЕ", "done": "ВЫПОЛНЕНО"}.get(
                     task.get("status"), task.get("status", "UNKNOWN")
@@ -301,7 +276,7 @@ class TasksPage(QWidget):
                     f"{'='*60}\n"
                     f"{task.get('description', 'No description')}"
                 )
-            
+
             self.task_details.setText(details)
 
     def _execute_task(self):
@@ -311,22 +286,22 @@ class TasksPage(QWidget):
             QMessageBox.warning(
                 self,
                 self.language_manager.get("tasks.warning", "Предупреждение"),
-                self.language_manager.get("tasks.select_task", "Выберите задачу")
+                self.language_manager.get("tasks.select_task", "Выберите задачу"),
             )
             return
-        
+
         index = current_item.data(Qt.UserRole)
         if 0 <= index < len(self.tasks):
             task = self.tasks[index]
-            
+
             if task.get("status") == "done":
                 QMessageBox.information(
                     self,
                     self.language_manager.get("tasks.info", "Информация"),
-                    self.language_manager.get("tasks.already_done", "Задача уже выполнена")
+                    self.language_manager.get("tasks.already_done", "Задача уже выполнена"),
                 )
                 return
-            
+
             # Mark as in progress
             task["status"] = "in_progress"
             self._save_tasks()
@@ -356,9 +331,7 @@ class TasksPage(QWidget):
 
             # Reset buttons for next task
             self.execute_button.setEnabled(True)
-            self.execute_button.setText(
-                self.language_manager.get("tasks.execute", "НАЧАТЬ ВЫПОЛНЕНИЕ")
-            )
+            self.execute_button.setText(self.language_manager.get("tasks.execute", "НАЧАТЬ ВЫПОЛНЕНИЕ"))
             self.complete_button.setEnabled(False)
 
     def _delete_task(self):
@@ -368,30 +341,24 @@ class TasksPage(QWidget):
             QMessageBox.warning(
                 self,
                 self.language_manager.get("tasks.warning", "Предупреждение"),
-                self.language_manager.get("tasks.select_task", "Выберите задачу")
+                self.language_manager.get("tasks.select_task", "Выберите задачу"),
             )
             return
-        
+
         index = current_item.data(Qt.UserRole)
         if 0 <= index < len(self.tasks):
             task = self.tasks[index]
             lang = "ru" if "tasks.title" in self.language_manager._translations else "en"
-            
+
             if lang == "ru":
                 confirm = QMessageBox.question(
-                    self,
-                    "Удаление задачи",
-                    f"Удалить задачу '{task.get('title')}'?",
-                    QMessageBox.Yes | QMessageBox.No
+                    self, "Удаление задачи", f"Удалить задачу '{task.get('title')}'?", QMessageBox.Yes | QMessageBox.No
                 )
             else:
                 confirm = QMessageBox.question(
-                    self,
-                    "Delete Task",
-                    f"Delete task '{task.get('title')}'?",
-                    QMessageBox.Yes | QMessageBox.No
+                    self, "Delete Task", f"Delete task '{task.get('title')}'?", QMessageBox.Yes | QMessageBox.No
                 )
-            
+
             if confirm == QMessageBox.Yes:
                 self.tasks.pop(index)
                 self._save_tasks()

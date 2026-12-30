@@ -1,32 +1,28 @@
-"""Project service — handles all project-related operations.
+"""Project service - handles all project-related operations.
 
 This service encapsulates project management logic extracted from MainWindow
 to reduce the God Class anti-pattern and improve maintainability.
 """
+
 from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Optional
+from typing import Any, Iterator, Optional
 
-from PySide6.QtWidgets import QMessageBox
-
-from app.core._path_utils import _is_link
+from app.core._path_utils import _is_link, iter_files_safe
 from app.core.project_builder import ProjectBuilder
+from app.core.project_environment import ProjectEnvironmentError, ProjectTestEnvironment
 from app.core.test_runner import TestRunner
-from app.core.project_environment import (
-    ProjectEnvironmentError,
-    ProjectTestEnvironment,
-)
+from app.worker.repair import RepairApplyWorker, RepairPrepareWorker
 from app.worker.test_runner import TestRunnerWorker
-from app.worker.repair import RepairPrepareWorker, RepairApplyWorker
 
 logger = logging.getLogger(__name__)
 
 
 class ProjectService:
     """Service class handling all project-related operations.
-    
+
     Responsibilities:
     - Project creation, listing, and inspection
     - Test execution and management
@@ -38,8 +34,19 @@ class ProjectService:
         self,
         projects_root: Path,
         backups_dir: Path,
-        language_manager=None,
+        language_manager: Any = None,
     ) -> None:
+        """Initialize the ProjectService.
+
+        Parameters
+        ----------
+        projects_root : Path
+            Root directory where projects are stored.
+        backups_dir : Path
+            Directory for project backups (used during repair workflow).
+        language_manager : Any, optional
+            An i18n language manager for translation support.
+        """
         self.projects_root = projects_root
         self.backups_dir = backups_dir
         self.language_manager = language_manager
@@ -54,8 +61,24 @@ class ProjectService:
     # PROJECT CREATION & LISTING
     # ------------------------------------------------------------------ #
 
-    def create_project(self, name: str, files: dict) -> dict:
-        """Create a new project from staged files."""
+    def create_project(self, name: str, files: dict[str, str]) -> dict[str, Any]:
+        """Create a new project from staged files.
+
+        Parameters
+        ----------
+        name : str
+            Name of the new project.
+        files : dict[str, str]
+            Mapping of relative file paths to their contents.
+
+        Returns
+        -------
+        dict
+            Dictionary with keys:
+            - ``"success"`` (bool): Whether creation succeeded.
+            - ``"path"`` (Path): Project directory path on success.
+            - ``"error"`` (str): Error message on failure.
+        """
         if not name:
             return {
                 "success": False,
@@ -85,7 +108,13 @@ class ProjectService:
             return {"success": False, "error": str(error)}
 
     def refresh_projects(self) -> list[str]:
-        """List all projects, skipping symlinks/junctions."""
+        """List all project names, skipping symlinks and junctions.
+
+        Returns
+        -------
+        list[str]
+            Sorted list of project directory names.
+        """
         projects: list[str] = []
 
         try:
@@ -112,35 +141,35 @@ class ProjectService:
 
         return projects
 
-    def iter_project_files_safe(self, root: Path):
-        """List project files without following symlinks or junctions."""
-        pending = [Path(root)]
+    def iter_project_files_safe(self, root: Path) -> Iterator[Path]:
+        """Yield project files without following symlinks or junctions.
 
-        while pending:
-            directory = pending.pop()
+        Parameters
+        ----------
+        root : Path
+            Root directory to walk.
 
-            if _is_link(directory):
-                continue
-
-            try:
-                entries = list(directory.iterdir())
-            except OSError:
-                continue
-
-            for entry in entries:
-                try:
-                    if _is_link(entry):
-                        continue
-
-                    if entry.is_dir():
-                        pending.append(entry)
-                    elif entry.is_file():
-                        yield entry
-                except OSError:
-                    continue
+        Yields
+        ------
+        Path
+            Absolute paths to regular files, excluding symlinked directories
+            and files.
+        """
+        yield from iter_files_safe(root)
 
     def show_project_details(self, name: str) -> str:
-        """Get detailed file listing for a project."""
+        """Get a detailed file listing for a project.
+
+        Parameters
+        ----------
+        name : str
+            Name of the project.
+
+        Returns
+        -------
+        str
+            Formatted string containing project name and file listing.
+        """
         folder = self.projects_root / name
         lines = [f"PROJECT: {name}", "", "FILES:"]
 
@@ -169,10 +198,30 @@ class ProjectService:
         name: str,
         install_dependencies: bool = True,
         approved_requirements_digest: Optional[str] = None,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Start test execution for a project.
-        
-        Returns dict with status and worker reference.
+
+        Validates the project environment, checks for test files, and
+        launches the test runner worker.
+
+        Parameters
+        ----------
+        name : str
+            Name of the project to test.
+        install_dependencies : bool, optional
+            Whether to install dependencies before running tests.
+            Defaults to ``True``.
+        approved_requirements_digest : str, optional
+            Digest of approved requirements.txt for verification.
+
+        Returns
+        -------
+        dict
+            Dictionary with keys:
+            - ``"success"`` (bool): Whether tests were started.
+            - ``"worker"`` (TestRunnerWorker): The test worker instance.
+            - ``"needs_install"`` (bool): Whether dependency installation is needed.
+            - ``"error"`` (str): Error message on failure.
         """
         if name in self.repair_blocked_projects:
             return {
@@ -180,10 +229,7 @@ class ProjectService:
                 "error": self._t("repair.blocked_body"),
             }
 
-        if (
-            self.repair_manager is not None
-            and getattr(self.repair_manager, "pending", None) is not None
-        ):
+        if self.repair_manager is not None and getattr(self.repair_manager, "pending", None) is not None:
             return {
                 "success": False,
                 "error": self._t("repair.pending_body"),
@@ -215,9 +261,7 @@ class ProjectService:
             name,
             self.projects_root,
             install_dependencies=install_dependencies,
-            approved_requirements_digest=(
-                requirements_digest if install_dependencies else None
-            ),
+            approved_requirements_digest=(requirements_digest if install_dependencies else None),
         )
 
         return {
@@ -226,35 +270,60 @@ class ProjectService:
             "needs_install": needs_install,
         }
 
-    def get_test_results(self) -> dict:
-        """Get current test results if available."""
+    def get_test_results(self) -> dict[str, Any]:
+        """Get current test results if available.
+
+        Returns
+        -------
+        dict
+            Dictionary with keys:
+            - ``"success"`` (bool): Whether a test worker is available.
+            - ``"worker"`` (TestRunnerWorker): The test worker instance.
+            - ``"error"`` (str): Error message if no worker is available.
+        """
         if self._test_worker is None:
             return {"success": False, "error": "No test worker"}
         return {"success": True, "worker": self._test_worker}
 
     def is_test_running(self) -> bool:
-        """Check if tests are currently running."""
-        return (
-            self._test_worker is not None
-            and self._test_worker.isRunning()
-        )
+        """Check if tests are currently running.
+
+        Returns
+        -------
+        bool
+            ``True`` if a test worker is actively running, ``False`` otherwise.
+        """
+        return self._test_worker is not None and self._test_worker.isRunning()
 
     # ------------------------------------------------------------------ #
     # REPAIR WORKFLOW
     # ------------------------------------------------------------------ #
 
-    def prepare_repair(self, name: str) -> dict:
-        """Prepare a repair patch for a project."""
+    def prepare_repair(self, name: str) -> dict[str, Any]:
+        """Prepare a repair patch for a project.
+
+        Validates prerequisites and launches the repair preparation worker.
+
+        Parameters
+        ----------
+        name : str
+            Name of the project to repair.
+
+        Returns
+        -------
+        dict
+            Dictionary with keys:
+            - ``"success"`` (bool): Whether preparation was started.
+            - ``"worker"`` (RepairPrepareWorker): The repair prepare worker instance.
+            - ``"error"`` (str): Error message on failure.
+        """
         if name in self.repair_blocked_projects:
             return {"success": False, "error": self._t("repair.blocked_body")}
 
         if self._repair_worker is not None and self._repair_worker.isRunning():
             return {"success": False, "error": "Repair worker is running"}
 
-        if (
-            self.repair_manager is not None
-            and getattr(self.repair_manager, "pending", None) is not None
-        ):
+        if self.repair_manager is not None and getattr(self.repair_manager, "pending", None) is not None:
             return {"success": False, "error": self._t("repair.pending_body")}
 
         if self.is_test_running():
@@ -273,8 +342,19 @@ class ProjectService:
             "worker": self._repair_worker,
         }
 
-    def apply_repair(self) -> dict:
-        """Apply the prepared repair patch."""
+    def apply_repair(self) -> dict[str, Any]:
+        """Apply the prepared repair patch.
+
+        Launches the repair apply worker for the previously prepared project.
+
+        Returns
+        -------
+        dict
+            Dictionary with keys:
+            - ``"success"`` (bool): Whether application was started.
+            - ``"worker"`` (RepairApplyWorker): The repair apply worker instance.
+            - ``"error"`` (str): Error message on failure.
+        """
         if (
             self.repair_manager is None
             or not self.repair_project_name
@@ -298,8 +378,16 @@ class ProjectService:
 
         return {"success": True, "worker": self._repair_worker}
 
-    def cancel_repair(self) -> dict:
-        """Cancel the pending repair operation."""
+    def cancel_repair(self) -> dict[str, Any]:
+        """Cancel the pending repair operation.
+
+        Returns
+        -------
+        dict
+            Dictionary with keys:
+            - ``"success"`` (bool): Whether cancellation succeeded.
+            - ``"error"`` (str): Error message on failure.
+        """
         manager = self.repair_manager
 
         if manager is None or getattr(manager, "pending", None) is None:
@@ -310,7 +398,7 @@ class ProjectService:
             if not cancelled:
                 return {
                     "success": False,
-                    "error": "Операция выполняется. Отмена сейчас недоступна.",
+                    "error": "Operation in progress. Cancellation unavailable.",
                 }
         except Exception as error:
             logger.exception("Failed to cancel repair")
@@ -322,25 +410,46 @@ class ProjectService:
         return {"success": True}
 
     def is_repair_pending(self) -> bool:
-        """Check if there's a pending repair operation."""
-        return (
-            self.repair_manager is not None
-            and getattr(self.repair_manager, "pending", None) is not None
-        )
+        """Check if there's a pending repair operation.
+
+        Returns
+        -------
+        bool
+            ``True`` if a repair is pending, ``False`` otherwise.
+        """
+        return self.repair_manager is not None and getattr(self.repair_manager, "pending", None) is not None
 
     def is_repair_running(self) -> bool:
-        """Check if repair worker is currently running."""
-        return (
-            self._repair_worker is not None
-            and self._repair_worker.isRunning()
-        )
+        """Check if repair worker is currently running.
+
+        Returns
+        -------
+        bool
+            ``True`` if a repair worker is actively running, ``False`` otherwise.
+        """
+        return self._repair_worker is not None and self._repair_worker.isRunning()
 
     # ------------------------------------------------------------------ #
     # VALIDATION & QUALITY
     # ------------------------------------------------------------------ #
 
-    def validate_project(self, name: str) -> dict:
-        """Validate a project's syntax and structure."""
+    def validate_project(self, name: str) -> dict[str, Any]:
+        """Validate a project's syntax and structure.
+
+        Parameters
+        ----------
+        name : str
+            Name of the project to validate.
+
+        Returns
+        -------
+        dict
+            Dictionary with keys:
+            - ``"success"`` (bool): Whether validation succeeded.
+            - ``"result"`` (dict): Validation results.
+            - ``"report_path"`` (Path): Path to the generated report.
+            - ``"error"`` (str): Error message on failure.
+        """
         try:
             result = self.project_builder.validate_project(name)
             report_path = self.project_builder.save_report(name, result)
@@ -353,8 +462,23 @@ class ProjectService:
             logger.exception("Validation failed for '%s'", name)
             return {"success": False, "error": str(error)}
 
-    def run_code_quality_check(self, name: str) -> dict:
-        """Run code quality validation on a project."""
+    def run_code_quality_check(self, name: str) -> dict[str, Any]:
+        """Run code quality validation on a project.
+
+        Parameters
+        ----------
+        name : str
+            Name of the project to check.
+
+        Returns
+        -------
+        dict
+            Dictionary with keys:
+            - ``"success"`` (bool): Whether the check succeeded.
+            - ``"result"`` (dict): Quality check results.
+            - ``"report_path"`` (Path): Path to the generated report.
+            - ``"error"`` (str): Error message on failure.
+        """
         try:
             from app.core.code_validator import CodeValidator
 
@@ -376,13 +500,29 @@ class ProjectService:
     # ------------------------------------------------------------------ #
 
     def _t(self, key: str, **kwargs) -> str:
-        """Translate a key using language manager, fallback to key."""
+        """Translate a key using the language manager, falling back to the key itself.
+
+        Parameters
+        ----------
+        key : str
+            Translation key.
+        **kwargs
+            Format arguments for the translated string.
+
+        Returns
+        -------
+        str
+            The translated string, or *key* if no translation is available.
+        """
         if self.language_manager:
             return self.language_manager.get(key, key).format(**kwargs)
         return key.format(**kwargs) if kwargs else key
 
     def reset_state(self) -> None:
-        """Reset all internal state."""
+        """Reset all internal state to initial values.
+
+        Clears repair manager, test worker, and repair worker references.
+        """
         self.repair_manager = None
         self.repair_project_name = None
         self._test_worker = None

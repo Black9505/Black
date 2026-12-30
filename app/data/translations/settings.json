@@ -1,16 +1,28 @@
 {
   "ru": {
-    "settings.title": "Настройки",
-    "settings.language": "Язык интерфейса",
-    "settings.language_ru": "Русский",
-    "settings.language_en": "Английский",
-    "settings.language_saved": "Язык успешно сохранён"
+    "settings.theme_status": "Тема применена: {theme}",
+    "settings.models_loaded": "Профили моделей загружены",
+    "settings.error_loading_models": "Ошибка загрузки моделей: {error}",
+    "settings.project_not_selected": "Проект: не выбран",
+    "settings.file_count": "Файлов: {count}",
+    "settings.total_size": "Размер: {size}",
+    "settings.search_label": "Поиск:",
+    "settings.language_saved": "Язык сохранён: {language}",
+    "settings.model_manager_unavailable": "Менеджер моделей недоступен",
+    "settings.comparing_models": "Сравнение моделей...",
+    "settings.comparison_complete": "Сравнение завершено"
   },
   "en": {
-    "settings.title": "Settings",
-    "settings.language": "Interface language",
-    "settings.language_ru": "Russian",
-    "settings.language_en": "English",
-    "settings.language_saved": "Language saved successfully"
+    "settings.theme_status": "Theme applied: {theme}",
+    "settings.models_loaded": "Model profiles loaded",
+    "settings.error_loading_models": "Error loading models: {error}",
+    "settings.project_not_selected": "Project: not selected",
+    "settings.file_count": "Files: {count}",
+    "settings.total_size": "Size: {size}",
+    "settings.search_label": "Search:",
+    "settings.language_saved": "Language saved: {language}",
+    "settings.model_manager_unavailable": "Model manager not available",
+    "settings.comparing_models": "Comparing models...",
+    "settings.comparison_complete": "Comparison complete"
   }
 }

@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxRenameRelativeProbe\\SandboxRenameRelativeProbe.csproj": {}
+    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxRenameRelativeProbe\\SandboxRenameRelativeProbe.csproj": {}
   },
   "projects": {
-    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxRenameRelativeProbe\\SandboxRenameRelativeProbe.csproj": {
+    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxRenameRelativeProbe\\SandboxRenameRelativeProbe.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxRenameRelativeProbe\\SandboxRenameRelativeProbe.csproj",
+        "projectUniqueName": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxRenameRelativeProbe\\SandboxRenameRelativeProbe.csproj",
         "projectName": "SandboxRenameRelativeProbe",
-        "projectPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxRenameRelativeProbe\\SandboxRenameRelativeProbe.csproj",
+        "projectPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxRenameRelativeProbe\\SandboxRenameRelativeProbe.csproj",
         "packagesPath": "C:\\Users\\Black\\.nuget\\packages\\",
-        "outputPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxRenameRelativeProbe\\obj\\",
+        "outputPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxRenameRelativeProbe\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Black\\AppData\\Roaming\\NuGet\\NuGet.Config"

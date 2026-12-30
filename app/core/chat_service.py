@@ -1,28 +1,48 @@
-"""Chat service — handles all chat and session-related operations.
+"""Chat service - handles all chat and session-related operations.
 
 This service encapsulates chat session management logic extracted from MainWindow.
 """
+
 from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Optional
-
-from PySide6.QtWidgets import QMessageBox
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
 
 class ChatService:
     """Service class handling chat and session operations.
-    
+
     Responsibilities:
     - Chat session saving, loading, and deletion
     - Session list management
     - Chat history parsing
+
+    Parameters
+    ----------
+    session_manager : Any, optional
+        A session manager object with ``save_session``, ``load_session``,
+        ``delete_session``, and ``list_sessions`` methods.
+    language_manager : Any, optional
+        A language manager with a ``get(key, fallback)`` method for
+        internationalization support.
     """
 
-    def __init__(self, session_manager=None, language_manager=None) -> None:
+    session_manager: Any
+    language_manager: Any
+
+    def __init__(self, session_manager: Any = None, language_manager: Any = None) -> None:
+        """Initialize the ChatService.
+
+        Parameters
+        ----------
+        session_manager : Any, optional
+            A session manager object.
+        language_manager : Any, optional
+            An i18n language manager.
+        """
         self.session_manager = session_manager
         self.language_manager = language_manager
 
@@ -30,10 +50,25 @@ class ChatService:
     # SESSION MANAGEMENT
     # ------------------------------------------------------------------ #
 
-    def save_session(self, chat_history: str, session_name: str) -> dict:
+    def save_session(self, chat_history: str, session_name: str) -> dict[str, Any]:
         """Save current chat history as a session.
-        
-        Returns dict with success status and message.
+
+        Parses the raw chat history text into structured messages and
+        delegates to the session manager for persistence.
+
+        Parameters
+        ----------
+        chat_history : str
+            Raw chat history text (e.g. ``"User: hello\\nAI: hi"``).
+        session_name : str
+            Human-readable name for the session.
+
+        Returns
+        -------
+        dict
+            Dictionary with keys:
+            - ``"success"`` (bool): Whether the save succeeded.
+            - ``"message"`` (str): Success message, or ``"error"`` (str) on failure.
         """
         if self.session_manager is None:
             return {
@@ -60,10 +95,7 @@ class ChatService:
         if result.get("success"):
             return {
                 "success": True,
-                "message": self._t("session.saved_body").format(
-                    name=session_name.strip(),
-                    count=len(messages)
-                ),
+                "message": self._t("session.saved_body").format(name=session_name.strip(), count=len(messages)),
             }
         else:
             return {
@@ -71,10 +103,22 @@ class ChatService:
                 "error": f"Failed to save session:\n{result.get('error', 'Unknown error')}",
             }
 
-    def load_session(self, session_path: Path) -> dict:
+    def load_session(self, session_path: Path) -> dict[str, Any]:
         """Load a session and return its history text.
-        
-        Returns dict with success status and history text.
+
+        Parameters
+        ----------
+        session_path : Path
+            Path to the session JSON file.
+
+        Returns
+        -------
+        dict
+            Dictionary with keys:
+            - ``"success"`` (bool): Whether the load succeeded.
+            - ``"history"`` (str): Formatted history text, or ``"error"`` (str) on failure.
+            - ``"session_name"`` (str): The loaded session name.
+            - ``"message_count"`` (int): Number of messages in the session.
         """
         if self.session_manager is None:
             return {
@@ -110,10 +154,20 @@ class ChatService:
                 "error": f"Failed to load session:\n{result.get('error', 'Unknown error')}",
             }
 
-    def delete_session(self, session_path: Path) -> dict:
+    def delete_session(self, session_path: Path) -> dict[str, Any]:
         """Delete a session.
-        
-        Returns dict with success status and message.
+
+        Parameters
+        ----------
+        session_path : Path
+            Path to the session JSON file to delete.
+
+        Returns
+        -------
+        dict
+            Dictionary with keys:
+            - ``"success"`` (bool): Whether the deletion succeeded.
+            - ``"message"`` (str): Success message, or ``"error"`` (str) on failure.
         """
         if self.session_manager is None:
             return {
@@ -136,8 +190,12 @@ class ChatService:
 
     def list_sessions(self) -> list[dict]:
         """List all available sessions.
-        
-        Returns list of session dicts.
+
+        Returns
+        -------
+        list[dict]
+            A list of session dictionaries. Returns an empty list if the
+            session manager is not available or an error occurs.
         """
         if self.session_manager is None:
             return []
@@ -152,43 +210,59 @@ class ChatService:
     # CHAT HISTORY PARSING
     # ------------------------------------------------------------------ #
 
-    def _parse_chat_history(self, history_text: str) -> list[dict]:
+    def _parse_chat_history(self, history_text: str) -> list[dict[str, str]]:
         """Parse chat history text into structured messages.
-        
-        Handles formats:
-        - "User: message" / "Пользователь: message"
-        - "AI: message" / "Assistant: message"
+
+        Recognised formats:
+        - ``"User: message"`` / ``"Пользователь: message"``
+        - ``"AI: message"`` / ``"Assistant: message"``
+
+        Parameters
+        ----------
+        history_text : str
+            Raw chat history text.
+
+        Returns
+        -------
+        list[dict[str, str]]
+            A list of ``{"role": str, "content": str}`` dictionaries.
         """
         messages = []
-        lines = history_text.split('\n')
+        lines = history_text.split("\n")
         current_role = None
         current_content = []
 
         for line in lines:
-            if line.startswith('User:') or line.startswith('Пользователь:'):
+            if line.startswith("User:") or line.startswith("Пользователь:"):
                 if current_role and current_content:
-                    messages.append({
-                        "role": current_role,
-                        "content": '\n'.join(current_content).strip(),
-                    })
+                    messages.append(
+                        {
+                            "role": current_role,
+                            "content": "\n".join(current_content).strip(),
+                        }
+                    )
                 current_role = "user"
-                current_content = [line.split(':', 1)[1].strip() if ':' in line else '']
-            elif line.startswith('AI:') or line.startswith('Assistant:'):
+                current_content = [line.split(":", 1)[1].strip() if ":" in line else ""]
+            elif line.startswith("AI:") or line.startswith("Assistant:"):
                 if current_role and current_content:
-                    messages.append({
-                        "role": current_role,
-                        "content": '\n'.join(current_content).strip(),
-                    })
+                    messages.append(
+                        {
+                            "role": current_role,
+                            "content": "\n".join(current_content).strip(),
+                        }
+                    )
                 current_role = "assistant"
-                current_content = [line.split(':', 1)[1].strip() if ':' in line else '']
+                current_content = [line.split(":", 1)[1].strip() if ":" in line else ""]
             elif current_role:
                 current_content.append(line)
 
         if current_role and current_content:
-            messages.append({
-                "role": current_role,
-                "content": '\n'.join(current_content).strip(),
-            })
+            messages.append(
+                {
+                    "role": current_role,
+                    "content": "\n".join(current_content).strip(),
+                }
+            )
 
         return messages
 
@@ -196,8 +270,21 @@ class ChatService:
     # HELPERS
     # ------------------------------------------------------------------ #
 
-    def _t(self, key: str, **kwargs) -> str:
-        """Translate a key using language manager, fallback to key."""
+    def _t(self, key: str, **kwargs: Any) -> str:
+        """Translate a key using the language manager, falling back to the key itself.
+
+        Parameters
+        ----------
+        key : str
+            Translation key (e.g. ``"session.saved_body"``).
+        **kwargs
+            Format arguments for the translated string.
+
+        Returns
+        -------
+        str
+            The translated string, or *key* if no translation is available.
+        """
         if self.language_manager:
             return self.language_manager.get(key, key).format(**kwargs)
         return key.format(**kwargs) if kwargs else key

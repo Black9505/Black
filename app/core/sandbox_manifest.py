@@ -4,23 +4,26 @@ import ast
 import hashlib
 import re
 import uuid
+from typing import Any
 
-from .config import (
-    MANIFEST_MAX_FILE_SIZE as MAX_FILE_SIZE,
-    MANIFEST_MAX_FILES as MAX_FILES,
-    MANIFEST_MAX_TOTAL_SIZE as MAX_TOTAL_SIZE,
-    MANIFEST_SCHEMA_VERSION as SCHEMA_VERSION,
-)
+from .config import MANIFEST_MAX_FILE_SIZE as MAX_FILE_SIZE
+from .config import MANIFEST_MAX_FILES as MAX_FILES
+from .config import MANIFEST_MAX_TOTAL_SIZE as MAX_TOTAL_SIZE
+from .config import MANIFEST_SCHEMA_VERSION as SCHEMA_VERSION
 
 _PROJECT_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z")
 
 _RESERVED_NAMES = {
-    "CON", "PRN", "AUX", "NUL",
+    "CON",
+    "PRN",
+    "AUX",
+    "NUL",
     *(f"COM{i}" for i in range(1, 10)),
     *(f"LPT{i}" for i in range(1, 10)),
     *(f"COM{chr(codepoint)}" for codepoint in (0x00B9, 0x00B2, 0x00B3)),
     *(f"LPT{chr(codepoint)}" for codepoint in (0x00B9, 0x00B2, 0x00B3)),
-    "CONIN$", "CONOUT$",
+    "CONIN$",
+    "CONOUT$",
 }
 
 _INVALID_PATH_CHARS = set('<>:"|?*\\')
@@ -30,7 +33,7 @@ class ManifestError(ValueError):
     """Raised when a project package cannot be safely manifested."""
 
 
-def _validate_project_name(name):
+def _validate_project_name(name: str) -> None:
     if not isinstance(name, str):
         raise ManifestError("project_name must be a string")
 
@@ -41,7 +44,7 @@ def _validate_project_name(name):
         raise ManifestError("reserved Windows project name")
 
 
-def _validate_path(path):
+def _validate_path(path: str) -> None:
     if not isinstance(path, str) or not path:
         raise ManifestError("file path must be a non-empty string")
 
@@ -54,12 +57,7 @@ def _validate_path(path):
         raise ManifestError("empty, dot, or traversal path component")
 
     for part in parts:
-        if any(
-            ord(char) < 32
-            or 127 <= ord(char) <= 159
-            or 0xD800 <= ord(char) <= 0xDFFF
-            for char in part
-        ):
+        if any(ord(char) < 32 or 127 <= ord(char) <= 159 or 0xD800 <= ord(char) <= 0xDFFF for char in part):
             raise ManifestError("control characters or Unicode surrogates are forbidden")
 
         if any(char in _INVALID_PATH_CHARS for char in part):
@@ -76,7 +74,7 @@ def _validate_path(path):
             raise ManifestError("path component is too long")
 
 
-def validate_project_package(package):
+def validate_project_package(package: dict[str, str]) -> dict[str, Any]:
     if not isinstance(package, dict):
         raise ManifestError("package must be a dictionary")
 
@@ -130,9 +128,7 @@ def validate_project_package(package):
             try:
                 ast.parse(content, filename=path)
             except SyntaxError as exc:
-                raise ManifestError(
-                    f"Python syntax error in {path}: {exc}"
-                ) from exc
+                raise ManifestError(f"Python syntax error in {path}: {exc}") from exc
 
         validated_files[path] = content
 
@@ -154,7 +150,7 @@ def validate_project_package(package):
     }
 
 
-def build_manifest(package, run_id):
+def build_manifest(package: dict[str, str], run_id: str) -> dict[str, Any]:
     validated = validate_project_package(package)
 
     if not isinstance(run_id, str):
@@ -173,11 +169,13 @@ def build_manifest(package, run_id):
     for path in sorted(validated["files"]):
         encoded = validated["files"][path].encode("utf-8")
 
-        entries.append({
-            "path": path,
-            "size": len(encoded),
-            "sha256": hashlib.sha256(encoded).hexdigest(),
-        })
+        entries.append(
+            {
+                "path": path,
+                "size": len(encoded),
+                "sha256": hashlib.sha256(encoded).hexdigest(),
+            }
+        )
 
     return {
         "schema_version": SCHEMA_VERSION,

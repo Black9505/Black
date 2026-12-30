@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("SandboxStagingNativeAclProbeF")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+8f56f20d7e828f738821f82f622569dbdf1a513c")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+9a7159bbe34eefffea9c2057526334371fc23330")]
 [assembly: System.Reflection.AssemblyProductAttribute("SandboxStagingNativeAclProbeF")]
 [assembly: System.Reflection.AssemblyTitleAttribute("SandboxStagingNativeAclProbeF")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

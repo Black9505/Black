@@ -1,4 +1,5 @@
 """Qt stylesheets for BLACK AI DEV TEAM — dark and light themes."""
+
 from __future__ import annotations
 
 DARK_STYLE = """

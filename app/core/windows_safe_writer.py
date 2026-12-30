@@ -2,15 +2,20 @@
 
 Local drive paths only. Not yet integrated into ProjectBuilder.
 """
+
+from __future__ import annotations
+
 import ctypes
 import ntpath
 import os
-import sys
 import re
+import sys
 from ctypes import wintypes
+from typing import Any
+from pathlib import Path
 
 
-def _require_windows():
+def _require_windows() -> None:
     """Raise OSError if not on Windows."""
     if os.name != "nt":
         raise OSError("Windows is required")
@@ -20,7 +25,7 @@ _ntdll = None
 _kernel32 = None
 
 
-def _get_ntdll():
+def _get_ntdll() -> ctypes.WinDLL:
     global _ntdll
     if _ntdll is None:
         _require_windows()
@@ -28,12 +33,13 @@ def _get_ntdll():
     return _ntdll
 
 
-def _get_kernel32():
+def _get_kernel32() -> ctypes.WinDLL:
     global _kernel32
     if _kernel32 is None:
         _require_windows()
         _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     return _kernel32
+
 
 HANDLE = wintypes.HANDLE
 ULONG = wintypes.ULONG
@@ -137,16 +143,19 @@ _get_kernel32().WriteFile.argtypes = [
 _get_kernel32().WriteFile.restype = wintypes.BOOL
 
 
-def _check(status, operation):
+def _check(status: Any, operation: str) -> None:
     value = int(status) & 0xFFFFFFFF
     if value != STATUS_SUCCESS:
-        raise OSError(
-            f"{operation} failed: NTSTATUS 0x{value:08X}"
-        )
+        raise OSError(f"{operation} failed: NTSTATUS 0x{value:08X}")
 
 
-def _nt_open(name, parent=None, disposition=FILE_OPEN,
-             directory=True, directory_access=None):
+def _nt_open(
+    name: str,
+    parent: HANDLE | None = None,
+    disposition: int = FILE_OPEN,
+    directory: bool = True,
+    directory_access: int | None = None,
+) -> HANDLE:
     buffer = ctypes.create_unicode_buffer(name)
     unicode_name = UNICODE_STRING(
         len(name) * 2,
@@ -176,18 +185,10 @@ def _nt_open(name, parent=None, disposition=FILE_OPEN,
         )
         if directory_access is not None:
             access = directory_access
-        options = (
-            FILE_DIRECTORY_FILE
-            | FILE_SYNCHRONOUS_IO_NONALERT
-            | FILE_OPEN_REPARSE_POINT
-        )
+        options = FILE_DIRECTORY_FILE | FILE_SYNCHRONOUS_IO_NONALERT | FILE_OPEN_REPARSE_POINT
     else:
         access = GENERIC_WRITE | DELETE | SYNCHRONIZE
-        options = (
-            FILE_NON_DIRECTORY_FILE
-            | FILE_SYNCHRONOUS_IO_NONALERT
-            | FILE_OPEN_REPARSE_POINT
-        )
+        options = FILE_NON_DIRECTORY_FILE | FILE_SYNCHRONOUS_IO_NONALERT | FILE_OPEN_REPARSE_POINT
 
     status = _get_ntdll().NtCreateFile(
         ctypes.byref(result),
@@ -204,20 +205,18 @@ def _nt_open(name, parent=None, disposition=FILE_OPEN,
     )
     value = int(status) & 0xFFFFFFFF
     if value == STATUS_OBJECT_NAME_COLLISION and disposition == FILE_CREATE:
-        raise FileExistsError(
-            f"An item with this name already exists: {name!r}"
-        )
+        raise FileExistsError(f"An item with this name already exists: {name!r}")
     _check(status, f"NtCreateFile({name!r})")
     return result
 
 
-def _close(handle):
+def _close(handle: HANDLE) -> None:
     if handle:
         status = _get_ntdll().NtClose(handle)
         _check(status, "NtClose")
 
 
-def _delete_and_close(handle):
+def _delete_and_close(handle: HANDLE) -> tuple[BaseException | None, BaseException | None]:
     delete_error = None
     close_error = None
 
@@ -244,8 +243,7 @@ def _delete_and_close(handle):
     return delete_error, close_error
 
 
-
-def _remove_junction_if_present(parent_handle, name):
+def _remove_junction_if_present(parent_handle: HANDLE, name: str) -> bool:
     """Remove only a verified mount-point reparse point relative to parent."""
     buffer = ctypes.create_unicode_buffer(name)
     unicode_name = UNICODE_STRING(
@@ -272,11 +270,7 @@ def _remove_junction_if_present(parent_handle, name):
 
     access = DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE
     share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE_LOCAL
-    options = (
-        FILE_DIRECTORY_FILE_LOCAL
-        | FILE_SYNCHRONOUS_IO_NONALERT
-        | FILE_OPEN_REPARSE_POINT_LOCAL
-    )
+    options = FILE_DIRECTORY_FILE_LOCAL | FILE_SYNCHRONOUS_IO_NONALERT | FILE_OPEN_REPARSE_POINT_LOCAL
 
     status = _get_ntdll().NtCreateFile(
         ctypes.byref(result),
@@ -346,7 +340,8 @@ def _remove_junction_if_present(parent_handle, name):
         if handle:
             _close(handle)
 
-def _close_tracked(handles, operation, uncertain_handles):
+
+def _close_tracked(handles: list[HANDLE], operation: str, uncertain_handles: list[HANDLE]) -> list[str]:
     errors = []
 
     i = 0
@@ -363,7 +358,7 @@ def _close_tracked(handles, operation, uncertain_handles):
     return errors
 
 
-def _path_parts(path):
+def _path_parts(path: str) -> tuple[str, list[str]]:
     raw = os.fspath(path)
 
     if not isinstance(raw, str):
@@ -377,11 +372,7 @@ def _path_parts(path):
 
     drive, tail = ntpath.splitdrive(raw)
 
-    if (
-        not re.fullmatch(r"[A-Za-z]:", drive)
-        or not tail.startswith("\\")
-        or tail.startswith("\\\\")
-    ):
+    if not re.fullmatch(r"[A-Za-z]:", drive) or not tail.startswith("\\") or tail.startswith("\\\\"):
         raise ValueError("Only absolute local drive paths are supported")
 
     if tail == "\\":
@@ -397,12 +388,30 @@ def _path_parts(path):
             part.endswith((".", " "))
             or any(ord(char) < 32 or ord(char) == 127 for char in part)
             or re.search(r'[<>:"|?*]', part)
-            or part.split(".", 1)[0].rstrip(" ").upper() in {
-                "CON", "PRN", "AUX", "NUL",
-                "COM1", "COM2", "COM3", "COM4", "COM5",
-                "COM6", "COM7", "COM8", "COM9",
-                "LPT1", "LPT2", "LPT3", "LPT4", "LPT5",
-                "LPT6", "LPT7", "LPT8", "LPT9",
+            or part.split(".", 1)[0].rstrip(" ").upper()
+            in {
+                "CON",
+                "PRN",
+                "AUX",
+                "NUL",
+                "COM1",
+                "COM2",
+                "COM3",
+                "COM4",
+                "COM5",
+                "COM6",
+                "COM7",
+                "COM8",
+                "COM9",
+                "LPT1",
+                "LPT2",
+                "LPT3",
+                "LPT4",
+                "LPT5",
+                "LPT6",
+                "LPT7",
+                "LPT8",
+                "LPT9",
             }
         ):
             raise ValueError("Invalid workspace path component")
@@ -410,21 +419,14 @@ def _path_parts(path):
     return drive, raw_parts
 
 
-def _open_workspace(path, uncertain_handles=None):
+def _open_workspace(path: str, uncertain_handles: list[HANDLE] | None = None) -> tuple[HANDLE, list[HANDLE]]:
     drive, parts = _path_parts(path)
     handles = []
     if uncertain_handles is None:
         uncertain_handles = []
 
-    traverse_access = (
-        FILE_TRAVERSE
-        | FILE_READ_ATTRIBUTES
-        | SYNCHRONIZE
-    )
-    workspace_access = (
-        traverse_access
-        | FILE_ADD_SUBDIRECTORY
-    )
+    traverse_access = FILE_TRAVERSE | FILE_READ_ATTRIBUTES | SYNCHRONIZE
+    workspace_access = traverse_access | FILE_ADD_SUBDIRECTORY
 
     try:
         root_access = traverse_access
@@ -439,11 +441,7 @@ def _open_workspace(path, uncertain_handles=None):
         handles.append(current)
 
         for index, part in enumerate(parts):
-            access = (
-                workspace_access
-                if index == len(parts) - 1
-                else traverse_access
-            )
+            access = workspace_access if index == len(parts) - 1 else traverse_access
             current = _nt_open(
                 part,
                 current,
@@ -473,7 +471,8 @@ def _open_workspace(path, uncertain_handles=None):
 
         raise
 
-def _safe_file_parts(name):
+
+def _safe_file_parts(name: str) -> list[str]:
     if not isinstance(name, str) or not name:
         raise ValueError("File path must be a non-empty string")
 
@@ -494,11 +493,9 @@ def _safe_file_parts(name):
     return parts
 
 
-def create_project_secure(workspace_root, project_name, files):
+def create_project_secure(workspace_root: str | Path, project_name: str, files: dict[str, str]) -> dict[str, Any]:
     """Create a project without following reparse points during traversal."""
-    if not isinstance(project_name, str) or not re.fullmatch(
-        r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", project_name
-    ):
+    if not isinstance(project_name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", project_name):
         raise ValueError("Invalid project name")
 
     if not isinstance(files, dict) or not files:
@@ -530,9 +527,7 @@ def create_project_secure(workspace_root, project_name, files):
 
     uncertain_handles = []
     pre_existing = set(os.listdir(workspace_path))
-    workspace_handle, workspace_handles = _open_workspace(
-        workspace_path, uncertain_handles
-    )
+    workspace_handle, workspace_handles = _open_workspace(workspace_path, uncertain_handles)
 
     project_handle = None
     directory_handles = []
@@ -541,9 +536,7 @@ def create_project_secure(workspace_root, project_name, files):
     writes_complete = False
 
     try:
-        project_handle = _nt_open(
-            project_name, workspace_handle, FILE_CREATE, True
-        )
+        project_handle = _nt_open(project_name, workspace_handle, FILE_CREATE, True)
         directory_handles.append(project_handle)
         directory_map[()] = project_handle
 
@@ -556,9 +549,7 @@ def create_project_secure(workspace_root, project_name, files):
 
                 if next_parts not in directory_map:
                     try:
-                        child = _nt_open(
-                            component, parent_handle, FILE_CREATE, True
-                        )
+                        child = _nt_open(component, parent_handle, FILE_CREATE, True)
                     except FileExistsError:
                         # If the name existed before the operation started,
                         # it is a user junction and must not be removed.
@@ -576,9 +567,7 @@ def create_project_secure(workspace_root, project_name, files):
                 parent_handle = directory_map[next_parts]
                 parent_parts = next_parts
 
-            file_handle = _nt_open(
-                parts[-1], parent_handle, FILE_CREATE, False
-            )
+            file_handle = _nt_open(parts[-1], parent_handle, FILE_CREATE, False)
             file_handles.append(file_handle)
 
             offset = 0
@@ -605,11 +594,7 @@ def create_project_secure(workspace_root, project_name, files):
         writes_complete = True
 
         close_errors = []
-        close_errors.extend(
-            _close_tracked(
-                file_handles, "Closing project files", uncertain_handles
-            )
-        )
+        close_errors.extend(_close_tracked(file_handles, "Closing project files", uncertain_handles))
         close_errors.extend(
             _close_tracked(
                 directory_handles,
@@ -619,8 +604,7 @@ def create_project_secure(workspace_root, project_name, files):
         )
         if close_errors:
             raise RuntimeError(
-                f"Handle cleanup is incomplete: {close_errors}; "
-                f"uncertain handles: {len(uncertain_handles)}"
+                f"Handle cleanup is incomplete: {close_errors}; " f"uncertain handles: {len(uncertain_handles)}"
             )
         project_handle = None
 
@@ -695,8 +679,6 @@ def create_project_secure(workspace_root, project_name, files):
             )
 
             if active_error is not None:
-                raise RuntimeError(
-                    f"{active_error}; {message}"
-                ) from active_error
+                raise RuntimeError(f"{active_error}; {message}") from active_error
 
             raise RuntimeError(message)

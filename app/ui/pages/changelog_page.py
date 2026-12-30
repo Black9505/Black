@@ -1,16 +1,8 @@
 """Changelog page widget — shows update history."""
-import time
+
 from pathlib import Path
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (
-    QLabel,
-    QPushButton,
-    QTextEdit,
-    QVBoxLayout,
-    QWidget,
-    QSizePolicy,
-)
-from PySide6.QtGui import QFont
+
+from PySide6.QtWidgets import QLabel, QPushButton, QSizePolicy, QTextEdit, QVBoxLayout, QWidget
 
 
 class ChangelogPage(QWidget):
@@ -45,21 +37,15 @@ class ChangelogPage(QWidget):
         self.refresh_button.clicked.connect(self._load_changelog)
         layout.addWidget(self.refresh_button)
 
-        # Changelog text - larger size
+        # Changelog text
         self.changelog_text = QTextEdit()
         self.changelog_text.setReadOnly(True)
-        font = QFont("Consolas", 11)
-        self.changelog_text.setFont(font)
         self.changelog_text.setMinimumHeight(0)
-        self.changelog_text.setSizePolicy(
-            QSizePolicy.Expanding,
-            QSizePolicy.Expanding
-        )
+        self.changelog_text.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         layout.addWidget(self.changelog_text, 1)
 
     def _load_changelog(self):
         """Load and display the CHANGELOG.md file with Russian translation."""
-        # app_root is 'app/' directory, so CHANGELOG.md is one level up
         if self.app_root:
             changelog_path = Path(self.app_root).parent / "CHANGELOG.md"
         else:
@@ -68,17 +54,17 @@ class ChangelogPage(QWidget):
         if changelog_path.exists():
             try:
                 original_text = changelog_path.read_text(encoding="utf-8")
-                # Show original + Russian translation
                 russian_translation = self._get_russian_translation()
                 display_text = f"{original_text}\n\n{'='*80}\n\n{russian_translation}"
-                self.changelog_text.setText(display_text)
-            except Exception:
-                self.changelog_text.setText("Unable to read changelog.")
+                self.changelog_text.setMarkdown(display_text)
+            except Exception as error:
+                self.changelog_text.setText(f"Unable to read changelog: {error}")
         else:
-            self.changelog_text.setText(
-                "CHANGELOG.md not found.\n\n"
-                "Create a CHANGELOG.md file in the project root to see "
-                "update history here."
+            self.changelog_text.setMarkdown(
+                "# CHANGELOG.md not found\n\n"
+                "Create a `CHANGELOG.md` file in the project root to see "
+                "the update history here.\n\n"
+                "See [Keep a Changelog](https://keepachangelog.com/) for format guide."
             )
 
     def _get_russian_translation(self) -> str:
@@ -94,7 +80,8 @@ class ChangelogPage(QWidget):
 
 ### Добавлено
 - **Интеграция Git**: автоинициализация репозитория при создании проекта
-- **Интеграция Git**: автоматические коммиты после каждой итерации AI (архитектор/план, кодер/v1, ревьюер/ревью, отладчик/фикс)
+- **Интеграция Git**: автокоммиты после каждой итерации AI (архитектор/план,
+  кодер/v1, ревьюер/ревью, отладчик/фикс)
 - **Интеграция Git**: визуальный diff между версиями проекта в UI
 - **Интеграция Git**: откат к любой версии одним кликом
 - **Интеграция Git**: просмотр git log, status, diff прямо в приложении
@@ -102,7 +89,8 @@ class ChangelogPage(QWidget):
 - Шаблон `.gitignore` для Python-проектов
 - Коммит-хуки для автоформатирования (black, isort, flake8)
 - Интеграция GitManager в ProjectBuilder для автоинициализации
-- Методы `commit_changes`, `get_project_status`, `get_project_log`, `get_project_diff`, `rollback_project` в ProjectBuilder
+- Методы `commit_changes`, `get_project_status`, `get_project_log`,
+  `get_project_diff`, `rollback_project` в ProjectBuilder
 - **Git UI**: кнопки GIT COMMIT, GIT STATUS, GIT LOG, GIT DIFF, GIT ROLLBACK в Projects page
 - **Git UI**: диалог выбора commit для отката с историей последних 10 коммитов
 - **Git UI**: подтверждение перед откатом для предотвращения потери данных
@@ -146,6 +134,20 @@ class ChangelogPage(QWidget):
 - Перенесена диагностика dashboard в фоновый worker-поток
 - Сделан `windows_safe_writer.py` lazy-init ctypes (нет краха при импорте не на Windows)
 - Исправлены хардкод-пути в 136 тестовых файлах
+- **F821**: добавлен `Any` в `typing`-импорты `auto_repair.py` (375+ undefined name)
+- **Безопасность**: `_sanitize_python_code` теперь блокирует dangerous patterns
+  (`os.system`, `subprocess`, `eval`, `exec`) через `ValueError` вместо `logger.warning`
+- **Форматирование**: black + isort применены ко всем файлам `app/` (line-length=120)
+- **Unused imports**: удалены неиспользуемые импорты из 25+ файлов:
+  `Optional`, `sys`, `Path`, `QFrame`, `QTimer`, `QInputDialog`, `QLineEdit`,
+  `hmac`, `QMessageBox`, `QDialog`, `QCheckBox`, `QComboBox`, `QUrl`,
+  `QDesktopServices`, `QFont`, `QApplication`, `Qt`, `QFileDialog`, `QTabWidget`
+- **Unused variables**: удалены 8 неиспользуемых переменных
+  (`is_calculator_task`, `dangerous_calls`, `status`, `_team_page`, `_build_page`,
+  `_settings_page`, `_diag_page`, `_changelog_page`)
+- **E501**: исправлены строки превышающие 120 символов в `changelog_page.py`
+- **W293**: исправлены пустые строки с пробелами (через black)
+- **noqa**: добавлены `# noqa: F401` для условных импортов в `try/except` блоках
 - Удалён дублирующий `test_http_client.py` / `ollama_helpers_test.py`
 - Преобразован `test_http_client.py` из pytest в unittest
 - Исправлен парсинг URL в `worker/ollama.py` (urllib.parse вместо .replace)

@@ -1,4 +1,5 @@
 """HTTP client with retry logic for Ollama API calls."""
+
 from __future__ import annotations
 
 import logging
@@ -38,11 +39,10 @@ class OllamaClient:
     ):
         # Validate URL scheme to prevent SSRF-like behavior
         from urllib.parse import urlparse
+
         parsed = urlparse(base_url)
         if parsed.scheme not in ("http", "https"):
-            raise ValueError(
-                f"Invalid URL scheme: {parsed.scheme!r}. Only 'http' and 'https' are allowed."
-            )
+            raise ValueError(f"Invalid URL scheme: {parsed.scheme!r}. Only 'http' and 'https' are allowed.")
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.verify_ssl = verify_ssl
@@ -56,6 +56,7 @@ class OllamaClient:
         self._session.mount("https://", adapter)
         if not verify_ssl:
             import urllib3
+
             urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
             self._session.verify = False
 
@@ -88,6 +89,8 @@ class OllamaClient:
             return result
         except Exception as exc:
             logger.error("Ollama chat request failed: %s", exc)
+            if hasattr(exc, "response") and exc.response is not None:
+                logger.error("HTTP status: %s, body: %s", exc.response.status_code, exc.response.text[:500])
             raise
 
     def tags(self) -> dict:
@@ -117,5 +120,5 @@ class OllamaClient:
     def __del__(self) -> None:
         try:
             self.close()
-        except Exception:
-            logger.debug("Failed to close OllamaClient session during garbage collection")
+        except Exception as exc:
+            logger.debug("Failed to close OllamaClient session during garbage collection: %s", exc)

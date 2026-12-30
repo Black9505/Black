@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "CRhkKKGJpi8=",
+  "dgSpecHash": "3C+dA0jVV/s=",
   "success": true,
-  "projectFilePath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxRenameTopologyProbe\\SandboxRenameTopologyProbe.csproj",
+  "projectFilePath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxRenameTopologyProbe\\SandboxRenameTopologyProbe.csproj",
   "expectedPackageFiles": [],
   "logs": []
 }

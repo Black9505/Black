@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "V56DRg0b+jQ=",
+  "dgSpecHash": "+J3m0bYM0b4=",
   "success": true,
-  "projectFilePath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeHandleTests\\SandboxStagingNativeHandleTests.csproj",
+  "projectFilePath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeHandleTests\\SandboxStagingNativeHandleTests.csproj",
   "expectedPackageFiles": [],
   "logs": []
 }

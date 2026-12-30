@@ -2,32 +2,19 @@ from __future__ import annotations
 
 import os
 import re
-import sys
 from pathlib import Path
 
-from ._path_utils import _is_link
+from ._path_utils import PROJECTS_DIR, _is_link, iter_files_safe
 
 __all__ = ["TestRunner"]
 
 
 class TestRunner:
     def __init__(self, workspace_root=None):
-        self.workspace_root = Path(
-            workspace_root or (
-                Path(sys.executable).resolve().parent / "projects"
-                if getattr(sys, "frozen", False)
-                else Path(__file__).resolve().parents[2] / "projects"
-            )
-        ).resolve()
+        self.workspace_root = Path(workspace_root or PROJECTS_DIR).resolve()
 
     def _resolve_project_root(self, project_name):
-        if (
-            not isinstance(project_name, str)
-            or not re.fullmatch(
-                r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}",
-                project_name
-            )
-        ):
+        if not isinstance(project_name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", project_name):
             raise ValueError("Invalid project name.")
 
         candidate = self.workspace_root / project_name
@@ -46,29 +33,11 @@ class TestRunner:
 
     def _contains_link_or_junction(self, root):
         """Fail closed if a test tree contains links or junctions."""
-        pending = [Path(root)]
-
-        while pending:
-            directory = pending.pop()
-
-            try:
-                if _is_link(directory):
-                    return True
-
-                entries = list(directory.iterdir())
-            except OSError:
-                return True
-
-            for entry in entries:
-                try:
-                    if _is_link(entry):
-                        return True
-
-                    if entry.is_dir():
-                        pending.append(entry)
-                except OSError:
-                    return True
-
+        try:
+            for _path in iter_files_safe(Path(root)):
+                pass  # iter_files_safe already skips links
+        except OSError:
+            return True
         return False
 
     def has_test_files(self, project_name):
@@ -78,16 +47,11 @@ class TestRunner:
 
         test_dir = root / "tests"
         if _is_link(test_dir):
-            raise ValueError(
-                "Tests directory cannot be a symlink or junction."
-            )
+            raise ValueError("Tests directory cannot be a symlink or junction.")
         if not test_dir.is_dir():
             return False
         if self._contains_link_or_junction(root):
-            raise ValueError(
-                "Test discovery blocked: a symbolic link or junction "
-                "exists in the project."
-            )
+            raise ValueError("Test discovery blocked: a symbolic link or junction " "exists in the project.")
         return any(test_dir.rglob("test*.py"))
 
     def run_tests(self, project_name, timeout=120):
@@ -152,18 +116,18 @@ class TestRunner:
             "BLACK AI TEST RUNNER",
             "=" * 60,
             f"Project: {project_name}",
-            f"Execution environment: "
-            f"{result.get('execution_environment', 'not recorded')}",
+            f"Execution environment: " f"{result.get('execution_environment', 'not recorded')}",
             f"Status: {result['status']}",
             f"Success: {result['success']}",
             "",
             "OUTPUT",
             "-" * 60,
-            result.get("output", "")
+            result.get("output", ""),
         ]
 
         _atomic_write_text(report, "\n".join(content))
         return str(report)
+
 
 def _atomic_write_text(path, text):
     """Atomically write text to path via temp file + os.replace."""

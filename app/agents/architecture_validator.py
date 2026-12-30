@@ -55,15 +55,11 @@ class ArchitectureValidator:
             available = set()
 
             for node in tree.body:
-                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef,
-                                     ast.ClassDef)):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                     available.add(node.name)
 
                 elif isinstance(node, (ast.Assign, ast.AnnAssign)):
-                    targets = (
-                        node.targets if isinstance(node, ast.Assign)
-                        else [node.target]
-                    )
+                    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
 
                     for target in targets:
                         for child in ast.walk(target):
@@ -76,13 +72,7 @@ class ArchitectureValidator:
 
             symbols[module_name] = available
 
-        local_roots = {
-            module.split(".")[0]
-            for module in modules
-        } | {
-            package.split(".")[0]
-            for package in packages
-        }
+        local_roots = {module.split(".")[0] for module in modules} | {package.split(".")[0] for package in packages}
 
         for file_path, content in normalized.items():
             if not file_path.endswith(".py"):
@@ -108,23 +98,17 @@ class ArchitectureValidator:
                             continue
 
                         if imported not in modules and imported not in packages:
-                            errors.append(
-                                f"{file_path}: local module "
-                                f"'{alias.name}' does not exist."
-                            )
+                            errors.append(f"{file_path}: local module " f"'{alias.name}' does not exist.")
 
                 elif isinstance(node, ast.ImportFrom):
                     if node.level:
                         remove_count = node.level - 1
 
                         if node.level > len(current_package):
-                            errors.append(
-                                f"{file_path}: invalid relative import "
-                                f"'{node.module or ''}'."
-                            )
+                            errors.append(f"{file_path}: invalid relative import " f"'{node.module or ''}'.")
                             continue
 
-                        base_parts = current_package[:len(current_package) - remove_count]
+                        base_parts = current_package[: len(current_package) - remove_count]
 
                         if node.module:
                             base_parts.extend(node.module.casefold().split("."))
@@ -142,10 +126,7 @@ class ArchitectureValidator:
                         continue
 
                     if base_module not in modules and base_module not in packages:
-                        errors.append(
-                            f"{file_path}: local module "
-                            f"'{base_module}' does not exist."
-                        )
+                        errors.append(f"{file_path}: local module " f"'{base_module}' does not exist.")
                         continue
 
                     for alias in node.names:
@@ -173,24 +154,19 @@ class ArchitectureValidator:
 
                         if alias.name not in available:
                             errors.append(
-                                f"{file_path}: symbol '{alias.name}' "
-                                f"does not exist in module '{base_module}'."
+                                f"{file_path}: symbol '{alias.name}' " f"does not exist in module '{base_module}'."
                             )
 
         return errors
 
     def validate(self, files, contract=None):
         if not isinstance(files, dict) or not files:
-            raise ArchitectureValidationError(
-                "Project files must be a non-empty dictionary."
-            )
+            raise ArchitectureValidationError("Project files must be a non-empty dictionary.")
 
         if contract is None:
             contract = {}
         elif not isinstance(contract, dict):
-            raise ArchitectureValidationError(
-                "Architecture contract must be a dictionary."
-            )
+            raise ArchitectureValidationError("Architecture contract must be a dictionary.")
 
         errors = []
         normalized = {}
@@ -209,28 +185,20 @@ class ArchitectureValidator:
                 continue
 
             # Validate the original path before PurePosixPath normalizes it.
-            if (
-                "\\" in raw_path
-                or ":" in raw_path
-                or "\x00" in raw_path
-                or any(ord(char) < 32 for char in raw_path)
-            ):
+            if "\\" in raw_path or ":" in raw_path or "\x00" in raw_path or any(ord(char) < 32 for char in raw_path):
                 errors.append(f"{raw_path!r}: unsafe path characters.")
                 continue
 
             raw_parts = raw_path.split("/")
 
-            if (
-                raw_path.startswith("/")
-                or raw_path.endswith("/")
-                or any(part in ("", ".", "..") for part in raw_parts)
-            ):
+            if raw_path.startswith("/") or raw_path.endswith("/") or any(part in ("", ".", "..") for part in raw_parts):
                 errors.append(f"{raw_path!r}: unsafe relative file path.")
                 continue
 
             # Normalize Unicode to prevent lookalike character attacks
             # (e.g., \u2024 FULL STOP instead of ASCII dot)
             import unicodedata
+
             normalized_path = unicodedata.normalize("NFC", raw_path)
 
             path = PurePosixPath(normalized_path)
@@ -253,10 +221,7 @@ class ArchitectureValidator:
             if size > self.MAX_FILE_SIZE:
                 errors.append(f"{raw_path}: file exceeds size limit.")
 
-            is_package_marker = (
-                raw_path == "__init__.py"
-                or raw_path.endswith("/__init__.py")
-            )
+            is_package_marker = raw_path == "__init__.py" or raw_path.endswith("/__init__.py")
 
             if not content.strip() and not is_package_marker:
                 errors.append(f"{raw_path}: empty file.")
@@ -265,22 +230,15 @@ class ArchitectureValidator:
                 try:
                     ast.parse(content, filename=raw_path)
                 except SyntaxError as error:
-                    errors.append(
-                        f"{raw_path}: syntax error at line "
-                        f"{error.lineno}: {error.msg}"
-                    )
+                    errors.append(f"{raw_path}: syntax error at line " f"{error.lineno}: {error.msg}")
 
                 stripped = content.strip()
 
                 if stripped in ("...", "pass", "raise NotImplementedError"):
-                    errors.append(
-                        f"{raw_path}: file contains only a placeholder."
-                    )
+                    errors.append(f"{raw_path}: file contains only a placeholder.")
 
                 if stripped.endswith(("TODO", "IMPLEMENT ME")):
-                    errors.append(
-                        f"{raw_path}: unfinished implementation marker."
-                    )
+                    errors.append(f"{raw_path}: unfinished implementation marker.")
 
         if total_size > self.MAX_TOTAL_SIZE:
             errors.append("Total project size exceeds limit.")
@@ -291,10 +249,7 @@ class ArchitectureValidator:
             for index in range(1, len(parts)):
                 parent = "/".join(parts[:index])
                 if parent in normalized:
-                    errors.append(
-                        f"Path conflict: '{parent}' is a file and cannot "
-                        f"contain '{file_path}'."
-                    )
+                    errors.append(f"Path conflict: '{parent}' is a file and cannot " f"contain '{file_path}'.")
                     break
 
         errors.extend(self._validate_local_imports(normalized))
@@ -327,21 +282,15 @@ class ArchitectureValidator:
             content = normalized.get(file_name.casefold())
 
             if content is None:
-                errors.append(
-                    f"Cannot check symbols: missing file {file_name}."
-                )
+                errors.append(f"Cannot check symbols: missing file {file_name}.")
                 continue
 
             if not isinstance(symbols, list):
-                errors.append(
-                    f"{file_name}: required symbols must be a list."
-                )
+                errors.append(f"{file_name}: required symbols must be a list.")
                 continue
 
             if not file_name.lower().endswith(".py"):
-                errors.append(
-                    f"{file_name}: symbols can only be checked in Python files."
-                )
+                errors.append(f"{file_name}: symbols can only be checked in Python files.")
                 continue
 
             try:
@@ -353,43 +302,26 @@ class ArchitectureValidator:
             available = set()
 
             for node in ast.walk(tree):
-                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef,
-                                     ast.ClassDef)):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                     available.add(node.name)
 
             for symbol in symbols:
                 if symbol not in available:
-                    errors.append(
-                        f"{file_name}: missing required symbol {symbol}."
-                    )
+                    errors.append(f"{file_name}: missing required symbol {symbol}.")
 
         if contract.get("tests_required") is True:
-            has_tests = any(
-                key.startswith("tests/")
-                and key.endswith(".py")
-                for key in normalized
-            )
+            has_tests = any(key.startswith("tests/") and key.endswith(".py") for key in normalized)
 
             if not has_tests:
-                errors.append(
-                    "Tests are required, but no Python test files were found."
-                )
+                errors.append("Tests are required, but no Python test files were found.")
 
         if errors:
-            raise ArchitectureValidationError(
-                "Architecture validation failed:\n- "
-                + "\n- ".join(errors)
-            )
+            raise ArchitectureValidationError("Architecture validation failed:\n- " + "\n- ".join(errors))
 
         return {
             "success": True,
             "files_checked": len(normalized),
-            "python_files": sum(
-                key.endswith(".py") for key in normalized
-            ),
-            "tests_found": any(
-                key.startswith("tests/") and key.endswith(".py")
-                for key in normalized
-            ),
+            "python_files": sum(key.endswith(".py") for key in normalized),
+            "tests_found": any(key.startswith("tests/") and key.endswith(".py") for key in normalized),
             "errors": [],
         }

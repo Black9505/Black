@@ -6,17 +6,11 @@ import os
 import re
 import stat
 import tempfile
-
 from pathlib import Path, PurePosixPath
-from typing import Callable
+from typing import Any, Callable
 
-from .config import (
-    PATCH_MAX_FILE_SIZE,
-    PATCH_MAX_FILES,
-    PATCH_MAX_PATH_LENGTH,
-    PATCH_MAX_TOTAL_SIZE,
-)
 from ._path_utils import _is_link
+from .config import PATCH_MAX_FILE_SIZE, PATCH_MAX_FILES, PATCH_MAX_PATH_LENGTH, PATCH_MAX_TOTAL_SIZE
 
 __all__ = [
     "PatchValidationError",
@@ -56,15 +50,35 @@ class RepairPatch:
     }
 
     BLOCKED_SUFFIXES: set[str] = {
-        ".exe", ".dll", ".pyd", ".so", ".bin", ".dat",
-        ".db", ".sqlite", ".sqlite3", ".ico",
-        ".png", ".jpg", ".jpeg", ".gif", ".webp",
-        ".zip", ".7z", ".rar", ".pdf",
-        ".docx", ".xlsx", ".pptx",
+        ".exe",
+        ".dll",
+        ".pyd",
+        ".so",
+        ".bin",
+        ".dat",
+        ".db",
+        ".sqlite",
+        ".sqlite3",
+        ".ico",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".webp",
+        ".zip",
+        ".7z",
+        ".rar",
+        ".pdf",
+        ".docx",
+        ".xlsx",
+        ".pptx",
     }
 
     RESERVED_NAMES: set[str] = {
-        "CON", "PRN", "AUX", "NUL",
+        "CON",
+        "PRN",
+        "AUX",
+        "NUL",
         *(f"COM{i}" for i in range(1, 10)),
         *(f"LPT{i}" for i in range(1, 10)),
     }
@@ -101,9 +115,7 @@ class RepairPatch:
         self._assert_no_links(raw)
 
         if not raw.is_dir():
-            raise PatchValidationError(
-                "Workspace directory does not exist"
-            )
+            raise PatchValidationError("Workspace directory does not exist")
 
         self.workspace_root = raw.resolve()
 
@@ -118,9 +130,7 @@ class RepairPatch:
             current = current / part
 
             if _is_link(current):
-                raise PatchValidationError(
-                    f"Symlink or junction is not allowed: {current}"
-                )
+                raise PatchValidationError(f"Symlink or junction is not allowed: {current}")
 
     def _get_project_root(self, project_root: str | Path) -> Path:
         raw = Path(os.path.abspath(os.fspath(project_root)))
@@ -128,16 +138,12 @@ class RepairPatch:
         self._assert_no_links(raw)
 
         if not raw.is_dir():
-            raise PatchValidationError(
-                "Selected project directory does not exist"
-            )
+            raise PatchValidationError("Selected project directory does not exist")
 
         root = raw.resolve()
 
         if root.parent != self.workspace_root:
-            raise PatchValidationError(
-                "Only direct child projects are allowed"
-            )
+            raise PatchValidationError("Only direct child projects are allowed")
 
         self._assert_no_links(root)
 
@@ -169,26 +175,18 @@ class RepairPatch:
 
         for part in parts:
             if part.rstrip(" .") != part:
-                raise PatchValidationError(
-                    "Trailing spaces or dots are forbidden"
-                )
+                raise PatchValidationError("Trailing spaces or dots are forbidden")
 
             if part.casefold() in cls.BLOCKED_PARTS:
-                raise PatchValidationError(
-                    f"Protected directory is forbidden: {part}"
-                )
+                raise PatchValidationError(f"Protected directory is forbidden: {part}")
 
             if part.split(".")[0].upper() in cls.RESERVED_NAMES:
-                raise PatchValidationError(
-                    f"Reserved Windows filename: {part}"
-                )
+                raise PatchValidationError(f"Reserved Windows filename: {part}")
 
         suffix = Path(parts[-1]).suffix.lower()
 
         if suffix in cls.BLOCKED_SUFFIXES:
-            raise PatchValidationError(
-                f"Protected file type is forbidden: {suffix}"
-            )
+            raise PatchValidationError(f"Protected file type is forbidden: {suffix}")
 
         return relative
 
@@ -204,24 +202,18 @@ class RepairPatch:
             current = current / part
 
             if _is_link(current):
-                raise PatchValidationError(
-                    f"Symlink or junction in target path: {current}"
-                )
+                raise PatchValidationError(f"Symlink or junction in target path: {current}")
 
             exists = current.exists()
 
             if exists and index < len(relative.parts) - 1:
                 if not current.is_dir():
-                    raise PatchValidationError(
-                        f"Parent component is not a directory: {current}"
-                    )
+                    raise PatchValidationError(f"Parent component is not a directory: {current}")
 
         target = current.resolve(strict=False)
 
         if not target.is_relative_to(root):
-            raise PatchValidationError(
-                "Target escapes the selected project"
-            )
+            raise PatchValidationError("Target escapes the selected project")
 
         return target
 
@@ -250,9 +242,7 @@ class RepairPatch:
             before = os.fstat(stream.fileno())
 
             if not stat.S_ISREG(before.st_mode):
-                raise PatchValidationError(
-                    f"Target is not a regular file: {path}"
-                )
+                raise PatchValidationError(f"Target is not a regular file: {path}")
 
             data = stream.read()
             after = os.fstat(stream.fileno())
@@ -263,14 +253,10 @@ class RepairPatch:
         try:
             path_identity = RepairPatch._file_identity(path)
         except OSError as exc:
-            raise PatchValidationError(
-                f"Cannot verify file identity: {path}"
-            ) from exc
+            raise PatchValidationError(f"Cannot verify file identity: {path}") from exc
 
         if after_identity != identity or path_identity != identity:
-            raise PatchValidationError(
-                f"File identity changed while reading: {path}"
-            )
+            raise PatchValidationError(f"File identity changed while reading: {path}")
 
         return data, identity
 
@@ -290,9 +276,11 @@ class RepairPatch:
             try:
                 if os.name == "nt":
                     import msvcrt
+
                     lock_handle = msvcrt.locking(lock_fd, msvcrt.LK_NBLCK, 1)
                 else:
                     import fcntl
+
                     fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             finally:
                 os.close(lock_fd)
@@ -319,12 +307,14 @@ class RepairPatch:
                 try:
                     if os.name == "nt":
                         import msvcrt
+
                         msvcrt.locking(lock_handle, msvcrt.LK_UNLCK, 1)
                     else:
                         import fcntl
+
                         fcntl.flock(lock_handle, fcntl.LOCK_UN)
-                except Exception:
-                    logger.debug("Failed to release file lock on %s", target)
+                except Exception as exc:
+                    logger.debug("Failed to release file lock on %s: %s", target, exc)
             if temporary is not None:
                 try:
                     temporary.unlink(missing_ok=True)
@@ -332,9 +322,7 @@ class RepairPatch:
                     logger.debug("Failed to remove temporary file %s", temporary)
 
     @staticmethod
-    def _create_exclusive(
-        target: Path, data: bytes, on_created: Callable[[tuple[int, int]], None]
-    ) -> tuple[int, int]:
+    def _create_exclusive(target: Path, data: bytes, on_created: Callable[[tuple[int, int]], None]) -> tuple[int, int]:
         """
         Create a new file without replacing an existing destination.
         Register ownership immediately after exclusive creation so a
@@ -369,9 +357,7 @@ class RepairPatch:
                 os.close(fd)
 
     @staticmethod
-    def _make_parent_directories(
-        target: Path, root: Path, created: list[Path]
-    ) -> None:
+    def _make_parent_directories(target: Path, root: Path, created: list[Path]) -> None:
         missing = []
         current = target.parent
 
@@ -380,9 +366,7 @@ class RepairPatch:
             current = current.parent
 
         if current != root and not current.is_relative_to(root):
-            raise PatchValidationError(
-                "Parent directory escapes project"
-            )
+            raise PatchValidationError("Parent directory escapes project")
 
         for directory in reversed(missing):
             RepairPatch._assert_no_links(directory)
@@ -404,9 +388,7 @@ class RepairPatch:
             raise PatchValidationError("Unsupported patch version")
 
         if patch["project"] != root.name:
-            raise PatchValidationError(
-                "Patch project does not match selected project"
-            )
+            raise PatchValidationError("Patch project does not match selected project")
 
         changes = patch["changes"]
 
@@ -430,57 +412,41 @@ class RepairPatch:
                 "expected_sha256",
                 "content",
             }:
-                raise PatchValidationError(
-                    "Unexpected change entry structure"
-                )
+                raise PatchValidationError("Unexpected change entry structure")
 
             relative = self._validate_relative_path(change["path"])
             key = str(relative).casefold()
 
             if key in seen:
-                raise PatchValidationError(
-                    f"Duplicate target path: {relative}"
-                )
+                raise PatchValidationError(f"Duplicate target path: {relative}")
 
             seen.add(key)
 
             action = change["action"]
 
             if action not in {"create", "replace"}:
-                raise PatchValidationError(
-                    "Only create and replace actions are allowed"
-                )
+                raise PatchValidationError("Only create and replace actions are allowed")
 
             content = change["content"]
 
             if not isinstance(content, str):
-                raise PatchValidationError(
-                    "File content must be UTF-8 text"
-                )
+                raise PatchValidationError("File content must be UTF-8 text")
 
             if "\x00" in content:
-                raise PatchValidationError(
-                    "Binary or NUL-containing content is forbidden"
-                )
+                raise PatchValidationError("Binary or NUL-containing content is forbidden")
 
             try:
                 data = content.encode("utf-8", errors="strict")
             except UnicodeEncodeError as exc:
-                raise PatchValidationError(
-                    "Content cannot be encoded as UTF-8"
-                ) from exc
+                raise PatchValidationError("Content cannot be encoded as UTF-8") from exc
 
             if len(data) > self.MAX_FILE_SIZE:
-                raise PatchValidationError(
-                    f"File is too large: {relative}"
-                )
+                raise PatchValidationError(f"File is too large: {relative}")
 
             total_size += len(data)
 
             if total_size > self.MAX_TOTAL_SIZE:
-                raise PatchValidationError(
-                    "Patch total size limit exceeded"
-                )
+                raise PatchValidationError("Patch total size limit exceeded")
 
             # Validate content for potentially malicious patterns.
             self._validate_content(content, relative)
@@ -489,42 +455,33 @@ class RepairPatch:
             self._validate_action_fields(action, expected)
 
             target = self._safe_target(root, relative)
-            original, original_identity = self._prepare_entry(
-                action, target, data, expected, relative
-            )
+            original, original_identity = self._prepare_entry(action, target, data, expected, relative)
 
-            prepared.append({
-                "relative": str(relative),
-                "target": target,
-                "action": action,
-                "data": data,
-                "original": original,
-                "expected": expected,
-                "new_hash": hashlib.sha256(data).hexdigest(),
-                "original_identity": original_identity,
-                "applied_identity": None,
-                "created_identity": None,
-            })
+            prepared.append(
+                {
+                    "relative": str(relative),
+                    "target": target,
+                    "action": action,
+                    "data": data,
+                    "original": original,
+                    "expected": expected,
+                    "new_hash": hashlib.sha256(data).hexdigest(),
+                    "original_identity": original_identity,
+                    "applied_identity": None,
+                    "created_identity": None,
+                }
+            )
 
         return prepared
 
-    def _validate_action_fields(
-        self, action: str, expected: str | None
-    ) -> None:
+    def _validate_action_fields(self, action: str, expected: str | None) -> None:
         """Validate SHA-256 expectations based on the patch action."""
         if action == "create":
             if expected is not None:
-                raise PatchValidationError(
-                    "Create action must have null expected_sha256"
-                )
+                raise PatchValidationError("Create action must have null expected_sha256")
         else:
-            if (
-                not isinstance(expected, str)
-                or not self.HASH_RE.fullmatch(expected)
-            ):
-                raise PatchValidationError(
-                    "Replace action requires a valid SHA-256"
-                )
+            if not isinstance(expected, str) or not self.HASH_RE.fullmatch(expected):
+                raise PatchValidationError("Replace action requires a valid SHA-256")
 
     def _prepare_entry(
         self,
@@ -541,47 +498,33 @@ class RepairPatch:
         """
         if action == "create":
             if target.exists():
-                raise PatchValidationError(
-                    f"Create target already exists: {relative}"
-                )
+                raise PatchValidationError(f"Create target already exists: {relative}")
             return None, None
 
         # Replace action — verify the existing file.
         if not target.exists() or not target.is_file():
-            raise PatchValidationError(
-                f"Replace target is not a regular file: {relative}"
-            )
+            raise PatchValidationError(f"Replace target is not a regular file: {relative}")
 
         original, original_identity = self._file_snapshot(target)
 
         if len(original) > self.MAX_FILE_SIZE:
-            raise PatchValidationError(
-                f"Original file is too large: {relative}"
-            )
+            raise PatchValidationError(f"Original file is too large: {relative}")
 
         actual = hashlib.sha256(original).hexdigest()
         if actual != expected:
-            raise PatchValidationError(
-                f"SHA-256 mismatch: {relative}"
-            )
+            raise PatchValidationError(f"SHA-256 mismatch: {relative}")
 
         try:
             original.decode("utf-8", errors="strict")
         except UnicodeDecodeError as exc:
-            raise PatchValidationError(
-                f"Original file is not valid UTF-8 text: {relative}"
-            ) from exc
+            raise PatchValidationError(f"Original file is not valid UTF-8 text: {relative}") from exc
 
         return original, original_identity
 
-    def _apply_create(
-        self, item: dict[str, Any], target: Path, applied: list[dict[str, Any]]
-    ) -> None:
+    def _apply_create(self, item: dict[str, Any], target: Path, applied: list[dict[str, Any]]) -> None:
         """Apply a ``create`` patch entry."""
         if target.exists():
-            raise PatchApplyError(
-                f"Create target appeared: {item['relative']}"
-            )
+            raise PatchApplyError(f"Create target appeared: {item['relative']}")
 
         def register_created(identity: tuple[int, int]) -> None:
             item["created_identity"] = identity
@@ -589,9 +532,7 @@ class RepairPatch:
 
         self._create_exclusive(target, item["data"], register_created)
 
-    def _apply_replace(
-        self, item: dict[str, Any], target: Path, applied: list[dict[str, Any]]
-    ) -> None:
+    def _apply_replace(self, item: dict[str, Any], target: Path, applied: list[dict[str, Any]]) -> None:
         """Apply a ``replace`` patch entry."""
         self._assert_no_links(target)
 
@@ -600,18 +541,13 @@ class RepairPatch:
             or self._file_identity(target) != item["original_identity"]
             or self._file_hash(target) != item["expected"]
         ):
-            raise PatchApplyError(
-                f"Target changed before replacement: "
-                f"{item['relative']}"
-            )
+            raise PatchApplyError(f"Target changed before replacement: " f"{item['relative']}")
 
         applied.append(item)
         self._atomic_replace(target, item["data"])
         item["applied_identity"] = self._file_identity(target)
 
-    def _rollback_create(
-        self, item: dict[str, Any], target: Path
-    ) -> None:
+    def _rollback_create(self, item: dict[str, Any], target: Path) -> None:
         """Roll back a ``create`` entry."""
         if not target.exists():
             return
@@ -620,16 +556,11 @@ class RepairPatch:
         current_identity = (current_stat.st_dev, current_stat.st_ino)
 
         if current_identity != item["created_identity"]:
-            raise PatchApplyError(
-                "Created file identity changed; "
-                "refusing to delete it"
-            )
+            raise PatchApplyError("Created file identity changed; " "refusing to delete it")
 
         target.unlink()
 
-    def _rollback_replace(
-        self, item: dict[str, Any], target: Path
-    ) -> None:
+    def _rollback_replace(self, item: dict[str, Any], target: Path) -> None:
         """Roll back a ``replace`` entry to the original content."""
         if not target.exists():
             raise PatchApplyError("Replacement target disappeared")
@@ -640,10 +571,7 @@ class RepairPatch:
 
         if current_hash == original_hash:
             if current_identity != item["original_identity"]:
-                raise PatchApplyError(
-                    "Original-content file identity changed; "
-                    "refusing unsafe rollback"
-                )
+                raise PatchApplyError("Original-content file identity changed; " "refusing unsafe rollback")
             return  # already rolled back
 
         if (
@@ -651,10 +579,7 @@ class RepairPatch:
             or item["applied_identity"] is None
             or current_identity != item["applied_identity"]
         ):
-            raise PatchApplyError(
-                "File content or identity changed externally; "
-                "refusing unsafe rollback"
-            )
+            raise PatchApplyError("File content or identity changed externally; " "refusing unsafe rollback")
 
         self._atomic_replace(target, item["original"])
 
@@ -668,8 +593,7 @@ class RepairPatch:
         for pattern in RepairPatch._BLOCKED_CONTENT_PATTERNS:
             if pattern.search(content):
                 raise PatchValidationError(
-                    f"Blocked dangerous pattern in {filename}: "
-                    "patch content may contain malicious code."
+                    f"Blocked dangerous pattern in {filename}: " "patch content may contain malicious code."
                 )
 
     def apply(
@@ -687,29 +611,19 @@ class RepairPatch:
         For newly created files, original_bytes is None.
         """
         if not callable(backup_callback):
-            raise PatchValidationError(
-                "A backup callback is required"
-            )
+            raise PatchValidationError("A backup callback is required")
 
         root = self._get_project_root(project_root)
         prepared = self._validate_patch(root, patch)
 
         if expected_identities is not None:
             if not isinstance(expected_identities, dict):
-                raise PatchValidationError(
-                    "Expected identities must be a dictionary"
-                )
+                raise PatchValidationError("Expected identities must be a dictionary")
 
-            replace_paths = {
-                item["relative"]
-                for item in prepared
-                if item["action"] == "replace"
-            }
+            replace_paths = {item["relative"] for item in prepared if item["action"] == "replace"}
 
             if set(expected_identities) != replace_paths:
-                raise PatchValidationError(
-                    "Expected identity paths do not match replace targets"
-                )
+                raise PatchValidationError("Expected identity paths do not match replace targets")
 
             for relative, identity in expected_identities.items():
                 if (
@@ -717,19 +631,12 @@ class RepairPatch:
                     or len(identity) != 2
                     or any(type(value) is not int for value in identity)
                 ):
-                    raise PatchValidationError(
-                        f"Invalid expected file identity: {relative}"
-                    )
+                    raise PatchValidationError(f"Invalid expected file identity: {relative}")
 
-                item = next(
-                    entry for entry in prepared
-                    if entry["relative"] == relative
-                )
+                item = next(entry for entry in prepared if entry["relative"] == relative)
 
                 if tuple(identity) != item["original_identity"]:
-                    raise PatchValidationError(
-                        f"Expected file identity mismatch: {relative}"
-                    )
+                    raise PatchValidationError(f"Expected file identity mismatch: {relative}")
 
         # Recheck all targets before backup.
         for item in prepared:
@@ -740,18 +647,14 @@ class RepairPatch:
 
             if item["action"] == "create":
                 if target.exists():
-                    raise PatchValidationError(
-                        f"Create target appeared: {item['relative']}"
-                    )
+                    raise PatchValidationError(f"Create target appeared: {item['relative']}")
             else:
                 if (
                     not target.is_file()
                     or self._file_identity(target) != item["original_identity"]
                     or self._file_hash(target) != item["expected"]
                 ):
-                    raise PatchValidationError(
-                        f"Target changed before backup: {item['relative']}"
-                    )
+                    raise PatchValidationError(f"Target changed before backup: {item['relative']}")
 
         # All backups must finish before the first project write.
         for item in prepared:
@@ -770,13 +673,9 @@ class RepairPatch:
                 target = self._safe_target(root, relative)
 
                 if target != item["target"]:
-                    raise PatchApplyError(
-                        f"Target path changed: {item['relative']}"
-                    )
+                    raise PatchApplyError(f"Target path changed: {item['relative']}")
 
-                self._make_parent_directories(
-                    target, root, created_directories
-                )
+                self._make_parent_directories(target, root, created_directories)
                 self._assert_no_links(target.parent)
 
                 if item["action"] == "create":
@@ -788,9 +687,7 @@ class RepairPatch:
                 "success": True,
                 "project": root.name,
                 "files_changed": len(applied),
-                "changed_paths": [
-                    item["relative"] for item in applied
-                ],
+                "changed_paths": [item["relative"] for item in applied],
             }
 
         except Exception as original_error:
@@ -808,9 +705,7 @@ class RepairPatch:
                         self._rollback_replace(item, target)
 
                 except Exception as rollback_error:
-                    rollback_errors.append(
-                        f"{item['relative']}: {rollback_error}"
-                    )
+                    rollback_errors.append(f"{item['relative']}: {rollback_error}")
 
             for directory in reversed(created_directories):
                 try:
@@ -819,16 +714,12 @@ class RepairPatch:
                     pass
                 except OSError as cleanup_error:
                     rollback_errors.append(
-                        f"directory {directory}: "
-                        f"{type(cleanup_error).__name__}: {cleanup_error}"
+                        f"directory {directory}: " f"{type(cleanup_error).__name__}: {cleanup_error}"
                     )
 
             if rollback_errors:
                 raise PatchApplyError(
-                    "CRITICAL: rollback was incomplete. "
-                    + " | ".join(rollback_errors)
+                    "CRITICAL: rollback was incomplete. " + " | ".join(rollback_errors)
                 ) from original_error
 
-            raise PatchApplyError(
-                f"Patch failed; rollback completed: {original_error}"
-            ) from original_error
+            raise PatchApplyError(f"Patch failed; rollback completed: {original_error}") from original_error

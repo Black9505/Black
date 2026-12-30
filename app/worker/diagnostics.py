@@ -1,8 +1,9 @@
 """Diagnostics worker — runs diagnostics in background thread."""
+
 import logging
-from PySide6.QtCore import QThread, Signal
 
 from app.core.diagnostics import collect_all
+from PySide6.QtCore import QThread, Signal
 
 logger = logging.getLogger(__name__)
 

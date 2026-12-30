@@ -1,16 +1,7 @@
 """Diagnostics page widget — system health checks."""
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (
-    QFrame,
-    QHBoxLayout,
-    QLabel,
-    QPushButton,
-    QTextEdit,
-    QVBoxLayout,
-    QWidget,
-    QSizePolicy,
-)
+
 from app.worker.diagnostics import DiagnosticsWorker
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QTextEdit, QVBoxLayout, QWidget
 
 
 class DiagnosticsPage(QWidget):
@@ -66,10 +57,7 @@ class DiagnosticsPage(QWidget):
         self.details_text = QTextEdit()
         self.details_text.setReadOnly(True)
         self.details_text.setMinimumHeight(0)
-        self.details_text.setSizePolicy(
-            QSizePolicy.Expanding,
-            QSizePolicy.Expanding
-        )
+        self.details_text.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         layout.addWidget(self.details_text)
 
     def _make_status_card(self, title: str, status: str) -> QWidget:
@@ -99,9 +87,7 @@ class DiagnosticsPage(QWidget):
         self.details_text.append(self.language_manager.get("diagnostics.running", "Запуск диагностики..."))
 
         self.diagnostics_worker = DiagnosticsWorker()
-        self.diagnostics_worker.completed.connect(
-            self.on_diagnostics_completed
-        )
+        self.diagnostics_worker.completed.connect(self.on_diagnostics_completed)
         self.diagnostics_worker.error.connect(self.on_diagnostics_error)
         self.diagnostics_worker.start()
 
@@ -282,20 +268,14 @@ class DiagnosticsPage(QWidget):
         lines.append("=" * 60)
         net = data.get("network", {})
         lines.append(f"  {T['Hostname']}: {net.get('hostname', 'N/A')}")
-        lines.append(
-            f"  {T['Ollama local']}: {T['OK'] if net.get('ollama_accessible') else T['NO']}"
-        )
-        lines.append(
-            f"  {T['Internet']}: {T['OK'] if net.get('internet') else T['NO']}"
-        )
+        lines.append(f"  {T['Ollama local']}: {T['OK'] if net.get('ollama_accessible') else T['NO']}")
+        lines.append(f"  {T['Internet']}: {T['OK'] if net.get('internet') else T['NO']}")
         lines.append("")
 
         self.details_text.setPlainText("\n".join(lines))
 
         # Update status cards
-        self._update_card(
-            self.python_status, "PYTHON", "OK", py.get("version", "")
-        )
+        self._update_card(self.python_status, "PYTHON", "OK", py.get("version", ""))
         self._update_card(
             self.ollama_status,
             "OLLAMA",
@@ -337,9 +317,7 @@ class DiagnosticsPage(QWidget):
         }
         return icons.get(status, "❓")
 
-    def _update_card(
-        self, card: QWidget, title: str, status: str, detail: str
-    ):
+    def _update_card(self, card: QWidget, title: str, status: str, detail: str):
         """Update a status card."""
         labels = card.findChildren(QLabel)
         if len(labels) >= 2:
@@ -347,7 +325,9 @@ class DiagnosticsPage(QWidget):
             # Color based on status
             if status.lower() in ("ok", "online"):
                 labels[1].setStyleSheet("color: #4ade80;")
-            elif status.lower() in ("offline", "error", "cpu"):
+            elif status.lower() in ("offline", "error"):
                 labels[1].setStyleSheet("color: #f87171;")
+            elif status.lower() in ("cpu", "cpu_only"):
+                labels[1].setStyleSheet("color: #fbbf24;")
             else:
                 labels[1].setStyleSheet("color: #fbbf24;")

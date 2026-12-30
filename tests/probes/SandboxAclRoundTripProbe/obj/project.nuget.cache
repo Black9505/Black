@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "vyrQwqvh7lA=",
+  "dgSpecHash": "rtpqCw6xJh4=",
   "success": true,
-  "projectFilePath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxAclRoundTripProbe\\SandboxAclRoundTripProbe.csproj",
+  "projectFilePath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxAclRoundTripProbe\\SandboxAclRoundTripProbe.csproj",
   "expectedPackageFiles": [],
   "logs": []
 }

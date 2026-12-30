@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import ctypes
 import threading
-from collections.abc import Mapping
-from types import MappingProxyType
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
-
+from types import MappingProxyType
+from typing import Any
 
 _LEASE_CREATION_TOKEN = object()
 
@@ -20,17 +20,15 @@ class NativeHandleLease:
 
     __slots__ = ("__owner", "__thread_id", "__active")
 
-    def __init__(self, owner, thread_id, *, _creation_token=None):
+    def __init__(self, owner: Any, thread_id: int, *, _creation_token: object | None = None) -> None:
         if _creation_token is not _LEASE_CREATION_TOKEN:
-            raise RuntimeError(
-                "HANDLE leases must be created by NativeHandleOwner.borrow()"
-            )
+            raise RuntimeError("HANDLE leases must be created by NativeHandleOwner.borrow()")
 
         self.__owner = owner
         self.__thread_id = thread_id
         self.__active = True
 
-    def invoke(self, operation_name, *args, **kwargs):
+    def invoke(self, operation_name: str, *args: Any, **kwargs: Any) -> Any:
         if not self.__active:
             raise RuntimeError("HANDLE lease is no longer active")
 
@@ -44,26 +42,20 @@ class NativeHandleLease:
 
         with owner._condition:
             if self not in owner._leases:
-                raise RuntimeError(
-                    "HANDLE lease is not registered as active by its owner"
-                )
+                raise RuntimeError("HANDLE lease is not registered as active by its owner")
             if owner._borrowers.get(self.__thread_id, 0) <= 0:
-                raise RuntimeError(
-                    "HANDLE lease has no active owner borrow"
-                )
+                raise RuntimeError("HANDLE lease has no active owner borrow")
 
         try:
             operation = owner._operations[operation_name]
         except KeyError:
-            raise KeyError(
-                "HANDLE operation is not registered: " + operation_name
-            ) from None
+            raise KeyError("HANDLE operation is not registered: " + operation_name) from None
 
         # The adapter runs without the owner's Condition lock held.
         # Adapters are trusted and must not retain or expose the raw HANDLE.
         return operation(owner._handle, *args, **kwargs)
 
-    def _deactivate(self):
+    def _deactivate(self) -> None:
         self.__active = False
 
 
@@ -82,17 +74,18 @@ class NativeHandleOwner:
     HANDLE twice, but does not prove that the operating system released it.
     """
 
-    def __init__(self, handle, close_func, operations=None):
+    def __init__(
+        self,
+        handle: int | ctypes.c_void_p,
+        close_func: Callable[[], None],
+        operations: Mapping[str, Callable[..., Any]] | None = None,
+    ) -> None:
         if isinstance(handle, ctypes.c_void_p):
             normalized = handle.value
         else:
             normalized = handle
 
-        if (
-            isinstance(normalized, bool)
-            or not isinstance(normalized, int)
-            or normalized in (0, -1, 0xFFFFFFFFFFFFFFFF)
-        ):
+        if isinstance(normalized, bool) or not isinstance(normalized, int) or normalized in (0, -1, 0xFFFFFFFFFFFFFFFF):
             raise ValueError("Cannot own an invalid HANDLE")
 
         if not callable(close_func):
@@ -122,17 +115,17 @@ class NativeHandleOwner:
         self._closed = False
 
     @property
-    def closed(self):
+    def closed(self) -> bool:
         with self._condition:
             return self._closed
 
     @property
-    def active_borrows(self):
+    def active_borrows(self) -> int:
         with self._condition:
             return self._active_borrows
 
     @contextmanager
-    def borrow(self):
+    def borrow(self) -> Iterator[NativeHandleLease]:
         borrower_thread = threading.get_ident()
         registered = False
 
@@ -154,19 +147,14 @@ class NativeHandleOwner:
 
             if cleanup_error is not None:
                 try:
-                    primary_error.add_note(
-                        "Additional initial acquire cleanup interruption: "
-                        + repr(cleanup_error)
-                    )
+                    primary_error.add_note("Additional initial acquire cleanup interruption: " + repr(cleanup_error))
                 except BaseException:
                     pass
             raise
 
         try:
             if self._closing or self._closed:
-                raise RuntimeError(
-                    "Cannot borrow a closing or closed HANDLE"
-                )
+                raise RuntimeError("Cannot borrow a closing or closed HANDLE")
 
             previous_count = self._borrowers.get(borrower_thread, 0)
 
@@ -178,11 +166,7 @@ class NativeHandleOwner:
                 # Roll back even if a custom dict mutates and then raises.
                 try:
                     if previous_count:
-                        dict.__setitem__(
-                            self._borrowers,
-                            borrower_thread,
-                            previous_count
-                        )
+                        dict.__setitem__(self._borrowers, borrower_thread, previous_count)
                     else:
                         dict.pop(self._borrowers, borrower_thread, None)
                 except BaseException as exc:
@@ -190,10 +174,7 @@ class NativeHandleOwner:
 
                 if cleanup_error is not None:
                     try:
-                        primary_error.add_note(
-                            "Borrower registry rollback failed: "
-                            + repr(cleanup_error)
-                        )
+                        primary_error.add_note("Borrower registry rollback failed: " + repr(cleanup_error))
                     except BaseException:
                         pass
 
@@ -217,8 +198,7 @@ class NativeHandleOwner:
             if cleanup_error is not None:
                 try:
                     primary_error.add_note(
-                        "Additional borrow registration cleanup interruption: "
-                        + repr(cleanup_error)
+                        "Additional borrow registration cleanup interruption: " + repr(cleanup_error)
                     )
                 except BaseException:
                     pass
@@ -277,10 +257,7 @@ class NativeHandleOwner:
                                 break
                             except BaseException as cleanup_exc:
                                 try:
-                                    exc.add_note(
-                                        "Borrow cleanup acquire cleanup interruption: "
-                                        + repr(cleanup_exc)
-                                    )
+                                    exc.add_note("Borrow cleanup acquire cleanup interruption: " + repr(cleanup_exc))
                                 except BaseException:
                                     pass
 
@@ -299,18 +276,14 @@ class NativeHandleOwner:
                         if count <= 1:
                             dict.pop(self._borrowers, borrower_thread, None)
                         else:
-                            dict.__setitem__(
-                                self._borrowers, borrower_thread, count - 1
-                            )
+                            dict.__setitem__(self._borrowers, borrower_thread, count - 1)
                     except BaseException as exc:
                         registry_error = exc
                         try:
                             dict.pop(self._borrowers, borrower_thread, None)
                         except BaseException as repair_exc:
                             try:
-                                exc.add_note(
-                                    "Borrower registry repair failed: " + repr(repair_exc)
-                                )
+                                exc.add_note("Borrower registry repair failed: " + repr(repair_exc))
                             except BaseException:
                                 pass
                     finally:
@@ -323,20 +296,16 @@ class NativeHandleOwner:
                                     registry_error = notify_error
                                 else:
                                     try:
-                                        registry_error.add_note(
-                                            "Borrow notification error: " + repr(notify_error)
-                                        )
+                                        registry_error.add_note("Borrow notification error: " + repr(notify_error))
                                     except BaseException:
                                         pass
-                    
+
                     if registry_error is not None:
                         if cleanup_error is None:
                             cleanup_error = registry_error
                         else:
                             try:
-                                cleanup_error.add_note(
-                                    "Borrower registry cleanup error: " + repr(registry_error)
-                                )
+                                cleanup_error.add_note("Borrower registry cleanup error: " + repr(registry_error))
                             except BaseException:
                                 pass
 
@@ -353,16 +322,13 @@ class NativeHandleOwner:
                 if cleanup_error is not None:
                     if primary_error is not None:
                         try:
-                            primary_error.add_note(
-                                "Additional borrow cleanup interruption: "
-                                + repr(cleanup_error)
-                            )
+                            primary_error.add_note("Additional borrow cleanup interruption: " + repr(cleanup_error))
                         except BaseException:
                             pass
                     else:
                         raise cleanup_error
 
-    def close(self):
+    def close(self) -> bool:
         current_thread = threading.get_ident()
         owns_closing = False
         callback_started = False
@@ -388,19 +354,14 @@ class NativeHandleOwner:
 
                 if cleanup_error is not None:
                     try:
-                        primary_error.add_note(
-                            "Initial close acquire cleanup interruption: "
-                            + repr(cleanup_error)
-                        )
+                        primary_error.add_note("Initial close acquire cleanup interruption: " + repr(cleanup_error))
                     except BaseException:
                         pass
                 raise
 
             try:
                 if self._borrowers.get(current_thread, 0):
-                    raise RuntimeError(
-                        "Cannot close HANDLE while this thread holds a borrow"
-                    )
+                    raise RuntimeError("Cannot close HANDLE while this thread holds a borrow")
 
                 if self._closed:
                     return False
@@ -437,9 +398,7 @@ class NativeHandleOwner:
                 if release_error is not None:
                     if release_primary_error is not None:
                         try:
-                            release_primary_error.add_note(
-                                "Initial close release interruption: " + repr(release_error)
-                            )
+                            release_primary_error.add_note("Initial close release interruption: " + repr(release_error))
                         except BaseException:
                             pass
                     else:
@@ -476,10 +435,7 @@ class NativeHandleOwner:
                                 break
                             except BaseException as cleanup_exc:
                                 try:
-                                    exc.add_note(
-                                        "Finalization acquire cleanup interruption: "
-                                        + repr(cleanup_exc)
-                                    )
+                                    exc.add_note("Finalization acquire cleanup interruption: " + repr(cleanup_exc))
                                 except BaseException:
                                     pass
 
@@ -498,8 +454,7 @@ class NativeHandleOwner:
                         else:
                             try:
                                 finalization_error.add_note(
-                                    "Finalization notification interruption: "
-                                    + repr(notify_error)
+                                    "Finalization notification interruption: " + repr(notify_error)
                                 )
                             except BaseException:
                                 pass
@@ -514,9 +469,7 @@ class NativeHandleOwner:
                                 finalization_error = exc
                             else:
                                 try:
-                                    finalization_error.add_note(
-                                        "Finalization release interruption: " + repr(exc)
-                                    )
+                                    finalization_error.add_note("Finalization release interruption: " + repr(exc))
                                 except BaseException:
                                     pass
 
@@ -526,22 +479,15 @@ class NativeHandleOwner:
                 if finalization_error is not None:
                     if primary_error is not None:
                         try:
-                            primary_error.add_note(
-                                "Additional finalization interruption: "
-                                + repr(finalization_error)
-                            )
+                            primary_error.add_note("Additional finalization interruption: " + repr(finalization_error))
                         except BaseException:
                             pass
 
                         # Preserve nested diagnostics accumulated while
                         # recovering from multiple finalization failures.
-                        for detail in getattr(
-                            finalization_error, "__notes__", ()
-                        ):
+                        for detail in getattr(finalization_error, "__notes__", ()):
                             try:
-                                primary_error.add_note(
-                                    "Finalization detail: " + str(detail)
-                                )
+                                primary_error.add_note("Finalization detail: " + str(detail))
                             except BaseException:
                                 pass
                     else:

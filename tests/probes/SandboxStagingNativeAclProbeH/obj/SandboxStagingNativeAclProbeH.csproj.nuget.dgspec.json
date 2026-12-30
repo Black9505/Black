@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeAclProbeH\\SandboxStagingNativeAclProbeH.csproj": {}
+    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeAclProbeH\\SandboxStagingNativeAclProbeH.csproj": {}
   },
   "projects": {
-    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeAclProbeH\\SandboxStagingNativeAclProbeH.csproj": {
+    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeAclProbeH\\SandboxStagingNativeAclProbeH.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeAclProbeH\\SandboxStagingNativeAclProbeH.csproj",
+        "projectUniqueName": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeAclProbeH\\SandboxStagingNativeAclProbeH.csproj",
         "projectName": "SandboxStagingNativeAclProbeH",
-        "projectPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeAclProbeH\\SandboxStagingNativeAclProbeH.csproj",
+        "projectPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeAclProbeH\\SandboxStagingNativeAclProbeH.csproj",
         "packagesPath": "C:\\Users\\Black\\.nuget\\packages\\",
-        "outputPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeAclProbeH\\obj\\",
+        "outputPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeAclProbeH\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Black\\AppData\\Roaming\\NuGet\\NuGet.Config"

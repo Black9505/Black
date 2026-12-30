@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeNtCreateFileAbiProbe\\SandboxStagingNativeNtCreateFileAbiProbe.csproj": {}
+    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeNtCreateFileAbiProbe\\SandboxStagingNativeNtCreateFileAbiProbe.csproj": {}
   },
   "projects": {
-    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeNtCreateFileAbiProbe\\SandboxStagingNativeNtCreateFileAbiProbe.csproj": {
+    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeNtCreateFileAbiProbe\\SandboxStagingNativeNtCreateFileAbiProbe.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeNtCreateFileAbiProbe\\SandboxStagingNativeNtCreateFileAbiProbe.csproj",
+        "projectUniqueName": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeNtCreateFileAbiProbe\\SandboxStagingNativeNtCreateFileAbiProbe.csproj",
         "projectName": "SandboxStagingNativeNtCreateFileAbiProbe",
-        "projectPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeNtCreateFileAbiProbe\\SandboxStagingNativeNtCreateFileAbiProbe.csproj",
+        "projectPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeNtCreateFileAbiProbe\\SandboxStagingNativeNtCreateFileAbiProbe.csproj",
         "packagesPath": "C:\\Users\\Black\\.nuget\\packages\\",
-        "outputPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeNtCreateFileAbiProbe\\obj\\",
+        "outputPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeNtCreateFileAbiProbe\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Black\\AppData\\Roaming\\NuGet\\NuGet.Config"

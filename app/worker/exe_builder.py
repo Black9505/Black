@@ -1,7 +1,7 @@
 """EXE builder worker — runs PyInstaller in Windows Sandbox."""
+
 import logging
-import sys
-from pathlib import Path
+
 from PySide6.QtCore import QThread, Signal
 
 logger = logging.getLogger(__name__)
@@ -33,7 +33,7 @@ class EXEBuilderWorker(QThread):
 
     def run(self):
         try:
-            from core.exe_builder import EXEBuilder
+            from app.core.exe_builder import EXEBuilder
 
             builder = EXEBuilder()
             result = builder.build_project(
@@ -44,16 +44,16 @@ class EXEBuilderWorker(QThread):
                 windowed=self.windowed,
                 icon_path=self.icon_path or None,
                 install_dependencies=self.install_dependencies,
-                approved_requirements_digest=(
-                    self.approved_requirements_digest
-                ),
+                approved_requirements_digest=(self.approved_requirements_digest),
             )
             self.build_completed.emit(result)
 
         except Exception as exc:
             logger.error("EXEBuilderWorker failed: %s", exc)
-            self.build_completed.emit({
-                "success": False,
-                "error": str(exc),
-                "log": str(exc),
-            })
+            self.build_completed.emit(
+                {
+                    "success": False,
+                    "error": str(exc),
+                    "log": str(exc),
+                }
+            )

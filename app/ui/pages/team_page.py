@@ -1,14 +1,6 @@
 """AI Team page widget."""
-from PySide6.QtWidgets import (
-    QHBoxLayout,
-    QLabel,
-    QPushButton,
-    QTabWidget,
-    QTextEdit,
-    QVBoxLayout,
-    QWidget,
-)
-from PySide6.QtCore import Qt
+
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QTabWidget, QTextEdit, QVBoxLayout, QWidget
 
 
 class TeamPage(QWidget):
@@ -24,9 +16,7 @@ class TeamPage(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
 
-        self.team_intro = QLabel(
-            "Четыре локальных AI-специалиста работают над одной задачей."
-        )
+        self.team_intro = QLabel("Четыре локальных AI-специалиста работают над одной задачей.")
         self.team_intro.setObjectName("Muted")
         layout.addWidget(self.team_intro)
 
@@ -35,7 +25,9 @@ class TeamPage(QWidget):
 
         self.team_task = QTextEdit()
         self.team_task.setPlaceholderText(
-            self.language_manager.get("ai_team.task_placeholder", "Опиши программу или задачу, которую должна выполнить команда...")
+            self.language_manager.get(
+                "ai_team.task_placeholder", "Опиши программу или задачу, которую должна выполнить команда..."
+            )
         )
         self.team_task.setMaximumHeight(130)
         layout.addWidget(self.team_task)
@@ -70,9 +62,7 @@ class TeamPage(QWidget):
                 self.language_manager.get("ai_team.output_placeholder", "Результат специалиста появится здесь.")
             )
             self.team_outputs[role] = output
-            self.team_role_tabs[role] = self.team_tabs.addTab(
-                output, role
-            )
+            self.team_role_tabs[role] = self.team_tabs.addTab(output, role)
 
         layout.addWidget(self.team_tabs, 1)
 

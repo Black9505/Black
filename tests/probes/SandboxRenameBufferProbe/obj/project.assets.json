@@ -13,11 +13,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxRenameBufferProbe\\SandboxRenameBufferProbe.csproj",
+      "projectUniqueName": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxRenameBufferProbe\\SandboxRenameBufferProbe.csproj",
       "projectName": "SandboxRenameBufferProbe",
-      "projectPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxRenameBufferProbe\\SandboxRenameBufferProbe.csproj",
+      "projectPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxRenameBufferProbe\\SandboxRenameBufferProbe.csproj",
       "packagesPath": "C:\\Users\\Black\\.nuget\\packages\\",
-      "outputPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxRenameBufferProbe\\obj\\",
+      "outputPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxRenameBufferProbe\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\Black\\AppData\\Roaming\\NuGet\\NuGet.Config"

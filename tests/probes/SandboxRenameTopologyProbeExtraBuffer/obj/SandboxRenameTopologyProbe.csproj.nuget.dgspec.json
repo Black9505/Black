@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxRenameTopologyProbeExtraBuffer\\SandboxRenameTopologyProbe.csproj": {}
+    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxRenameTopologyProbeExtraBuffer\\SandboxRenameTopologyProbe.csproj": {}
   },
   "projects": {
-    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxRenameTopologyProbeExtraBuffer\\SandboxRenameTopologyProbe.csproj": {
+    "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxRenameTopologyProbeExtraBuffer\\SandboxRenameTopologyProbe.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxRenameTopologyProbeExtraBuffer\\SandboxRenameTopologyProbe.csproj",
+        "projectUniqueName": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxRenameTopologyProbeExtraBuffer\\SandboxRenameTopologyProbe.csproj",
         "projectName": "SandboxRenameTopologyProbe",
-        "projectPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxRenameTopologyProbeExtraBuffer\\SandboxRenameTopologyProbe.csproj",
+        "projectPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxRenameTopologyProbeExtraBuffer\\SandboxRenameTopologyProbe.csproj",
         "packagesPath": "C:\\Users\\Black\\.nuget\\packages\\",
-        "outputPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxRenameTopologyProbeExtraBuffer\\obj\\",
+        "outputPath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxRenameTopologyProbeExtraBuffer\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Black\\AppData\\Roaming\\NuGet\\NuGet.Config"

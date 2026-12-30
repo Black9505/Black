@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "BdHVRh8JogE=",
+  "dgSpecHash": "eF6JVFo7oYk=",
   "success": true,
-  "projectFilePath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxStagingNativeReparsePointProbe\\SandboxStagingNativeReparsePointProbe.csproj",
+  "projectFilePath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxStagingNativeReparsePointProbe\\SandboxStagingNativeReparsePointProbe.csproj",
   "expectedPackageFiles": [],
   "logs": []
 }

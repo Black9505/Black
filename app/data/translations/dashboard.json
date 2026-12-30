@@ -1,22 +1,22 @@
 {
   "ru": {
-    "LOCAL AI": ("ЛОКАЛЬНЫЙ ИИ", "Среда Ollama"),
-    "GPU": ("ВИДЕОКАРТА", "Запустите диагностику"),
-    "MEMORY": ("ПАМЯТЬ", "Запустите диагностику"),
-    "PYTHON": ("PYTHON", "PYTHON"),
-    "WORKSPACE": ("РАБОЧАЯ ПАПКА", "РАБОЧАЯ ПАПКА"),
-    "MODE": ("РЕЖИМ", "ЛОКАЛЬНЫЙ / РАБОТА БЕЗ ИНТЕРНЕТА"),
-    "DEVELOPMENT STATUS": ("СТАТУС РАЗРАБОТКИ", "Ключевые AI-, project-, sandbox- и build-сценарии реализованы."),
-    "NEXT MILESTONE": ("СЛЕДУЮЩИЙ ЭТАП", "Запустить диагностику и проверить полный Windows desktop-сценарий.")
+    "LOCAL AI": ["ЛОКАЛЬНЫЙ ИИ", "Среда Ollama"],
+    "GPU": ["ВИДЕОКАРТА", "Запустите диагностику"],
+    "MEMORY": ["ПАМЯТЬ", "Запустите диагностику"],
+    "PYTHON": ["PYTHON", "PYTHON"],
+    "WORKSPACE": ["РАБОЧАЯ ПАПКА", "РАБОЧАЯ ПАПКА"],
+    "MODE": ["РЕЖИМ", "ЛОКАЛЬНЫЙ / РАБОТА БЕЗ ИНТЕРНЕТА"],
+    "DEVELOPMENT STATUS": ["СТАТУС РАЗРАБОТКИ", "Ключевые AI-, project-, sandbox- и build-сценарии реализованы."],
+    "NEXT MILESTONE": ["СЛЕДУЮЩИЙ ЭТАП", "Запустить диагностику и проверить полный Windows desktop-сценарий."]
   },
   "en": {
-    "LOCAL AI": ("LOCAL AI", "Ollama runtime"),
-    "GPU": ("GPU", "Run diagnostics to detect hardware"),
-    "MEMORY": ("MEMORY", "Run diagnostics to detect memory"),
-    "PYTHON": ("PYTHON", "PYTHON"),
-    "WORKSPACE": ("WORKSPACE", "WORKSPACE"),
-    "MODE": ("MODE", "LOCAL / OFFLINE READY"),
-    "DEVELOPMENT STATUS": ("DEVELOPMENT STATUS", "Core AI, project, sandbox and build workflows are implemented."),
-    "NEXT MILESTONE": ("NEXT MILESTONE", "Run diagnostics and validate the complete Windows desktop workflow.")
+    "LOCAL AI": ["LOCAL AI", "Ollama runtime"],
+    "GPU": ["GPU", "Run diagnostics to detect hardware"],
+    "MEMORY": ["MEMORY", "Run diagnostics to detect memory"],
+    "PYTHON": ["PYTHON", "PYTHON"],
+    "WORKSPACE": ["WORKSPACE", "WORKSPACE"],
+    "MODE": ["MODE", "LOCAL / OFFLINE READY"],
+    "DEVELOPMENT STATUS": ["DEVELOPMENT STATUS", "Core AI, project, sandbox and build workflows are implemented."],
+    "NEXT MILESTONE": ["NEXT MILESTONE", "Run diagnostics and validate the complete Windows desktop workflow."]
   }
 }

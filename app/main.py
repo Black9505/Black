@@ -1,27 +1,17 @@
 """BLACK AI DEV TEAM — entry point."""
+
 import logging
 import sys
-import traceback
-from pathlib import Path
 
-# Ensure app/ and subpackages are importable before any other imports.
-if not getattr(sys, "frozen", False):
-    APP_ROOT = Path(__file__).resolve().parent.parent
-    # Add project root so 'app.ui', 'app.core' imports work
-    if str(APP_ROOT) not in sys.path:
-        sys.path.insert(0, str(APP_ROOT))
-    _app_dir = APP_ROOT / "app"
-    if str(_app_dir) not in sys.path:
-        sys.path.insert(0, str(_app_dir))
-    _core_dir = _app_dir / "core"
-    if str(_core_dir) not in sys.path:
-        sys.path.insert(0, str(_core_dir))
-    _agents_dir = _app_dir / "agents"
-    if str(_agents_dir) not in sys.path:
-        sys.path.insert(0, str(_agents_dir))
+# Centralized path setup — handles both frozen and development modes.
+from core._path_utils import ensure_dirs, setup_sys_path
+
+setup_sys_path()
+ensure_dirs()
 
 # Always set up logging — works both frozen and development.
 from core.logging_config import setup_logging
+
 setup_logging()
 
 
@@ -56,6 +46,7 @@ def _unhandled_exception_handler(exc_type, exc_value, exc_tb):
         msg.setDetailedText(error_text)
         msg.exec()
     except Exception:
+        # Dialog failed — console output is already available
         pass
 
 
@@ -63,11 +54,10 @@ sys.excepthook = _unhandled_exception_handler
 
 if not getattr(sys, "frozen", False):
     try:
-        from PySide6.QtWidgets import QApplication
-        from PySide6.QtGui import QFont
-
         from app.ui.main_window import MainWindow
         from app.ui.style import STYLE
+        from PySide6.QtGui import QFont
+        from PySide6.QtWidgets import QApplication
 
         def main():
             qt_app = QApplication(sys.argv)

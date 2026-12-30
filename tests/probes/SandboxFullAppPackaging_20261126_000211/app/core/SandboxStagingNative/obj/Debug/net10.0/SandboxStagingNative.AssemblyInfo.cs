@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("SandboxStagingNative")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c58ab0355ac44808038782533c51ad6a46b8fd21")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+9a7159bbe34eefffea9c2057526334371fc23330")]
 [assembly: System.Reflection.AssemblyProductAttribute("SandboxStagingNative")]
 [assembly: System.Reflection.AssemblyTitleAttribute("SandboxStagingNative")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

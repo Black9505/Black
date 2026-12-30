@@ -1,3 +1,5 @@
+"""Project environment resolver — finds Python executables for sandboxed projects."""
+
 from __future__ import annotations
 
 import hashlib
@@ -10,7 +12,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from ._path_utils import _is_link
+from ._path_utils import _is_link, is_frozen
 
 logger = logging.getLogger(__name__)
 
@@ -26,22 +28,13 @@ __all__ = [
 ]
 
 # Re-export from config for backwards compatibility.
-from .config import (  # noqa: F401
-    BUILD_TOOL_REQUIREMENTS,
-    DOWNLOAD_TIMEOUT_SECONDS,
-    MAX_BUILD_WHEELHOUSE_SIZE,
-    MAX_REQUIREMENTS_SIZE,
-    MAX_WHEEL_COUNT,
-    MAX_WHEELHOUSE_SIZE,
-)
+from .config import (BUILD_TOOL_REQUIREMENTS, DOWNLOAD_TIMEOUT_SECONDS, MAX_BUILD_WHEELHOUSE_SIZE,  # noqa: F401
+                     MAX_REQUIREMENTS_SIZE, MAX_WHEEL_COUNT, MAX_WHEELHOUSE_SIZE)
 
 _NAME = r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?"
 _VERSION = r"[A-Za-z0-9][A-Za-z0-9.!+_-]*"
 _SPECIFIER = rf"(?:===|==|!=|~=|<=|>=|<|>)\s*{_VERSION}"
-_REQUIREMENT = re.compile(
-    rf"{_NAME}(?:\[[A-Za-z0-9._,-]+\])?"
-    rf"(?:\s*{_SPECIFIER}(?:\s*,\s*{_SPECIFIER})*)?\Z"
-)
+_REQUIREMENT = re.compile(rf"{_NAME}(?:\[[A-Za-z0-9._,-]+\])?" rf"(?:\s*{_SPECIFIER}(?:\s*,\s*{_SPECIFIER})*)?\Z")
 
 
 class ProjectEnvironmentError(RuntimeError):
@@ -52,9 +45,7 @@ class ProjectTestEnvironment:
     def __init__(self, workspace_root: str | Path, environment_root: str | Path | None = None) -> None:
         workspace = Path(workspace_root)
         if _is_link(workspace):
-            raise ProjectEnvironmentError(
-                "Project workspace cannot be a symlink or junction."
-            )
+            raise ProjectEnvironmentError("Project workspace cannot be a symlink or junction.")
         self.workspace_root = workspace.resolve()
 
         if environment_root is None:
@@ -63,22 +54,15 @@ class ProjectTestEnvironment:
                 data_root = os.environ.get("XDG_DATA_HOME")
             if not data_root:
                 data_root = Path.home() / ".local" / "share"
-            environment_root = (
-                Path(data_root)
-                / "Black9505"
-                / "BLACK_AI_DEV_TEAM"
-                / "dependency_wheels"
-            )
+            environment_root = Path(data_root) / "Black9505" / "BLACK_AI_DEV_TEAM" / "dependency_wheels"
 
         self.environment_root = Path(environment_root)
         self.python_executable = self._resolve_python_executable()
 
     @staticmethod
     def _resolve_python_executable():
-        if not getattr(sys, "frozen", False):
-            return Path(
-                getattr(sys, "_base_executable", sys.executable)
-            ).resolve()
+        if not is_frozen():
+            return Path(getattr(sys, "_base_executable", sys.executable)).resolve()
 
         candidates = []
         base_executable = getattr(sys, "_base_executable", None)
@@ -139,9 +123,7 @@ class ProjectTestEnvironment:
 
         candidate = self.workspace_root / project_name
         if _is_link(candidate):
-            raise ProjectEnvironmentError(
-                "Project root cannot be a symlink or junction."
-            )
+            raise ProjectEnvironmentError("Project root cannot be a symlink or junction.")
 
         root = candidate.resolve()
         if root.parent != self.workspace_root or not root.is_dir():
@@ -149,35 +131,23 @@ class ProjectTestEnvironment:
         return root
 
     def _requirements(self, project_root):
-        matches = [
-            path
-            for path in project_root.iterdir()
-            if path.name.casefold() == "requirements.txt"
-        ]
+        matches = [path for path in project_root.iterdir() if path.name.casefold() == "requirements.txt"]
         if not matches:
             return None, None, False
         if len(matches) != 1:
-            raise ProjectEnvironmentError(
-                "Project contains ambiguous requirements.txt files."
-            )
+            raise ProjectEnvironmentError("Project contains ambiguous requirements.txt files.")
 
         requirements_path = matches[0]
         if _is_link(requirements_path) or not requirements_path.is_file():
-            raise ProjectEnvironmentError(
-                "requirements.txt must be a regular file."
-            )
+            raise ProjectEnvironmentError("requirements.txt must be a regular file.")
 
         data = requirements_path.read_bytes()
         if len(data) > MAX_REQUIREMENTS_SIZE:
-            raise ProjectEnvironmentError(
-                "requirements.txt exceeds the 100 KB limit."
-            )
+            raise ProjectEnvironmentError("requirements.txt exceeds the 100 KB limit.")
         try:
             text = data.decode("utf-8-sig")
         except UnicodeDecodeError as error:
-            raise ProjectEnvironmentError(
-                "requirements.txt must use UTF-8 encoding."
-            ) from error
+            raise ProjectEnvironmentError("requirements.txt must use UTF-8 encoding.") from error
 
         requirements = []
         for line_number, raw_line in enumerate(text.splitlines(), start=1):
@@ -199,22 +169,14 @@ class ProjectTestEnvironment:
             project_name,
         ):
             raise ProjectEnvironmentError("Invalid project name.")
-        return (
-            self.environment_root
-            / self._workspace_key()
-            / project_name
-        )
+        return self.environment_root / self._workspace_key() / project_name
 
     def _workspace_key(self):
-        return hashlib.sha256(
-            str(self.workspace_root).casefold().encode("utf-8")
-        ).hexdigest()[:20]
+        return hashlib.sha256(str(self.workspace_root).casefold().encode("utf-8")).hexdigest()[:20]
 
     def _effective_requirements(self, project_name, include_build_tool):
         project_root = self._project_root(project_name)
-        requirements_path, requirements_data, requirements = (
-            self._requirements(project_root)
-        )
+        requirements_path, requirements_data, requirements = self._requirements(project_root)
         requirements_data = requirements_data or b""
         effective_requirements = list(requirements or [])
         if include_build_tool:
@@ -224,9 +186,7 @@ class ProjectTestEnvironment:
         if include_build_tool:
             if effective_data and not effective_data.endswith(b"\n"):
                 effective_data += b"\n"
-            effective_data += (
-                "\n".join(BUILD_TOOL_REQUIREMENTS).encode("ascii") + b"\n"
-            )
+            effective_data += "\n".join(BUILD_TOOL_REQUIREMENTS).encode("ascii") + b"\n"
         return (
             project_root,
             requirements_path,
@@ -279,17 +239,13 @@ class ProjectTestEnvironment:
             effective_data,
         )
         if _is_link(wheelhouse):
-            raise ProjectEnvironmentError(
-                "Dependency cache cannot be a symlink or junction."
-            )
+            raise ProjectEnvironmentError("Dependency cache cannot be a symlink or junction.")
         if not wheelhouse.is_dir():
             return True
 
         marker = wheelhouse / ".requirements.sha256"
         if _is_link(marker):
-            raise ProjectEnvironmentError(
-                "Dependency cache marker cannot be a symlink or junction."
-            )
+            raise ProjectEnvironmentError("Dependency cache marker cannot be a symlink or junction.")
         if not marker.is_file():
             return True
 
@@ -298,11 +254,7 @@ class ProjectTestEnvironment:
             return True
         self._validate_wheelhouse(
             wheelhouse,
-            max_size=(
-                MAX_BUILD_WHEELHOUSE_SIZE
-                if include_build_tool
-                else MAX_WHEELHOUSE_SIZE
-            ),
+            max_size=(MAX_BUILD_WHEELHOUSE_SIZE if include_build_tool else MAX_WHEELHOUSE_SIZE),
         )
         return False
 
@@ -331,10 +283,7 @@ class ProjectTestEnvironment:
             return None
 
         digest = hashlib.sha256(effective_data).hexdigest()
-        if (
-            install_dependencies
-            and approved_requirements_digest != digest
-        ):
+        if install_dependencies and approved_requirements_digest != digest:
             raise ProjectEnvironmentError(
                 "requirements.txt changed after dependency approval. "
                 "Review and approve the new requirements before retrying."
@@ -342,9 +291,7 @@ class ProjectTestEnvironment:
 
         target = self._wheelhouse_path(project_name, effective_data)
         if _is_link(target):
-            raise ProjectEnvironmentError(
-                "Dependency cache cannot be a symlink or junction."
-            )
+            raise ProjectEnvironmentError("Dependency cache cannot be a symlink or junction.")
 
         if target.is_dir() and not self.dependencies_need_install(
             project_name,
@@ -352,14 +299,10 @@ class ProjectTestEnvironment:
         ):
             return target
         if not install_dependencies:
-            raise ProjectEnvironmentError(
-                "Dependency download was not approved."
-            )
+            raise ProjectEnvironmentError("Dependency download was not approved.")
 
         if _is_link(self.environment_root):
-            raise ProjectEnvironmentError(
-                "Dependency cache root cannot be a symlink or junction."
-            )
+            raise ProjectEnvironmentError("Dependency cache root cannot be a symlink or junction.")
         self._ensure_directory(self.environment_root)
         self._ensure_directory(target.parent.parent)
         self._ensure_directory(target.parent)
@@ -394,11 +337,7 @@ class ProjectTestEnvironment:
 
             self._validate_wheelhouse(
                 downloaded,
-                max_size=(
-                    MAX_BUILD_WHEELHOUSE_SIZE
-                    if include_build_tool
-                    else MAX_WHEELHOUSE_SIZE
-                ),
+                max_size=(MAX_BUILD_WHEELHOUSE_SIZE if include_build_tool else MAX_WHEELHOUSE_SIZE),
             )
 
             # Compute SHA256 hashes for all downloaded wheels.
@@ -422,20 +361,15 @@ class ProjectTestEnvironment:
                 or hashlib.sha256(current_effective_data).hexdigest() != digest
             ):
                 raise ProjectEnvironmentError(
-                    "requirements.txt changed during dependency download; "
-                    "retry the operation."
+                    "requirements.txt changed during dependency download; " "retry the operation."
                 )
 
             # Build a hash-enriched requirements.txt and save it with the wheelhouse.
             self._write_marker(downloaded, effective_data)
             if wheel_hashes:
-                self._save_enriched_requirements(
-                    downloaded, current_requirements, wheel_hashes
-                )
+                self._save_enriched_requirements(downloaded, current_requirements, wheel_hashes)
             if target.exists():
-                raise ProjectEnvironmentError(
-                    "Dependency cache target already exists but is invalid."
-                )
+                raise ProjectEnvironmentError("Dependency cache target already exists but is invalid.")
             os.replace(downloaded, target)
             return target
         finally:
@@ -448,17 +382,13 @@ class ProjectTestEnvironment:
         max_size=MAX_WHEELHOUSE_SIZE,
     ):
         if _is_link(wheelhouse):
-            raise ProjectEnvironmentError(
-                "Dependency wheelhouse is missing or unsafe."
-            )
+            raise ProjectEnvironmentError("Dependency wheelhouse is missing or unsafe.")
         count = 0
         total_size = 0
         try:
             entries = list(wheelhouse.iterdir())
         except OSError as error:
-            raise ProjectEnvironmentError(
-                f"Could not inspect dependency cache: {error}"
-            ) from error
+            raise ProjectEnvironmentError(f"Could not inspect dependency cache: {error}") from error
 
         _ALLOWED_NON_WHEEL_NAMES = {
             ".requirements.sha256",
@@ -469,47 +399,28 @@ class ProjectTestEnvironment:
         for entry in entries:
             if entry.name == ".requirements.sha256":
                 if _is_link(entry) or not entry.is_file():
-                    raise ProjectEnvironmentError(
-                        "Dependency cache marker must be a regular file."
-                    )
+                    raise ProjectEnvironmentError("Dependency cache marker must be a regular file.")
                 continue
             if entry.name in _ALLOWED_NON_WHEEL_NAMES:
                 continue
-            if (
-                _is_link(entry)
-                or not entry.is_file()
-                or entry.suffix.casefold() != ".whl"
-            ):
-                raise ProjectEnvironmentError(
-                    "Dependency cache may contain only regular wheel files."
-                )
+            if _is_link(entry) or not entry.is_file() or entry.suffix.casefold() != ".whl":
+                raise ProjectEnvironmentError("Dependency cache may contain only regular wheel files.")
             count += 1
             total_size += entry.stat().st_size
             if count > MAX_WHEEL_COUNT:
-                raise ProjectEnvironmentError(
-                    f"Dependency cache exceeds {MAX_WHEEL_COUNT} wheels."
-                )
+                raise ProjectEnvironmentError(f"Dependency cache exceeds {MAX_WHEEL_COUNT} wheels.")
             if total_size > max_size:
-                raise ProjectEnvironmentError(
-                    "Dependency cache exceeds the "
-                    f"{max_size // 1_000_000} MB limit."
-                )
+                raise ProjectEnvironmentError("Dependency cache exceeds the " f"{max_size // 1_000_000} MB limit.")
         if count == 0:
-            raise ProjectEnvironmentError(
-                "No compatible binary wheels were downloaded."
-            )
+            raise ProjectEnvironmentError("No compatible binary wheels were downloaded.")
 
     @staticmethod
     def _ensure_directory(path):
         if _is_link(path):
-            raise ProjectEnvironmentError(
-                f"Dependency cache path cannot be a symlink or junction: {path}"
-            )
+            raise ProjectEnvironmentError(f"Dependency cache path cannot be a symlink or junction: {path}")
         path.mkdir(parents=True, exist_ok=True)
         if not path.is_dir():
-            raise ProjectEnvironmentError(
-                f"Dependency cache path is not a directory: {path}"
-            )
+            raise ProjectEnvironmentError(f"Dependency cache path is not a directory: {path}")
 
     @staticmethod
     def _run(command, cwd, timeout, environment):
@@ -526,20 +437,15 @@ class ProjectTestEnvironment:
                 shell=False,
             )
         except subprocess.TimeoutExpired as error:
-            raise ProjectEnvironmentError(
-                f"Dependency wheel download timed out after {timeout} seconds."
-            ) from error
+            raise ProjectEnvironmentError(f"Dependency wheel download timed out after {timeout} seconds.") from error
         except OSError as error:
-            raise ProjectEnvironmentError(
-                f"Could not download dependency wheels: {error}"
-            ) from error
+            raise ProjectEnvironmentError(f"Could not download dependency wheels: {error}") from error
 
         if result.returncode:
             output = (result.stdout or "") + "\n" + (result.stderr or "")
             raise ProjectEnvironmentError(
                 "Could not download dependencies as binary wheels. "
-                "Source distributions and direct URLs are blocked.\n"
-                + output[-5000:]
+                "Source distributions and direct URLs are blocked.\n" + output[-5000:]
             )
 
     @staticmethod
@@ -598,19 +504,16 @@ class ProjectTestEnvironment:
                 # Package not found in wheelhouse — keep original line.
                 lines.append(line)
         enriched = "\n".join(lines) + "\n"
-        wheelhouse.joinpath("requirements-with-hashes.txt").write_text(
-            enriched, encoding="utf-8"
-        )
+        wheelhouse.joinpath("requirements-with-hashes.txt").write_text(enriched, encoding="utf-8")
 
     @staticmethod
     def _save_wheelhouse_manifest(wheelhouse: Path, hashes: dict[str, str]) -> None:
         """Save a signed manifest.json for the wheelhouse.
 
         The manifest contains SHA256 hashes for every wheel file plus an
-        HMAC-based integrity signature.  This enables post-hoc verification
+        integrity signature.  This enables post-hoc verification
         that no wheel was swapped after download.
         """
-        import hmac
         import json
 
         entries = {}

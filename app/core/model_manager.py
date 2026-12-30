@@ -3,6 +3,7 @@
 Provides support for multiple AI models with profiles, comparison,
 and fallback capabilities.
 """
+
 from __future__ import annotations
 
 import json
@@ -374,15 +375,16 @@ class ModelManager:
                 continue
 
             try:
-                from app.core.http_client import OllamaClient
-                from app.core.ollama_config import get_options
                 from urllib.parse import urlparse
+
+                from app.core.http_client import OllamaClient
 
                 parsed = urlparse(profile.api_url)
                 if parsed.scheme not in ("http", "https"):
                     logger.warning(
                         "Skipping profile '%s': invalid URL scheme '%s'",
-                        profile_name, parsed.scheme,
+                        profile_name,
+                        parsed.scheme,
                     )
                     continue
                 base_url = profile.api_url.replace("/api/chat", "")

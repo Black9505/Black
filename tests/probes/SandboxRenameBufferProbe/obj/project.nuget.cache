@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "bzggBMvRHpo=",
+  "dgSpecHash": "TkAMIImFNjc=",
   "success": true,
-  "projectFilePath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\SandboxRenameBufferProbe\\SandboxRenameBufferProbe.csproj",
+  "projectFilePath": "D:\\BLACK_AI_DEV_TEAM_AGENT\\tests\\probes\\SandboxRenameBufferProbe\\SandboxRenameBufferProbe.csproj",
   "expectedPackageFiles": [],
   "logs": []
 }

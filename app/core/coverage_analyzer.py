@@ -3,11 +3,14 @@
 Provides code coverage analysis, static code analysis with ruff/pylint,
 and visualization of code quality metrics.
 """
+
+from __future__ import annotations
+
 import json
 import logging
 import subprocess
 from pathlib import Path
-from typing import Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -15,11 +18,13 @@ logger = logging.getLogger(__name__)
 class CoverageAnalyzer:
     """Analyzes code coverage and code quality for projects."""
 
-    def __init__(self, workspace_root: Path):
+    workspace_root: Path
+
+    def __init__(self, workspace_root: Path) -> None:
         self.workspace_root = workspace_root.resolve()
         self.workspace_root.mkdir(parents=True, exist_ok=True)
 
-    def _run_command(self, cwd: Path, *args: str, timeout: int = 120) -> subprocess.CompletedProcess:
+    def _run_command(self, cwd: Path, *args: str, timeout: int = 120) -> subprocess.CompletedProcess[str]:
         """Run a command and return the result."""
         result = subprocess.run(
             list(args),
@@ -30,17 +35,17 @@ class CoverageAnalyzer:
         )
         return result
 
-    def run_coverage(self, project_name: str) -> dict:
+    def run_coverage(self, project_name: str) -> dict[str, Any]:
         """Run coverage analysis on a project.
-        
+
         Args:
             project_name: Name of the project.
-            
+
         Returns:
             dict with coverage results.
         """
         project_path = self.workspace_root / project_name
-        
+
         if not project_path.exists():
             return {
                 "success": False,
@@ -52,23 +57,36 @@ class CoverageAnalyzer:
             # Run coverage
             python_exe = "python"
             cmd = [
-                python_exe, "-m", "coverage", "run",
-                "-m", "unittest", "discover",
-                "-s", str(project_path / "tests"),
-                "-p", "test*.py",
+                python_exe,
+                "-m",
+                "coverage",
+                "run",
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                str(project_path / "tests"),
+                "-p",
+                "test*.py",
             ]
-            
+
             result = self._run_command(project_path, *cmd, timeout=120)
-            
+
             if result.returncode != 0:
                 # Try without coverage if coverage module not installed
                 cmd_no_cov = [
-                    python_exe, "-m", "unittest", "discover",
-                    "-s", str(project_path / "tests"),
-                    "-p", "test*.py", "-v",
+                    python_exe,
+                    "-m",
+                    "unittest",
+                    "discover",
+                    "-s",
+                    str(project_path / "tests"),
+                    "-p",
+                    "test*.py",
+                    "-v",
                 ]
                 result = self._run_command(project_path, *cmd_no_cov, timeout=120)
-                
+
                 return {
                     "success": result.returncode == 0,
                     "status": "PASSED" if result.returncode == 0 else "FAILED",
@@ -80,15 +98,23 @@ class CoverageAnalyzer:
 
             # Generate coverage report
             report_cmd = [
-                python_exe, "-m", "coverage", "report",
-                "-m", "--show-missing",
+                python_exe,
+                "-m",
+                "coverage",
+                "report",
+                "-m",
+                "--show-missing",
             ]
             report_result = self._run_command(project_path, *report_cmd, timeout=60)
 
             # Generate HTML coverage report
             html_cmd = [
-                python_exe, "-m", "coverage", "html",
-                "-d", str(project_path / "coverage_html"),
+                python_exe,
+                "-m",
+                "coverage",
+                "html",
+                "-d",
+                str(project_path / "coverage_html"),
             ]
             self._run_command(project_path, *html_cmd, timeout=60)
 
@@ -125,17 +151,17 @@ class CoverageAnalyzer:
                 "status": "error",
             }
 
-    def _parse_coverage_report(self, report_text: str) -> dict:
+    def _parse_coverage_report(self, report_text: str) -> dict[str, Any]:
         """Parse coverage report text into structured data.
-        
+
         Args:
             report_text: Output from coverage report command.
-            
+
         Returns:
             dict with coverage statistics.
         """
-        lines = report_text.strip().split('\n')
-        
+        lines = report_text.strip().split("\n")
+
         total_lines = 0
         covered_lines = 0
         missing_lines = 0
@@ -143,23 +169,25 @@ class CoverageAnalyzer:
 
         for line in lines:
             parts = line.split()
-            if len(parts) >= 4 and parts[0].upper().startswith('NAME'):
+            if len(parts) >= 4 and parts[0].upper().startswith("NAME"):
                 continue  # Skip header
-            if len(parts) >= 4 and parts[0].replace('.', '').replace('/', '').isalnum():
+            if len(parts) >= 4 and parts[0].replace(".", "").replace("/", "").isalnum():
                 try:
                     stmts = int(parts[1])
-                    missing = int(parts[3].rstrip(')')) if parts[3].endswith(')') else 0
+                    missing = int(parts[3].rstrip(")")) if parts[3].endswith(")") else 0
                     covered = stmts - missing
                     pct = (covered / stmts * 100) if stmts > 0 else 0
-                    
-                    file_stats.append({
-                        'file': parts[0],
-                        'statements': stmts,
-                        'covered': covered,
-                        'missing': missing,
-                        'percentage': round(pct, 1),
-                    })
-                    
+
+                    file_stats.append(
+                        {
+                            "file": parts[0],
+                            "statements": stmts,
+                            "covered": covered,
+                            "missing": missing,
+                            "percentage": round(pct, 1),
+                        }
+                    )
+
                     total_lines += stmts
                     covered_lines += covered
                     missing_lines += missing
@@ -169,24 +197,24 @@ class CoverageAnalyzer:
         overall_pct = (covered_lines / total_lines * 100) if total_lines > 0 else 0
 
         return {
-            'total_statements': total_lines,
-            'covered_statements': covered_lines,
-            'missing_statements': missing_lines,
-            'overall_percentage': round(overall_pct, 1),
-            'files': file_stats,
+            "total_statements": total_lines,
+            "covered_statements": covered_lines,
+            "missing_statements": missing_lines,
+            "overall_percentage": round(overall_pct, 1),
+            "files": file_stats,
         }
 
-    def run_ruff_analysis(self, project_name: str) -> dict:
+    def run_ruff_analysis(self, project_name: str) -> dict[str, Any]:
         """Run ruff static analysis on a project.
-        
+
         Args:
             project_name: Name of the project.
-            
+
         Returns:
             dict with ruff analysis results.
         """
         project_path = self.workspace_root / project_name
-        
+
         if not project_path.exists():
             return {
                 "success": False,
@@ -196,13 +224,15 @@ class CoverageAnalyzer:
 
         try:
             cmd = [
-                "ruff", "check",
+                "ruff",
+                "check",
                 str(project_path),
-                "--output-format", "json",
+                "--output-format",
+                "json",
             ]
-            
+
             result = self._run_command(project_path, *cmd, timeout=60)
-            
+
             if result.returncode not in (0, 1):  # 1 means issues found
                 return {
                     "success": False,
@@ -239,17 +269,17 @@ class CoverageAnalyzer:
                 "status": "error",
             }
 
-    def run_pylint_analysis(self, project_name: str) -> dict:
+    def run_pylint_analysis(self, project_name: str) -> dict[str, Any]:
         """Run pylint static analysis on a project.
-        
+
         Args:
             project_name: Name of the project.
-            
+
         Returns:
             dict with pylint analysis results.
         """
         project_path = self.workspace_root / project_name
-        
+
         if not project_path.exists():
             return {
                 "success": False,
@@ -263,17 +293,17 @@ class CoverageAnalyzer:
                 str(project_path),
                 "--output-format=json",
             ]
-            
+
             result = self._run_command(project_path, *cmd, timeout=120)
-            
+
             issues = []
             score = 0
-            
+
             if result.stdout.strip():
                 try:
                     issues = json.loads(result.stdout)
                     if issues:
-                        score = issues[0].get('score', 0)
+                        score = issues[0].get("score", 0)
                 except json.JSONDecodeError:
                     pass
 
@@ -299,12 +329,12 @@ class CoverageAnalyzer:
                 "status": "error",
             }
 
-    def generate_quality_report(self, project_name: str) -> dict:
+    def generate_quality_report(self, project_name: str) -> dict[str, Any]:
         """Generate comprehensive quality report.
-        
+
         Args:
             project_name: Name of the project.
-            
+
         Returns:
             dict with complete quality analysis.
         """
@@ -314,9 +344,7 @@ class CoverageAnalyzer:
 
         return {
             "project": project_name,
-            "timestamp": subprocess.run(
-                ["date", "/t"], capture_output=True, text=True
-            ).stdout.strip(),
+            "timestamp": subprocess.run(["date", "/t"], capture_output=True, text=True).stdout.strip(),
             "coverage": coverage_result,
             "ruff": ruff_result,
             "pylint": pylint_result,
