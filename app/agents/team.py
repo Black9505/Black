@@ -1,7 +1,6 @@
 import json
 import logging
 import re
-from pathlib import Path
 from typing import Callable, Optional
 
 logger = logging.getLogger(__name__)
@@ -59,54 +58,37 @@ def _truncate_prompt(text: str, max_length: int = _MAX_PROMPT_LENGTH) -> str:
 
     truncated = text[:cut]
     removed = len(text) - cut
-    truncated += (
-        f"\n\n[TRUNCATED: {removed} characters removed — "
-        f"original length was {len(text)}]\n"
-    )
+    truncated += f"\n\n[TRUNCATED: {removed} characters removed — " f"original length was {len(text)}]\n"
     return truncated
 
 
 def _sanitize_python_code(content: str, filename: str) -> str:
-    """Flag dangerous patterns in AI-generated Python code.
+    """Block dangerous patterns in AI-generated Python code.
 
-    Logs warnings for risky calls (os.system, subprocess, eval, exec, etc.)
-    but does NOT block execution — the operator is alerted to review.
+    Raises ValueError when risky calls (os.system, subprocess, eval, exec,
+    etc.) are detected so untrusted AI output cannot execute arbitrary
+    commands or code.
     """
     found: list[str] = []
     for pattern in _DANGEROUS_PATTERNS:
         if pattern.search(content):
             found.append(pattern.pattern)
     if found:
-        logger.warning(
-            "AI-generated file %s contains dangerous patterns: %s",
-            filename,
-            ", ".join(found),
+        raise ValueError(
+            f"Dangerous patterns detected in {filename}: "
+            + ", ".join(found)
+            + ". AI-generated code must not use system commands, dynamic "
+            "execution, or file-system destruction."
         )
     return content
 
 
 try:
-    from .architecture_validator import (
-        ArchitectureValidator,
-        ArchitectureValidationError
-    )
-    from ..core.ollama_config import (
-        get_api_url,
-        get_model,
-        get_options,
-        load_config,
-    )
+    from ..core.ollama_config import get_api_url, get_model, get_options, load_config
+    from .architecture_validator import ArchitectureValidationError, ArchitectureValidator
 except ImportError:
-    from architecture_validator import (
-        ArchitectureValidator,
-        ArchitectureValidationError
-    )
-    from ollama_config import (
-        get_api_url,
-        get_model,
-        get_options,
-        load_config,
-    )
+    from architecture_validator import ArchitectureValidationError, ArchitectureValidator
+    from ollama_config import get_api_url, get_model, get_options, load_config
 
 
 class AITeamOrchestrator:
@@ -174,7 +156,8 @@ class AITeamOrchestrator:
             return self._ollama_available
 
         try:
-            from core.http_client import OllamaClient
+            from app.core.http_client import OllamaClient
+
             api_url = get_api_url(self._config)
             base_url = api_url.replace("/api/chat", "")
             with OllamaClient(base_url=base_url, timeout=3) as client:
@@ -207,7 +190,7 @@ class AITeamOrchestrator:
             )
 
         try:
-            from core.http_client import OllamaClient
+            from app.core.http_client import OllamaClient
 
             api_url = get_api_url(self._config)
             base_url = api_url.replace("/api/chat", "")
@@ -227,9 +210,7 @@ class AITeamOrchestrator:
 
         except Exception as error:
             logger.error("Ollama request failed: %s", error)
-            raise RuntimeError(
-                f"Could not connect to Ollama. Check whether Ollama is running: {error}"
-            ) from error
+            raise RuntimeError(f"Could not connect to Ollama. Check whether Ollama is running: {error}") from error
 
         if not isinstance(result, dict):
             raise RuntimeError("Ollama returned an invalid response structure.")
@@ -263,15 +244,10 @@ class AITeamOrchestrator:
                     "Верни полный корректный JSON-пакет со всеми файлами.\n"
                     "Ошибка: " + str(error)
                 )
-                logger.warning(
-                    f"[PROJECT GENERATOR] Некорректный JSON. "
-                    f"Повторная генерация {_json_retry + 1}/2."
-                )
+                logger.warning(f"[PROJECT GENERATOR] Некорректный JSON. " f"Повторная генерация {_json_retry + 1}/2.")
                 raise ValueError(correction) from error
 
-            raise RuntimeError(
-                f"Некорректный JSON после {_json_retry + 1} попыток: {error}"
-            ) from error
+            raise RuntimeError(f"Некорректный JSON после {_json_retry + 1} попыток: {error}") from error
 
     def generate_project_package(
         self,
@@ -315,11 +291,7 @@ class AITeamOrchestrator:
             ValueError: При нарушении ограничений пакета.
         """
 
-        if (
-            isinstance(_retry, bool)
-            or not isinstance(_retry, int)
-            or not 0 <= _retry <= 2
-        ):
+        if isinstance(_retry, bool) or not isinstance(_retry, int) or not 0 <= _retry <= 2:
             raise ValueError("Invalid _retry value; expected an integer from 0 to 2.")
 
         from pathlib import PurePosixPath
@@ -359,7 +331,7 @@ class AITeamOrchestrator:
         prompt = _truncate_prompt(full_prompt)
 
         try:
-            from core.http_client import OllamaClient
+            from app.core.http_client import OllamaClient
 
             api_url = get_api_url(self._config)
             base_url = api_url.replace("/api/chat", "")
@@ -390,9 +362,7 @@ class AITeamOrchestrator:
 
         except Exception as error:
             logger.error("Project package generation failed: %s", error)
-            raise RuntimeError(
-                f"Не удалось получить пакет проекта от Ollama: {error}"
-            ) from error
+            raise RuntimeError(f"Не удалось получить пакет проекта от Ollama: {error}") from error
 
         raw = result.get("message", {}).get("content", "")
 
@@ -401,10 +371,7 @@ class AITeamOrchestrator:
         except ValueError as error:
             # Trigger regeneration loop.
             correction = str(error)
-            logger.warning(
-                f"[PROJECT GENERATOR] JSON parse error. "
-                f"Повторная генерация {_json_retry + 1}/2."
-            )
+            logger.warning(f"[PROJECT GENERATOR] JSON parse error. " f"Повторная генерация {_json_retry + 1}/2.")
             return self.generate_project_package(
                 task,
                 final_answer + correction,
@@ -416,16 +383,12 @@ class AITeamOrchestrator:
             raise ValueError("Пакет проекта должен быть JSON-объектом.")
 
         if set(package.keys()) != {"project_name", "files"}:
-            raise ValueError(
-                "Пакет должен содержать только project_name и files."
-            )
+            raise ValueError("Пакет должен содержать только project_name и files.")
 
         name = package["project_name"]
         files = package["files"]
 
-        if not isinstance(name, str) or not re.fullmatch(
-            r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", name
-        ):
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", name):
             raise ValueError("Недопустимое имя проекта.")
 
         if not isinstance(files, dict) or not files:
@@ -438,12 +401,20 @@ class AITeamOrchestrator:
         total_size = 0
         has_python = False
         reserved_names = {
-            "CON", "PRN", "AUX", "NUL",
+            "CON",
+            "PRN",
+            "AUX",
+            "NUL",
             *(f"COM{i}" for i in range(1, 10)),
             *(f"LPT{i}" for i in range(1, 10)),
-            "COM¹", "COM²", "COM³",
-            "LPT¹", "LPT²", "LPT³",
-            "CONIN$", "CONOUT$",
+            "COM¹",
+            "COM²",
+            "COM³",
+            "LPT¹",
+            "LPT²",
+            "LPT³",
+            "CONIN$",
+            "CONOUT$",
         }
 
         for raw_name, content in files.items():
@@ -451,15 +422,11 @@ class AITeamOrchestrator:
                 raise ValueError("Обнаружено пустое имя файла.")
 
             if "\\" in raw_name or ":" in raw_name:
-                raise ValueError(
-                    f"Недопустимые символы в пути: {raw_name}"
-                )
+                raise ValueError(f"Недопустимые символы в пути: {raw_name}")
 
             relative = PurePosixPath(raw_name)
 
-            if relative.is_absolute() or any(
-                part in ("", ".", "..") for part in relative.parts
-            ):
+            if relative.is_absolute() or any(part in ("", ".", "..") for part in relative.parts):
                 raise ValueError(f"Небезопасный путь: {raw_name}")
 
             if not relative.parts or len(raw_name) > 240:
@@ -471,37 +438,25 @@ class AITeamOrchestrator:
                     or any(char in part for char in '<>:"|?*')
                     or part.upper().split(".")[0] in reserved_names
                 ):
-                    raise ValueError(
-                        f"Недопустимое имя элемента пути: {part}"
-                    )
+                    raise ValueError(f"Недопустимое имя элемента пути: {part}")
 
             normalized = relative.as_posix()
 
-            if normalized.casefold() in {
-                item.casefold() for item in prepared
-            }:
-                raise ValueError(
-                    f"Повторяющийся путь файла: {normalized}"
-                )
+            if normalized.casefold() in {item.casefold() for item in prepared}:
+                raise ValueError(f"Повторяющийся путь файла: {normalized}")
 
             if not isinstance(content, str):
-                raise ValueError(
-                    f"Содержимое файла должно быть текстом: {normalized}"
-                )
+                raise ValueError(f"Содержимое файла должно быть текстом: {normalized}")
 
             size = len(content.encode("utf-8"))
 
             if size > 100_000:
-                raise ValueError(
-                    f"Файл слишком большой: {normalized}"
-                )
+                raise ValueError(f"Файл слишком большой: {normalized}")
 
             total_size += size
 
             if total_size > 1_000_000:
-                raise ValueError(
-                    "Общий размер файлов превышает 1 МБ."
-                )
+                raise ValueError("Общий размер файлов превышает 1 МБ.")
 
             if normalized.lower().endswith(".py"):
                 has_python = True
@@ -510,9 +465,7 @@ class AITeamOrchestrator:
             prepared[normalized] = content
 
         if not has_python:
-            raise ValueError(
-                "В пакете должен присутствовать хотя бы один Python-файл."
-            )
+            raise ValueError("В пакете должен присутствовать хотя бы один Python-файл.")
 
         # Проверка синтаксиса всех Python-файлов без их выполнения.
         import ast
@@ -552,27 +505,17 @@ class AITeamOrchestrator:
                             _syntax_retry=_syntax_retry + 1,
                         )
 
-                    raise ValueError(
-                        f"Ошибка синтаксиса в {relative_name} "
-                        f"после 3 попыток: {error}"
-                    ) from error
+                    raise ValueError(f"Ошибка синтаксиса в {relative_name} " f"после 3 попыток: {error}") from error
 
                 python_sources[relative_name.casefold()] = content
 
         # --- Stage 3: Validate calculator structure (if applicable) ---
-        task_lower = task.casefold()
-
-        is_calculator_task = (
-            "калькулятор" in task_lower
-            or "calculator" in task_lower
-        )
-
         # --- Stage 4: Auto-create requirements.txt ---
-        _req_key = next((k for k in prepared if k.lower() == 'requirements.txt'), None)
+        _req_key = next((k for k in prepared if k.lower() == "requirements.txt"), None)
         if _req_key is None:
-            prepared['requirements.txt'] = '# no dependencies\n'
+            prepared["requirements.txt"] = "# no dependencies\n"
         elif not prepared[_req_key].strip():
-            prepared[_req_key] = '# no dependencies\n'
+            prepared[_req_key] = "# no dependencies\n"
 
         # --- Stage 5: Final architecture validation ---
         try:
@@ -588,14 +531,10 @@ class AITeamOrchestrator:
                     "Check directory structure, imports, and path conflicts.\n"
                     "Do not remove required files or create conflicting paths.\n"
                     "Return the complete JSON package with all files.\n"
-                    "Validation errors:\n"
-                    + validation_errors
+                    "Validation errors:\n" + validation_errors
                 )
 
-                logger.warning(
-                    "[PROJECT GENERATOR] Architecture errors detected. "
-                    f"Retry {_arch_retry + 1}/2."
-                )
+                logger.warning("[PROJECT GENERATOR] Architecture errors detected. " f"Retry {_arch_retry + 1}/2.")
 
                 return self.generate_project_package(
                     task,
@@ -605,8 +544,7 @@ class AITeamOrchestrator:
                 )
 
             raise ValueError(
-                "Package failed architecture validation after 3 attempts:\n"
-                + validation_errors
+                "Package failed architecture validation after 3 attempts:\n" + validation_errors
             ) from error
         return {
             "project_name": name,
@@ -618,72 +556,8 @@ class AITeamOrchestrator:
         task: str,
         on_step: Optional[Callable[[str, str], None]] = None,
     ) -> dict:
-        if not isinstance(task, str) or not task.strip():
-            raise ValueError("Task must be a non-empty string.")
+        """Run the AI team — delegates to StreamingTeamOrchestrator."""
+        from app.core.streaming_team import StreamingTeamOrchestrator
 
-        if on_step is not None and not callable(on_step):
-            raise TypeError("on_step must be callable or None.")
-
-        results = {}
-
-        def notify(role, status):
-            if on_step:
-                on_step(role, status)
-
-        notify("ARCHITECT", "Работает")
-        results["ARCHITECT"] = self.ask(
-            "ARCHITECT",
-            "Проанализируй задачу и подготовь технический план:\n\n" + task
-        )
-        notify("ARCHITECT", "Завершено")
-
-        notify("CODER", "Работает")
-        results["CODER"] = self.ask(
-            "CODER",
-            "Исходная задача:\n" + task +
-            "\n\nПлан ARCHITECT:\n" + results["ARCHITECT"] +
-            "\n\nРеализуй решение. Приводи полный код."
-        )
-        notify("CODER", "Завершено")
-
-        notify("REVIEWER", "Работает")
-        results["REVIEWER"] = self.ask(
-            "REVIEWER",
-            "Задача:\n" + task +
-            "\n\nКод CODER:\n" + results["CODER"] +
-            "\n\nПроведи техническую проверку."
-        )
-        notify("REVIEWER", "Завершено")
-
-        notify("DEBUGGER", "Работает")
-        debugger_prompt = (
-            "Исходная задача:\n" + task +
-            "\n\nКод CODER:\n" + results["CODER"] +
-            "\n\nЗамечания REVIEWER:\n" + results["REVIEWER"] +
-            "\n\nПодготовь исправленный итоговый вариант."
-        )
-        results["DEBUGGER"] = self.ask("DEBUGGER", debugger_prompt)
-
-        # T1: верификация — DEBUGGER должен вернуть код
-        for _attempt in range(2):
-            debugger_output = results.get("DEBUGGER", "")
-            has_code = any(
-                marker in debugger_output
-                for marker in ("def ", "class ", "import ", "`")
-            )
-            if debugger_output.strip() and has_code:
-                break
-            logger.warning(
-                f"[PROJECT GENERATOR] DEBUGGER output is empty or has no code. "
-                f"Retry {_attempt + 1}/2."
-            )
-            results["DEBUGGER"] = self.ask(
-                "DEBUGGER",
-                debugger_prompt +
-                "\n\nКРИТИЧЕСКАЯ ОШИБКА: предыдущий ответ пустой или не содержит кода. "
-                "Верни полный исправленный код."
-            )
-
-        notify("DEBUGGER", "Завершено")
-
-        return results
+        team = StreamingTeamOrchestrator(model=self.model, timeout=self.timeout, on_step=None)
+        return team.run_task(task, on_step=on_step)
