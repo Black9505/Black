@@ -378,6 +378,7 @@ class MainWindow(QMainWindow):
                 continue
 
             if name == "Changelog":
+                if name == "File Manager":
                 from .pages.changelog_page import ChangelogPage
 
                 changelog_widget = QWidget()
