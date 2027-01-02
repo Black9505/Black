@@ -301,8 +301,8 @@ class EnvironmentManager(QWidget):
 
     def _select_venv(self, venv_path):
         """Select and configure a virtual environment."""
-        self._current_venv = venvv_path
-        
+        self._current_venv = venv_path
+
         # Find and select in combo
         for i in range(self.venv_selector.count()):
             if Path(self.venv_selector.itemText(i)).resolve() == Path(venv_path).resolve():

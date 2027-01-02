@@ -185,6 +185,38 @@ class SettingsPage(QWidget):
         self.scan_button.clicked.connect(self._scan_project)
         layout.addWidget(self.scan_button)
 
+        # --- Project Backup section ---
+        backup_group = QGroupBox(self.language_manager.get("settings.backup_group", "Резервное копирование проектов"))
+        backup_layout = QVBoxLayout(backup_group)
+
+        # Backup list
+        self.backup_list = QListWidget()
+        self.backup_list.setMinimumHeight(120)
+        backup_layout.addWidget(self.backup_list)
+
+        # Backup actions
+        backup_buttons = QHBoxLayout()
+        self.backup_create_button = QPushButton(self.language_manager.get("settings.backup_create", "СОЗДАТЬ БЭКАП"))
+        self.backup_create_button.setObjectName("Action")
+        self.backup_restore_button = QPushButton(self.language_manager.get("settings.backup_restore", "ВОССТАНОВИТЬ"))
+        self.backup_restore_button.setObjectName("Action")
+        self.backup_delete_button = QPushButton(self.language_manager.get("settings.backup_delete", "УДАЛИТЬ"))
+        self.backup_delete_button.setObjectName("Action")
+        self.backup_auto_button = QPushButton(self.language_manager.get("settings.backup_auto", "АВТО-БЭКАП ПЕРЕД РЕМОНТОМ"))
+        self.backup_auto_button.setObjectName("Action")
+        backup_buttons.addWidget(self.backup_create_button)
+        backup_buttons.addWidget(self.backup_restore_button)
+        backup_buttons.addWidget(self.backup_delete_button)
+        backup_buttons.addWidget(self.backup_auto_button)
+        backup_layout.addLayout(backup_buttons)
+
+        # Backup status
+        self.backup_status = QLabel("")
+        self.backup_status.setObjectName("Muted")
+        backup_layout.addWidget(self.backup_status)
+
+        layout.addWidget(backup_group)
+
     def _filter_file_list(self, text: str) -> None:
         """Filter the file list based on search text."""
         for i in range(self.preview_file_list.count()):
@@ -198,6 +230,11 @@ class SettingsPage(QWidget):
         """Connect language combo to save on change."""
         self.language_combo.currentIndexChanged.connect(self._on_language_changed)
         self.theme_combo.currentIndexChanged.connect(self._on_theme_changed)
+        # Backup signals
+        self.backup_create_button.clicked.connect(self._backup_create)
+        self.backup_restore_button.clicked.connect(self._backup_restore)
+        self.backup_delete_button.clicked.connect(self._backup_delete)
+        self.backup_auto_button.clicked.connect(self._backup_auto_before_repair)
 
     def _load_saved_language(self) -> None:
         """Load saved language from unified settings."""
@@ -633,3 +670,154 @@ class SettingsPage(QWidget):
             )
         )
         return checkbox
+
+    # ------------------------------------------------------------------
+    # PROJECT BACKUP
+    # ------------------------------------------------------------------
+
+    def _init_backup_service(self) -> None:
+        """Initialize ProjectBackupService if not already done."""
+        if not hasattr(self, "_backup_service") or self._backup_service is None:
+            from app.core.project_backup import ProjectBackupService
+
+            data_dir = Path(__file__).resolve().parents[3] / "data"
+            self._backup_service = ProjectBackupService(backups_dir=data_dir / "project_backups")
+
+    def _load_backups(self, project_name: str | None = None) -> None:
+        """Load backup list into the UI."""
+        self._init_backup_service()
+        self.backup_list.clear()
+        backups = self._backup_service.list_backups(project_name)
+        for backup in backups:
+            self.backup_list.addItem(
+                f"[{backup.created_at.strftime('%Y-%m-%d %H:%M')}] {backup.project_name} "
+                f"({backup.size_mb:.2f} MB, {backup.file_type})"
+            )
+        self.backup_status.setText(self.language_manager.get("settings.backup_loaded", "Загружено бэкапов: {count}").format(count=len(backups)))
+
+    def _backup_create(self) -> None:
+        """Create a backup of the selected project."""
+        self._init_backup_service()
+        selected = self._projects_page.projects_list.selectedItems() if hasattr(self, "_projects_page") else []
+        if not selected:
+            # Use workspace root projects
+            workspace = self._workspace_root
+            if not workspace:
+                self.backup_status.setText(self.language_manager.get("settings.backup_no_project", "Сначала выберите проект в вкладке Projects"))
+                return
+            # List projects in workspace
+            projects = [d for d in workspace.iterdir() if d.is_dir() and not d.name.startswith(".")]
+            if not projects:
+                self.backup_status.setText(self.language_manager.get("settings.backup_no_project", "Сначала выберите проект в вкладке Projects"))
+                return
+            project_name = projects[0].name
+            project_path = projects[0]
+        else:
+            project_name = selected[0].text()
+            projects_root = (Path(__file__).resolve().parents[3] / "projects")
+            project_path = projects_root / project_name
+
+        if not project_path.exists():
+            self.backup_status.setText(self.language_manager.get("settings.backup_not_found", "Проект не найден: {name}").format(name=project_name))
+            return
+
+        try:
+            backup = self._backup_service.create_backup(project_path, project_name, "zip")
+            self.backup_status.setText(
+                self.language_manager.get("settings.backup_created", "Бэкап создан: {name} ({size} MB)").format(
+                    name=backup.name, size=backup.size_mb
+                )
+            )
+            self._load_backups()
+        except Exception as exc:
+            self.backup_status.setText(self.language_manager.get("settings.backup_error", "Ошибка: {error}").format(error=exc))
+
+    def _backup_restore(self) -> None:
+        """Restore from selected backup."""
+        self._init_backup_service()
+        current_row = self.backup_list.currentRow()
+        if current_row < 0:
+            self.backup_status.setText(self.language_manager.get("settings.backup_select", "Выберите бэкап для восстановления"))
+            return
+
+        backups = self._backup_service.list_backups()
+        if current_row >= len(backups):
+            self.backup_status.setText(self.language_manager.get("settings.backup_select", "Выберите бэкап для восстановления"))
+            return
+
+        backup = backups[current_row]
+        reply = QMessageBox.question(
+            self,
+            "Восстановление бэкапа",
+            f"Восстановить '{backup.project_name}' из '{backup.name}'?\nТекущие данные будут перезаписаны.",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+        if reply != QMessageBox.Yes:
+            return
+
+        try:
+            restore_dir = Path(__file__).resolve().parents[3] / "projects" / backup.project_name
+            self._backup_service.restore_backup(backup, restore_dir)
+            self.backup_status.setText(
+                self.language_manager.get("settings.backup_restored", "Бэкап восстановлен: {name}").format(name=backup.name)
+            )
+        except Exception as exc:
+            self.backup_status.setText(self.language_manager.get("settings.backup_error", "Ошибка восстановления: {error}").format(error=exc))
+
+    def _backup_delete(self) -> None:
+        """Delete selected backup."""
+        self._init_backup_service()
+        current_row = self.backup_list.currentRow()
+        if current_row < 0:
+            self.backup_status.setText(self.language_manager.get("settings.backup_select", "Выберите бэкап для удаления"))
+            return
+
+        backups = self._backup_service.list_backups()
+        if current_row >= len(backups):
+            return
+
+        backup = backups[current_row]
+        reply = QMessageBox.question(
+            self,
+            "Удаление бэкапа",
+            f"Удалить бэкап '{backup.name}'?",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+        if reply != QMessageBox.Yes:
+            return
+
+        if self._backup_service.delete_backup(backup):
+            self.backup_status.setText(self.language_manager.get("settings.backup_deleted", "Бэкап удалён: {name}").format(name=backup.name))
+            self._load_backups()
+        else:
+            self.backup_status.setText(self.language_manager.get("settings.backup_delete_error", "Ошибка удаления бэкапа"))
+
+    def _backup_auto_before_repair(self) -> None:
+        """Create auto-backup before repair operation."""
+        self._init_backup_service()
+        selected = self._projects_page.projects_list.selectedItems() if hasattr(self, "_projects_page") else []
+        if not selected:
+            self.backup_status.setText(self.language_manager.get("settings.backup_no_project", "Сначала выберите проект в вкладке Projects"))
+            return
+
+        project_name = selected[0].text()
+        projects_root = Path(__file__).resolve().parents[3] / "projects"
+        project_path = projects_root / project_name
+
+        if not project_path.exists():
+            self.backup_status.setText(self.language_manager.get("settings.backup_not_found", "Проект не найден: {name}").format(name=project_name))
+            return
+
+        try:
+            backup = self._backup_service.auto_backup_before_repair(project_path, project_name)
+            if backup:
+                self.backup_status.setText(
+                    self.language_manager.get("settings.backup_auto_created", "Автоматический бэкап создан: {name}").format(name=backup.name)
+                )
+                self._load_backups()
+            else:
+                self.backup_status.setText(self.language_manager.get("settings.backup_auto_failed", "Не удалось создать автobackup"))
+        except Exception as exc:
+            self.backup_status.setText(self.language_manager.get("settings.backup_error", "Ошибка: {error}").format(error=exc))

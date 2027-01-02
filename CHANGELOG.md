@@ -45,6 +45,37 @@ and this project adheres to semantic versioning.
 - **Несколько AI-моделей**: сравнение результатов разных моделей на одном задании
 - **Несколько AI-моделей**: управление профилями в Settings page
 - **UI Models**: кнопки ADD MODEL, REMOVE MODEL, COMPARE MODELS в Settings page
+- **Project Backup Service**: автоматическое бэкапирование проектов в ZIP с политикой удержания (max 5 бэкапов)
+  - Новый модуль `app/core/project_backup.py` с `ProjectBackupService`, `BackupInfo`, `BackupError`
+  - Авто-бэкап перед repair/build операциями
+  - UI в Settings page: список бэкапов, кнопки СОЗДАТЬ/ВОССТАНОВИТЬ/УДАЛИТЬ/АВТО-БЭКАП
+- **Auto-save Chat**: автосохранение текущего чата каждые 30 секунд
+  - `ChatPage.track_message()` для трекинга сообщений
+  - `ChatPage._auto_save()` — QTimer-based autosave в session manager
+- **Build History**: история EXE сборок с возможностью отката
+  - Новый модуль `app/core/build_history.py` с `BuildHistoryService`, `BuildRecord`
+  - Persistent JSON-история в `data/build_history.json`
+  - UI в Build Center: список сборок, кнопка ОТКАТИТЬСЯ
+- **Full-text Search**: поиск по тексту во всех файлах проекта (Ctrl+Shift+F)
+  - Новый модуль `app/core/full_text_search.py` с `FullTextSearchWorker` (QThread)
+  - Фоновый поиск с игнором .git, __pycache__, .venv, node_modules
+  - Диалог поиска с опцией учёта регистра
+- **Git Diff Viewer**: визуальный просмотр изменений перед коммитом
+  - Новый модуль `app/core/git_diff_viewer.py` с `GitDiffViewer`
+  - Парсинг `git diff --stat` с классификацией файлов (added/modified/deleted)
+  - Детальный diff для конкретного файла
+- **Terminal Sessions**: сохранение и загрузка сессий терминала
+  - `TerminalPanel.save_session()` — сохранение вывода в `data/terminal_sessions/`
+  - `TerminalPanel.load_session()` — загрузка из файла
+  - `TerminalPanel.list_sessions()` / `delete_sessions()`
+- **Code Quality Dashboard**: комплексный анализ метрик кода
+  - Новый модуль `app/core/code_quality.py` с `CodeQualityAnalyzer`, `QualityReport`
+  - PEP8 score через pycodestyle (0-10)
+  - Cyclomatic complexity через radon (avg, max)
+  - Coverage через coverage.py + pytest
+  - Подсчёт строк (source, tests)
+  - Детекция проблем: TODO/FIXME, print(), bare except
+  - Letter grade (A-F) на основе combined metrics
 
 ### Fixed
 - **Импорт GitManager**: вынесен в top-level main_window.py (был 5 раз дублирован inline)

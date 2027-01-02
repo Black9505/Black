@@ -2,9 +2,10 @@
 
 from pathlib import Path
 
-from app.core._path_utils import _is_link
 from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-                               QPushButton, QSizePolicy, QTextEdit, QVBoxLayout, QWidget)
+                               QMessageBox, QPushButton, QSizePolicy, QTextEdit, QVBoxLayout, QWidget)
+
+from app.core._path_utils import _is_link
 
 
 class BuildPage(QWidget):
@@ -15,7 +16,11 @@ class BuildPage(QWidget):
         self.language_manager = language_manager
         self.app_root = app_root
         self.build_output_path = None
+        self._build_history_service = None
         self._build_ui()
+        self._init_build_history()
+        self._populate_projects()
+        self._load_build_history()
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
@@ -168,3 +173,107 @@ class BuildPage(QWidget):
 
     def get_windowed(self):
         return self.build_windowed_checkbox.isChecked()
+
+    def _init_build_history(self):
+        """Initialize build history service."""
+        from app.core.build_history import BuildHistoryService
+        data_dir = Path(__file__).resolve().parents[3] / "data"
+        self._build_history_service = BuildHistoryService(data_dir=data_dir)
+
+    def _load_build_history(self):
+        """Load build history into UI."""
+        if not self._build_history_service:
+            return
+        # Add build history section if not exists
+        if not hasattr(self, 'build_history_list'):
+            history_group = QVBoxLayout()
+            history_label = QLabel("ИСТОРИЯ СБОРОК")
+            history_label.setObjectName("Muted")
+            history_group.addWidget(history_label)
+
+            self.build_history_list = QListWidget()
+            self.build_history_list.setMinimumHeight(100)
+            history_group.addWidget(self.build_history_list)
+
+            history_buttons = QHBoxLayout()
+            self.rollback_build_button = QPushButton("ОТКАТИТЬСЯ")
+            self.rollback_build_button.setObjectName("Action")
+            history_buttons.addWidget(self.rollback_build_button)
+
+            self.refresh_history_button = QPushButton("ОБНОВИТЬ")
+            self.refresh_history_button.setObjectName("Action")
+            history_buttons.addWidget(self.refresh_history_button)
+
+            history_group.addLayout(history_buttons)
+            self.build_log.parent().layout().addLayout(history_group)
+
+            self.rollback_build_button.clicked.connect(self._rollback_build)
+            self.refresh_history_button.clicked.connect(self._load_build_history)
+
+        self.build_history_list.clear()
+        records = self._build_history_service.list_records()
+        for record in records:
+            status = "✅" if record.success else "❌"
+            self.build_history_list.addItem(
+                f"[{status}] {record.name} ({record.size_mb:.2f} MB)"
+            )
+
+    def record_build(self, project_name, app_name, output_dir, success, error="", entry_file="main.py",
+                     onefile=True, windowed=True):
+        """Record a build in history."""
+        from app.core.build_history import BuildRecord
+        from datetime import datetime
+        import os
+
+        size = 0
+        if output_dir and os.path.isdir(output_dir):
+            for dirpath, dirnames, filenames in os.walk(output_dir):
+                for f in filenames:
+                    size += os.path.getsize(os.path.join(dirpath, f))
+
+        record = BuildRecord(
+            project_name=project_name,
+            app_name=app_name,
+            timestamp=datetime.now(),
+            build_id=f"{project_name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}",
+            entry_file=entry_file,
+            onefile=onefile,
+            windowed=windowed,
+            output_dir=Path(output_dir) if output_dir else None,
+            success=success,
+            error=error,
+            size_bytes=size,
+        )
+        self._build_history_service.add_record(record)
+        self._load_build_history()
+
+    def _rollback_build(self):
+        """Rollback to selected build."""
+        current_row = self.build_history_list.currentRow()
+        if current_row < 0:
+            QMessageBox.warning(self, "Откат сборки", "Выберите сборку для отката")
+            return
+
+        records = self._build_history_service.list_records()
+        if current_row >= len(records):
+            return
+
+        record = records[current_row]
+        if not record.output_dir or not record.output_dir.exists():
+            QMessageBox.critical(self, "Ошибка", f"Файлы сборки не найдены: {record.output_dir}")
+            return
+
+        reply = QMessageBox.question(
+            self, "Откат к сборке",
+            f"Откатить к '{record.name}'?\nТекущие файлы будут перезаписаны.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+        )
+        if reply != QMessageBox.Yes:
+            return
+
+        # Find target dist directory
+        dist_dir = Path(__file__).resolve().parents[3] / "dist" / record.project_name
+        if self._build_history_service.rollback_to(record, dist_dir):
+            QMessageBox.information(self, "Откат выполнен", f"Сборка '{record.name}' восстановлена")
+        else:
+            QMessageBox.critical(self, "Ошибка", "Не удалось выполнить откат")

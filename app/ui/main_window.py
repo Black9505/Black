@@ -160,6 +160,10 @@ class MainWindow(QMainWindow):
         self._project_filter_timer.setInterval(300)
         self._project_filter_timer.timeout.connect(self._filter_projects)
 
+        # Project backup service
+        self._backup_service = None
+        self._init_backup_service()
+
         self.exe_build_worker = None
         self.exe_build_button = None
         self.build_output_path = None
@@ -922,6 +926,13 @@ class MainWindow(QMainWindow):
 
         name = self._get_selected_project_name()
 
+        # Auto-backup before repair
+        if hasattr(self, "_backup_service") and self._backup_service:
+            projects_root = self.projects_root
+            project_path = projects_root / name
+            if project_path.exists():
+                self._backup_service.auto_backup_before_repair(project_path, name)
+
         result = self.project_service.prepare_repair(name)
 
         if not result.get("success"):
@@ -1391,6 +1402,9 @@ class MainWindow(QMainWindow):
             return
 
         self.chat_history.append(f"<b style='color:#65d8ff'>YOU:</b> {html.escape(message)}")
+        # Track message for auto-save
+        if hasattr(self, "_chat_page") and self._chat_page:
+            self._chat_page.track_message("user", message)
         self.chat_history.append(
             "<span style='color:#e8bd63'>BLACK AI:</span> " + self.language_manager.get("chat.generating")
         )
@@ -1606,6 +1620,13 @@ class MainWindow(QMainWindow):
         else:
             self.theme_toggle_btn.setText("🌙 Тёмная тема")
 
+    def _init_backup_service(self):
+        """Initialize ProjectBackupService if not already done."""
+        if self._backup_service is None:
+            from app.core.project_backup import ProjectBackupService
+
+            self._backup_service = ProjectBackupService(backups_dir=self.projects_root.parent / "data" / "project_backups")
+
     def _filter_nav_buttons(self, pattern):
         """Filter navigation buttons by search pattern."""
         pattern = pattern.lower().strip()
@@ -1663,13 +1684,89 @@ class MainWindow(QMainWindow):
         dialog.exec()
 
     def _register_shortcuts(self):
-        """Register F1 shortcut for showing shortcuts dialog."""
+        """Register F1 and Ctrl+Shift+F shortcuts."""
         try:
             shortcuts_action = self.addAction("Show Shortcuts")
             shortcuts_action.setShortcut(Qt.Key.Key_F1)
             shortcuts_action.triggered.connect(self._show_shortcuts_dialog)
+
+            # Ctrl+Shift+F for full-text search
+            search_action = self.addAction("Full Text Search")
+            search_action.setShortcut(Qt.Key.Key_F + Qt.KeyboardModifier.ShiftModifier + Qt.KeyboardModifier.ControlModifier)
+            search_action.triggered.connect(self._show_full_text_search)
         except AttributeError:
             pass
+
+    def _show_full_text_search(self):
+        """Show full-text search dialog."""
+        from PySide6.QtWidgets import QDialog, QFormLayout, QPlainTextEdit
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("ПОИСК ПО ФАЙЛАМ (Ctrl+Shift+F)")
+        dialog.resize(600, 500)
+        layout = QVBoxLayout(dialog)
+
+        # Search input
+        form = QFormLayout()
+        search_input = QLineEdit()
+        search_input.setPlaceholderText("Введите текст для поиска...")
+        form.addRow("Текст:", search_input)
+
+        case_checkbox = QCheckBox("Учитывать регистр")
+        form.addRow("", case_checkbox)
+
+        layout.addLayout(form)
+
+        # Search button
+        search_btn = QPushButton("ПОИСК")
+        search_btn.setObjectName("Action")
+        layout.addWidget(search_btn)
+
+        # Results list
+        results_list = QListWidget()
+        results_list.setMinimumHeight(300)
+        layout.addWidget(results_list)
+
+        # Status
+        status_label = QLabel("")
+        status_label.setObjectName("Muted")
+        layout.addWidget(status_label)
+
+        def do_search():
+            query = search_input.text().strip()
+            if not query:
+                return
+
+            # Get selected project or workspace root
+            selected = self._projects_page.projects_list.selectedItems() if hasattr(self, "_projects_page") else []
+            if selected:
+                search_dir = self.projects_root / selected[0].text()
+            else:
+                search_dir = APP_ROOT
+
+            if not search_dir.is_dir():
+                status_label.setText("Папка не найдена")
+                return
+
+            status_label.setText("Поиск...")
+            results_list.clear()
+
+            from app.core.full_text_search import FullTextSearchWorker
+
+            worker = FullTextSearchWorker(search_dir, query, case_sensitive=case_checkbox.isChecked())
+            worker.result_found.connect(lambda r: results_list.addItem(
+                f"{r['file']}:{r['line_number']} | {r['line_text']}"
+            ))
+            worker.search_complete.connect(lambda total: status_label.setText(
+                f"Найдено совпадений: {total}"
+            ))
+            worker.finished.connect(lambda: status_label.setText(
+                f"Поиск завершён. Найдено: {total}"
+            ))
+            worker.start()
+
+        search_btn.clicked.connect(do_search)
+        dialog.exec()
 
     def _show_notifications(self):
         """Show notifications dialog."""

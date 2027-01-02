@@ -1,5 +1,6 @@
 """AI Chat page widget."""
 
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -17,7 +18,13 @@ class ChatPage(QWidget):
     def __init__(self, parent=None, language_manager=None):
         super().__init__(parent)
         self.language_manager = language_manager
+        self._messages: list[dict] = []
+        self._auto_save_timer = QTimer()
+        self._auto_save_timer.setInterval(30000)  # 30 seconds
+        self._auto_save_timer.timeout.connect(self._auto_save)
+        self._auto_save_enabled = True
         self._build_ui()
+        self._auto_save_timer.start()
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
@@ -71,3 +78,28 @@ class ChatPage(QWidget):
         note = QLabel(self.language_manager.get("chat.note"))
         note.setObjectName("Muted")
         layout.addWidget(note)
+
+    def track_message(self, role: str, content: str) -> None:
+        """Track a message for auto-save."""
+        self._messages.append({"role": role, "content": content})
+
+    def clear_messages(self) -> None:
+        """Clear tracked messages (e.g., on new session)."""
+        self._messages.clear()
+
+    def _auto_save(self) -> None:
+        """Auto-save current conversation to session manager."""
+        if not self._auto_save_enabled or not self._messages:
+            return
+        try:
+            session_manager = None
+            parent = self.parent()
+            while parent:
+                if hasattr(parent, "chat_session_manager"):
+                    session_manager = parent.chat_session_manager
+                    break
+                parent = parent.parent()
+            if session_manager:
+                session_manager.save_session("autosave", self._messages)
+        except Exception as exc:
+            pass  # Silent fail — don't disrupt user

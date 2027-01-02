@@ -266,3 +266,58 @@ class TerminalPanel(QWidget):
         self._worker.output.connect(self._append_output)
         self._worker.finished.connect(self._on_command_finished)
         self._worker.start()
+
+    # ------------------------------------------------------------------
+    # TERMINAL SESSIONS
+    # ------------------------------------------------------------------
+
+    def save_session(self, name: str | None = None) -> str:
+        """Save terminal output to a session file. Returns session path."""
+        from datetime import datetime
+
+        data_dir = Path(__file__).resolve().parents[3] / "data" / "terminal_sessions"
+        data_dir.mkdir(parents=True, exist_ok=True)
+
+        if not name:
+            name = f"session_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in name)
+
+        filepath = data_dir / f"{safe_name}.txt"
+        filepath.write_text(self.get_output(), encoding="utf-8")
+        return str(filepath)
+
+    def load_session(self, filepath: str) -> bool:
+        """Load terminal output from a session file."""
+        try:
+            path = Path(filepath)
+            if not path.exists():
+                return False
+            self.output_area.setPlainText(path.read_text(encoding="utf-8"))
+            return True
+        except Exception:
+            return False
+
+    def list_sessions(self) -> list[dict]:
+        """List saved terminal sessions."""
+        data_dir = Path(__file__).resolve().parents[3] / "data" / "terminal_sessions"
+        sessions = []
+        if data_dir.exists():
+            for f in sorted(data_dir.glob("*.txt"), key=lambda p: p.stat().st_mtime, reverse=True):
+                sessions.append({
+                    "name": f.stem,
+                    "path": str(f),
+                    "size": f.stat().st_size,
+                    "modified": f.stat().st_mtime,
+                })
+        return sessions
+
+    def delete_session(self, filepath: str) -> bool:
+        """Delete a saved session file."""
+        try:
+            path = Path(filepath)
+            if path.exists():
+                path.unlink()
+                return True
+        except Exception:
+            pass
+        return False
