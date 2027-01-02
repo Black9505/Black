@@ -21,6 +21,12 @@ and this project adheres to semantic versioning.
   - Version comparison: `1.2.0` vs `1.3.0` using tuple parsing
   - Setting stored in `app_settings.json` (`app.auto_check_updates`)
 
+### Fixed
+- **Changelog refresh crash** — fixed `Path(None)` error when `app_root` is None
+  - Always try file-relative paths first
+  - Only use `app_root` if not `None`
+  - Proper error handling for missing CHANGELOG.md
+
 ### Added
 
 ## [1.2.0] — 2027-01-02
