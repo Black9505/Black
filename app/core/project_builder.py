@@ -6,6 +6,7 @@ import ast
 import logging
 import re
 from pathlib import Path
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +32,7 @@ except ImportError:
 
 
 class ProjectBuilder:
-    def __init__(self, workspace_root=None):
+    def __init__(self, workspace_root: Path | str | None = None) -> None:
         workspace_candidate = Path(workspace_root or PROJECTS_DIR)
 
         if _is_link(workspace_candidate):
@@ -48,17 +49,17 @@ class ProjectBuilder:
             except (OSError, RuntimeError) as exc:
                 logger.debug("Git initialization failed for %s: %s", self.workspace_root, exc)
 
-    def _validate_name(self, name):
+    def _validate_name(self, name: str) -> None:
         if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", name):
             raise ValueError("Project name must contain only English letters, " "numbers, _ and -")
 
-    def _iter_project_python_files(self, root):
+    def _iter_project_python_files(self, root: Path) -> Any:
         """Yield Python files without entering symlinks or Windows junctions."""
         for path in iter_files_safe(root):
             if path.suffix.lower() == ".py":
                 yield path
 
-    def create_project(self, name, files):
+    def create_project(self, name: str, files: dict[str, str]) -> dict[str, Any]:
         self._validate_name(name)
 
         if not isinstance(files, dict) or not files:
@@ -150,7 +151,7 @@ class ProjectBuilder:
         logger.info("Project created successfully: '%s' at %s (%d files)", name, root, len(safe_files))
         return result
 
-    def validate_project(self, name):
+    def validate_project(self, name: str) -> dict[str, Any]:
         self._validate_name(name)
 
         project_path = self.workspace_root / name
@@ -178,7 +179,7 @@ class ProjectBuilder:
 
         return {"success": len(errors) == 0, "project": name, "checked_files": checked, "errors": errors}
 
-    def save_report(self, name, result):
+    def save_report(self, name: str, result: dict[str, Any]) -> str:
         self._validate_name(name)
 
         project_path = self.workspace_root / name
@@ -239,7 +240,7 @@ class ProjectBuilder:
 
         return str(report)
 
-    def commit_changes(self, name: str, message: str) -> dict:
+    def commit_changes(self, name: str, message: str) -> dict[str, Any]:
         """Commit all changes in the project.
 
         Args:
@@ -284,7 +285,7 @@ class ProjectBuilder:
                 "status": "error",
             }
 
-    def get_project_status(self, name: str) -> dict:
+    def get_project_status(self, name: str) -> dict[str, Any]:
         """Get git status of the project.
 
         Args:
@@ -315,7 +316,7 @@ class ProjectBuilder:
                 "error": str(error),
             }
 
-    def get_project_log(self, name: str, max_count: int = 20) -> dict:
+    def get_project_log(self, name: str, max_count: int = 20) -> dict[str, Any]:
         """Get git commit log for the project.
 
         Args:
@@ -347,7 +348,7 @@ class ProjectBuilder:
                 "error": str(error),
             }
 
-    def get_project_diff(self, name: str, target: str = "HEAD") -> dict:
+    def get_project_diff(self, name: str, target: str = "HEAD") -> dict[str, Any]:
         """Get diff between current state and target.
 
         Args:
@@ -379,7 +380,7 @@ class ProjectBuilder:
                 "error": str(error),
             }
 
-    def rollback_project(self, name: str, commit_hash: str) -> dict:
+    def rollback_project(self, name: str, commit_hash: str) -> dict[str, Any]:
         """Rollback the project to a specific commit.
 
         Args:

@@ -163,7 +163,7 @@ class ProjectTestEnvironment:
             requirements.append(line)
         return requirements_path, data, requirements
 
-    def environment_path(self, project_name):
+    def environment_path(self, project_name: str) -> Path:
         if not isinstance(project_name, str) or not re.fullmatch(
             r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}",
             project_name,
@@ -171,10 +171,14 @@ class ProjectTestEnvironment:
             raise ProjectEnvironmentError("Invalid project name.")
         return self.environment_root / self._workspace_key() / project_name
 
-    def _workspace_key(self):
+    def _workspace_key(self) -> str:
         return hashlib.sha256(str(self.workspace_root).casefold().encode("utf-8")).hexdigest()[:20]
 
-    def _effective_requirements(self, project_name, include_build_tool):
+    def _effective_requirements(
+        self,
+        project_name: str,
+        include_build_tool: bool,
+    ) -> tuple[Path, Path | None, bytes, list[str]]:
         project_root = self._project_root(project_name)
         requirements_path, requirements_data, requirements = self._requirements(project_root)
         requirements_data = requirements_data or b""
@@ -194,11 +198,15 @@ class ProjectTestEnvironment:
             effective_requirements,
         )
 
-    def _wheelhouse_path(self, project_name, effective_data):
+    def _wheelhouse_path(self, project_name: str, effective_data: bytes) -> Path:
         digest = hashlib.sha256(effective_data).hexdigest()
         return self.environment_path(project_name) / digest
 
-    def requirements_signature(self, project_name, include_build_tool=False):
+    def requirements_signature(
+        self,
+        project_name: str,
+        include_build_tool: bool = False,
+    ) -> str | None:
         if type(include_build_tool) is not bool:
             raise TypeError("include_build_tool must be a bool.")
         _, _, effective_data, requirements = self._effective_requirements(
@@ -209,7 +217,11 @@ class ProjectTestEnvironment:
             return None
         return hashlib.sha256(effective_data).hexdigest()
 
-    def requirements_payload(self, project_name, include_build_tool=False):
+    def requirements_payload(
+        self,
+        project_name: str,
+        include_build_tool: bool = False,
+    ) -> bytes:
         if type(include_build_tool) is not bool:
             raise TypeError("include_build_tool must be a bool.")
         _, _, effective_data, requirements = self._effective_requirements(
@@ -222,9 +234,9 @@ class ProjectTestEnvironment:
 
     def dependencies_need_install(
         self,
-        project_name,
-        include_build_tool=False,
-    ):
+        project_name: str,
+        include_build_tool: bool = False,
+    ) -> bool:
         if type(include_build_tool) is not bool:
             raise TypeError("include_build_tool must be a bool.")
         _, _, effective_data, requirements = self._effective_requirements(
@@ -265,11 +277,11 @@ class ProjectTestEnvironment:
 
     def prepare(
         self,
-        project_name,
-        install_dependencies=False,
-        approved_requirements_digest=None,
-        include_build_tool=False,
-    ):
+        project_name: str,
+        install_dependencies: bool = False,
+        approved_requirements_digest: str | None = None,
+        include_build_tool: bool = False,
+    ) -> Path | None:
         if type(install_dependencies) is not bool:
             raise TypeError("install_dependencies must be a bool.")
         if type(include_build_tool) is not bool:

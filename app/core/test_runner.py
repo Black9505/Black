@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
+from typing import Any
 
 from ._path_utils import PROJECTS_DIR, _is_link, iter_files_safe
 
@@ -35,10 +36,10 @@ def _import_sandbox_modules():
 
 
 class TestRunner:
-    def __init__(self, workspace_root=None):
+    def __init__(self, workspace_root: Path | str | None = None) -> None:
         self.workspace_root = Path(workspace_root or PROJECTS_DIR).resolve()
 
-    def _resolve_project_root(self, project_name):
+    def _resolve_project_root(self, project_name: str) -> Path:
         if not isinstance(project_name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", project_name):
             raise ValueError("Invalid project name.")
 
@@ -56,7 +57,7 @@ class TestRunner:
 
         return root
 
-    def _contains_link_or_junction(self, root):
+    def _contains_link_or_junction(self, root: Path) -> bool:
         """Fail closed if a test tree contains links or junctions."""
         try:
             for _path in iter_files_safe(Path(root)):
@@ -65,7 +66,7 @@ class TestRunner:
             return True
         return False
 
-    def has_test_files(self, project_name):
+    def has_test_files(self, project_name: str) -> bool:
         root = self._resolve_project_root(project_name)
         if not root.is_dir():
             raise FileNotFoundError(f"Project not found: {root}")
@@ -79,10 +80,10 @@ class TestRunner:
             raise ValueError("Test discovery blocked: a symbolic link or junction " "exists in the project.")
         return any(test_dir.rglob("test*.py"))
 
-    def run_tests(self, project_name, timeout=120):
+    def run_tests(self, project_name: str, timeout: float = 120) -> dict[str, Any]:
         return self._run_windows_sandbox(project_name, timeout)
 
-    def _run_windows_sandbox(self, project_name, timeout):
+    def _run_windows_sandbox(self, project_name: str, timeout: float) -> dict[str, Any]:
         if os.name != "nt":
             return {
                 "success": False,
@@ -132,7 +133,7 @@ class TestRunner:
                 "execution_environment": "Windows Sandbox",
             }
 
-    def save_report(self, project_name, result):
+    def save_report(self, project_name: str, result: dict[str, Any]) -> str:
         root = self._resolve_project_root(project_name)
 
         if not root.is_dir():

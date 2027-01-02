@@ -13,6 +13,7 @@ import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -37,14 +38,14 @@ class EXEBuilder:
         self.work_root = (self.workspace_root / "build" / "pyinstaller_work").resolve()
         self.spec_root = (self.workspace_root / "build" / "pyinstaller_specs").resolve()
 
-        self.last_runtime_diagnostics = []
+        self.last_runtime_diagnostics: list[dict[str, str]] = []
 
     @staticmethod
-    def _is_valid_name(value):
+    def _is_valid_name(value: Any) -> bool:
         return isinstance(value, str) and bool(EXEBuilder.PROJECT_NAME_PATTERN.fullmatch(value))
 
     @staticmethod
-    def _safe_child(root, *parts):
+    def _safe_child(root: Path, *parts: str) -> Path:
         root = Path(root).resolve()
         candidate = root.joinpath(*map(str, parts)).resolve()
 
@@ -54,7 +55,7 @@ class EXEBuilder:
         return candidate
 
     @staticmethod
-    def _python_has_pyinstaller(executable, timeout=12):
+    def _python_has_pyinstaller(executable: Path, timeout: float = 12) -> tuple[bool, str]:
         try:
             result = subprocess.run(
                 [str(executable), "-c", "import PyInstaller; print(PyInstaller.__version__)"],
@@ -71,7 +72,7 @@ class EXEBuilder:
         except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
             return False, str(error)
 
-    def resolve_python_runtime(self):
+    def resolve_python_runtime(self) -> Path:
         candidates = []
 
         configured = os.environ.get("BLACK_AI_PYTHON")
@@ -421,16 +422,16 @@ class EXEBuilder:
 
     def build_project(
         self,
-        project_name,
-        entry_file="main.py",
-        app_name=None,
-        onefile=True,
-        windowed=True,
-        icon_path=None,
-        timeout=600,
-        install_dependencies=False,
-        approved_requirements_digest=None,
-    ):
+        project_name: str,
+        entry_file: str | os.PathLike[str] = "main.py",
+        app_name: str | None = None,
+        onefile: bool = True,
+        windowed: bool = True,
+        icon_path: str | Path | None = None,
+        timeout: float = 600,
+        install_dependencies: bool = False,
+        approved_requirements_digest: str | None = None,
+    ) -> dict[str, Any]:
         started = datetime.now()
         output_dir = None
         result = {
