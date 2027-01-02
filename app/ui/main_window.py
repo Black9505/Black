@@ -191,6 +191,7 @@ class MainWindow(QMainWindow):
         self.ollama_label = QLabel("● Checking Ollama...")
         self.ollama_label.setObjectName("Muted")
         self.ollama_detail = None
+        self.dashboard_worker = None
 
         # Navigation buttons
         nav_items = [
