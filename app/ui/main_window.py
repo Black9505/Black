@@ -5,7 +5,7 @@ from pathlib import Path
 
 from app.core._path_utils import APP_ROOT  # noqa: F401
 from app.core._path_utils import _is_link  # noqa: F401
-from PySide6.QtCore import Qt, QThread, QUrl, Signal  # noqa: F401
+from PySide6.QtCore import Qt, QThread, QUrl, QTimer, Signal  # noqa: F401
 from PySide6.QtGui import QDesktopServices, QFont  # noqa: F401
 from PySide6.QtWidgets import (  # noqa: F401
     QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame, QGridLayout,
@@ -155,6 +155,10 @@ class MainWindow(QMainWindow):
         )
         self.staged_project_files = {}
         self._project_tags_cache: dict[str, list[str]] = {}
+        self._project_filter_timer = QTimer()
+        self._project_filter_timer.setSingleShot(True)
+        self._project_filter_timer.setInterval(300)
+        self._project_filter_timer.timeout.connect(self._filter_projects)
 
         self.exe_build_worker = None
         self.exe_build_button = None
@@ -504,6 +508,10 @@ class MainWindow(QMainWindow):
                     project_service=self.project_service,
                     app_root=APP_ROOT,
                 )
+                # Connect debounce-filter to search, tag filter, and has-tests checkbox
+                self._projects_page.project_search_input.textChanged.connect(self._project_filter_timer.start)
+                self._projects_page.project_tag_filter.currentIndexChanged.connect(self._project_filter_timer.start)
+                self._projects_page.project_has_tests_filter.toggled.connect(self._project_filter_timer.start)
                 continue
 
             if name == "Settings":
@@ -680,41 +688,6 @@ class MainWindow(QMainWindow):
         idx = self._projects_page.project_tag_filter.findText(current)
         if idx >= 0:
             self._projects_page.project_tag_filter.setCurrentIndex(idx)
-
-    def _filter_projects(self) -> None:
-        """Filter the projects list by name, tags, and test presence."""
-        if self._projects_page is None:
-            return
-
-        search_text = self._projects_page.project_search_input.text().strip().lower()
-        selected_tag = self._projects_page.project_tag_filter.currentText()
-        all_tags_label = self.language_manager.get("projects.all_tags", "ВСЕ ТЕГИ")
-        if selected_tag == all_tags_label:
-            selected_tag = ""
-        has_tests_only = self._projects_page.project_has_tests_filter.isChecked()
-
-        # Save current selection
-        selected_name = self._get_selected_project_name()
-
-        # Re-populate from full list
-        try:
-            all_projects = self.project_service.refresh_projects()
-        except Exception:
-            return
-
-        self._projects_page.projects_list.clear()
-        filtered: list[str] = []
-
-        for name in all_projects:
-            # Name filter
-            if search_text and search_text not in name.lower():
-                continue
-
-            # Tag filter (use cache)
-            if selected_tag:
-                project_tags = self._project_tags_cache.get(name, [])
-                if selected_tag not in project_tags:
-                    continue
 
     def _filter_projects(self) -> None:
         """Filter the projects list by name, tags, and test presence."""
