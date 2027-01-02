@@ -29,9 +29,10 @@ and this project adheres to semantic versioning.
 ### Fixed
 - **EXE crashes on startup** — `if not getattr(sys, "frozen", False)` skipped window creation in frozen build
   - Removed conditional — window now shows in both Python and EXE modes
-- **EXE crashes with `ModuleNotFoundError: logging.handlers`** — PyInstaller didn't include stdlib module
-  - Safe import with fallback handler in `logging_config.py`
-  - **Removed `logging.handlers` from PyInstaller `excludes` list** (was conflicting with `hiddenimports`)
+- **EXE crashes with `ModuleNotFoundError: logging.handlers`** — PyInstaller can't include stdlib `logging.handlers` when imported dynamically inside a function
+  - **Completely removed `logging.handlers` dependency** — replaced `RotatingFileHandler` with plain `logging.FileHandler`
+  - Removed `logging.handlers` and `logging.config` from `build.spec` hidden imports
+  - Logging still works with basic file + console handlers (no rotation)
 - **EXE window opens and immediately closes** — translations not included in PyInstaller build
   - Added `app/data/translations` to `datas` in `build.spec`
 - **EXE window opens but UI not ready** — update check blocked UI for 5 seconds on startup
