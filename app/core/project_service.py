@@ -103,7 +103,7 @@ class ProjectService:
                 "name": name,
             }
 
-        except Exception as error:
+        except (OSError, RuntimeError, PermissionError) as error:
             logger.exception("Failed to create project '%s'", name)
             return {"success": False, "error": str(error)}
 
@@ -400,7 +400,7 @@ class ProjectService:
                     "success": False,
                     "error": "Operation in progress. Cancellation unavailable.",
                 }
-        except Exception as error:
+        except (OSError, RuntimeError) as error:
             logger.exception("Failed to cancel repair")
             return {"success": False, "error": str(error)}
 
@@ -458,7 +458,7 @@ class ProjectService:
                 "result": result,
                 "report_path": report_path,
             }
-        except Exception as error:
+        except (OSError, RuntimeError) as error:
             logger.exception("Validation failed for '%s'", name)
             return {"success": False, "error": str(error)}
 
@@ -491,7 +491,7 @@ class ProjectService:
                 "result": result,
                 "report_path": report_path,
             }
-        except Exception as error:
+        except (OSError, RuntimeError) as error:
             logger.exception("Quality check failed for '%s'", name)
             return {"success": False, "error": str(error)}
 

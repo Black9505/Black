@@ -202,7 +202,7 @@ class ChatService:
 
         try:
             return self.session_manager.list_sessions()
-        except Exception as error:
+        except (OSError, RuntimeError, PermissionError) as error:
             logger.error("Failed to list sessions: %s", error)
             return []
 

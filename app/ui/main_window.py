@@ -1,6 +1,7 @@
 import html
 import logging
 import sys
+import threading
 from pathlib import Path
 
 from app.core._path_utils import APP_ROOT  # noqa: F401
@@ -144,6 +145,11 @@ class MainWindow(QMainWindow):
         side.addWidget(self.notifications_btn)
         self.notification_count = 0
         self._notification_history: list[dict] = []
+        # Thread locks for shared state
+        self._notification_lock = threading.Lock()
+        self._repair_lock = threading.Lock()
+        self._worker_lock = threading.Lock()
+        self._project_lock = threading.Lock()
 
         # Search box
         self.search_input = QLineEdit()
@@ -718,12 +724,13 @@ class MainWindow(QMainWindow):
         }
 
     def show_selected_project(self):
-        self._refresh_repair_controls()
-        name = self._get_selected_project_name()
-        if self._projects_page is not None:
-            self._projects_page.project_details.setPlainText(
-                self.project_service.show_project_details(name)
-            )
+        with self._project_lock:
+            self._refresh_repair_controls()
+            name = self._get_selected_project_name()
+            if self._projects_page is not None:
+                self._projects_page.project_details.setPlainText(
+                    self.project_service.show_project_details(name)
+                )
 
     def _on_template_project_created(self, project_path: str):
         """Handle project created from template — refresh projects list."""
@@ -749,8 +756,12 @@ class MainWindow(QMainWindow):
 
     def refresh_projects(self):
         """Refresh the projects list from disk."""
-        try:
-            projects = self.project_service.refresh_projects()
+        with self._project_lock:
+            try:
+                projects = self.project_service.refresh_projects()
+            except Exception:
+                projects = []
+
             if self._projects_page is not None:
                 self._projects_page.projects_list.clear()
 
@@ -764,6 +775,7 @@ class MainWindow(QMainWindow):
                     self.language_manager.get("projects.found_count").format(count=len(projects))
                 )
         except (OSError, RuntimeError, PermissionError) as error:
+            logger.error("Failed to refresh projects: %s", error)
             if self._projects_page is not None:
                 self._projects_page.projects_list.clear()
                 self._projects_page.projects_status.setText("Unable to read projects: " + str(error))
@@ -818,50 +830,51 @@ class MainWindow(QMainWindow):
         selected_name = self._get_selected_project_name()
 
         # Re-populate from full list
-        try:
-            all_projects = self.project_service.refresh_projects()
-        except Exception:
-            return
+        with self._project_lock:
+            try:
+                all_projects = self.project_service.refresh_projects()
+            except Exception:
+                return
 
-        self._projects_page.projects_list.clear()
-        filtered: list[str] = []
+            self._projects_page.projects_list.clear()
+            filtered: list[str] = []
 
-        for name in all_projects:
-            # Name filter
-            if search_text and search_text not in name.lower():
-                continue
-
-            # Tag filter (use cache)
-            if selected_tag:
-                project_tags = self._project_tags_cache.get(name, [])
-                if selected_tag not in project_tags:
+            for name in all_projects:
+                # Name filter
+                if search_text and search_text not in name.lower():
                     continue
 
-            # Has tests filter
-            if has_tests_only:
-                try:
-                    details = self.project_service.show_project_details(name)
-                    if "No files found" in details or not details.strip():
+                # Tag filter (use cache)
+                if selected_tag:
+                    project_tags = self._project_tags_cache.get(name, [])
+                    if selected_tag not in project_tags:
                         continue
-                    # Check for test files
-                    proj_path = self.projects_root / name
-                    test_dir = proj_path / "tests"
-                    if not test_dir.is_dir():
+
+                # Has tests filter
+                if has_tests_only:
+                    try:
+                        details = self.project_service.show_project_details(name)
+                        if "No files found" in details or not details.strip():
+                            continue
+                        # Check for test files
+                        proj_path = self.projects_root / name
+                        test_dir = proj_path / "tests"
+                        if not test_dir.is_dir():
+                            continue
+                        if not any(f.name.startswith("test_") and f.suffix == ".py" for f in test_dir.iterdir()):
+                            continue
+                    except Exception:
                         continue
-                    if not any(f.name.startswith("test_") and f.suffix == ".py" for f in test_dir.iterdir()):
-                        continue
-                except Exception:
-                    continue
 
-            filtered.append(name)
-            self._projects_page.projects_list.addItem(name)
+                filtered.append(name)
+                self._projects_page.projects_list.addItem(name)
 
-        # Restore selection if still visible
-        if selected_name and selected_name in filtered:
-            self._projects_page.projects_list.setCurrentRow(filtered.index(selected_name))
+            # Restore selection if still visible
+            if selected_name and selected_name in filtered:
+                self._projects_page.projects_list.setCurrentRow(filtered.index(selected_name))
 
-        self._projects_page.projects_status.setText(
-            self.language_manager.get("projects.filtered_count").format(count=len(filtered), total=len(all_projects))
+            self._projects_page.projects_status.setText(
+                self.language_manager.get("projects.filtered_count").format(count=len(filtered), total=len(all_projects))
         )
 
     def _get_selected_project_name(self) -> str | None:
@@ -899,341 +912,402 @@ class MainWindow(QMainWindow):
         return False
 
     def _start_project_tests(self, name, generated=False):
-        result = self.project_service.start_project_tests(name)
+        with self._worker_lock:
+            result = self.project_service.start_project_tests(name)
 
-        if not result.get("success"):
-            error = result.get("error", "Unknown error")
-            if "blocked" in error.lower():
-                QMessageBox.critical(
-                    self,
-                    self.language_manager.get("repair.critical_title"),
-                    self.language_manager.get("repair.blocked_body"),
-                )
-            elif "pending" in error.lower():
-                QMessageBox.information(
-                    self,
-                    self.language_manager.get("repair.pending_title"),
-                    self.language_manager.get("repair.pending_body"),
-                )
-            elif "running" in error.lower():
-                QMessageBox.information(
-                    self,
-                    self.language_manager.get("tests.running_title"),
-                    self.language_manager.get("tests.running_body"),
-                )
-            elif "no_tests" in error.lower():
-                self._projects_page.projects_status.setText(error)
-                if generated:
-                    self.team_status.setText(error)
-                else:
+            if not result.get("success"):
+                error = result.get("error", "Unknown error")
+                if "blocked" in error.lower():
+                    QMessageBox.critical(
+                        self,
+                        self.language_manager.get("repair.critical_title"),
+                        self.language_manager.get("repair.blocked_body"),
+                    )
+                elif "pending" in error.lower():
                     QMessageBox.information(
                         self,
-                        self.language_manager.get("tests.no_tests_title"),
-                        error,
+                        self.language_manager.get("repair.pending_title"),
+                        self.language_manager.get("repair.pending_body"),
                     )
-            return
+                elif "running" in error.lower():
+                    QMessageBox.information(
+                        self,
+                        self.language_manager.get("tests.running_title"),
+                        self.language_manager.get("tests.running_body"),
+                    )
+                elif "no_tests" in error.lower():
+                    self._projects_page.projects_status.setText(error)
+                    if generated:
+                        self.team_status.setText(error)
+                    else:
+                        QMessageBox.information(
+                            self,
+                            self.language_manager.get("tests.no_tests_title"),
+                            error,
+                        )
+                return
 
-        worker = result["worker"]
-        needs_install = result.get("needs_install", False)
+            worker = result["worker"]
+            needs_install = result.get("needs_install", False)
 
-        answer = QMessageBox.question(
-            self,
-            self.language_manager.get("tests.confirm_title"),
-            self.language_manager.get("tests.confirm_body").format(name=name),
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
-        )
-
-        if answer != QMessageBox.Yes:
-            if generated:
-                self.team_status.setText(self.language_manager.get("tests.skipped_status").format(name=name))
-            return
-
-        if needs_install:
-            install_answer = QMessageBox.question(
+        with self._worker_lock:
+            answer = QMessageBox.question(
                 self,
-                self.language_manager.get("tests.dependencies_confirm_title"),
-                self.language_manager.get("tests.dependencies_confirm_body").format(name=name),
+                self.language_manager.get("tests.confirm_title"),
+                self.language_manager.get("tests.confirm_body").format(name=name),
                 QMessageBox.Yes | QMessageBox.No,
                 QMessageBox.No,
             )
-            if install_answer != QMessageBox.Yes:
-                self._projects_page.projects_status.setText(self.language_manager.get("tests.dependencies_skipped").format(name=name))
+
+            if answer != QMessageBox.Yes:
                 if generated:
-                    self.team_status.setText(self.language_manager.get("tests.dependencies_skipped").format(name=name))
+                    self.team_status.setText(self.language_manager.get("tests.skipped_status").format(name=name))
                 return
 
-        self.run_tests_button.setEnabled(False)
-        self._projects_page.projects_status.setText(self.language_manager.get("tests.running_status").format(name=name))
-        if generated:
-            self.team_test_project = name
-            self.team_status.setText(self.language_manager.get("tests.running_status").format(name=name))
+            if needs_install:
+                install_answer = QMessageBox.question(
+                    self,
+                    self.language_manager.get("tests.dependencies_confirm_title"),
+                    self.language_manager.get("tests.dependencies_confirm_body").format(name=name),
+                    QMessageBox.Yes | QMessageBox.No,
+                    QMessageBox.No,
+                )
+                if install_answer != QMessageBox.Yes:
+                    self._projects_page.projects_status.setText(self.language_manager.get("tests.dependencies_skipped").format(name=name))
+                    if generated:
+                        self.team_status.setText(self.language_manager.get("tests.dependencies_skipped").format(name=name))
+                    return
 
-        worker.completed.connect(self._on_project_tests_completed)
-        worker.failed.connect(self._on_project_tests_error)
-        worker.finished.connect(self._on_project_tests_worker_finished)
-        worker.start()
+            self.run_tests_button.setEnabled(False)
+            self._projects_page.projects_status.setText(self.language_manager.get("tests.running_status").format(name=name))
+            if generated:
+                self.team_test_project = name
+                self.team_status.setText(self.language_manager.get("tests.running_status").format(name=name))
+
+            worker.completed.connect(self._on_project_tests_completed)
+            worker.failed.connect(self._on_project_tests_error)
+            worker.finished.connect(self._on_project_tests_worker_finished)
+            worker.start()
 
     def _on_project_tests_completed(self, name, result, report_path):
-        message = (
-            f"{self.language_manager.get('tests.project')}: {name}\n"
-            f"{self.language_manager.get('tests.status')}: {result['status']}\n"
-            f"{self.language_manager.get('tests.success')}: {result['success']}\n"
-            f"{self.language_manager.get('tests.environment')}: "
-            f"{result.get('execution_environment', '')}\n"
-            f"{self.language_manager.get('tests.report')}: {report_path}\n\n"
-            f"{self.language_manager.get('tests.output')}:\n"
-            f"{result.get('output', '')}"
-        )
-
-        if len(message) > 10000:
-            message = message[:10000] + "\n\n[" + self.language_manager.get("tests.output_truncated") + "]"
-
-        if result["success"]:
-            QMessageBox.information(self, self.language_manager.get("tests.passed_title"), message)
-        else:
-            QMessageBox.warning(
-                self,
-                self.language_manager.get(
-                    "tests.sandbox_unavailable" if result["status"] == "SANDBOX_UNAVAILABLE" else "tests.failed_title"
-                ),
-                message,
+        with self._worker_lock:
+            message = (
+                f"{self.language_manager.get('tests.project')}: {name}\n"
+                f"{self.language_manager.get('tests.status')}: {result['status']}\n"
+                f"{self.language_manager.get('tests.success')}: {result['success']}\n"
+                f"{self.language_manager.get('tests.environment')}: "
+                f"{result.get('execution_environment', '')}\n"
+                f"{self.language_manager.get('tests.report')}: {report_path}\n\n"
+                f"{self.language_manager.get('tests.output')}:\n"
+                f"{result.get('output', '')}"
             )
 
-        self._projects_page.projects_status.setText(
-            self.language_manager.get("tests.finished_status").format(name=name, status=result["status"])
-        )
-        if getattr(self, "team_test_project", None) == name:
-            self.team_status.setText(
-                self.language_manager.get("tests.finished_status").format(
-                    name=name,
-                    status=result["status"],
+            if len(message) > 10000:
+                message = message[:10000] + "\n\n[" + self.language_manager.get("tests.output_truncated") + "]"
+
+            if result["success"]:
+                QMessageBox.information(self, self.language_manager.get("tests.passed_title"), message)
+            else:
+                QMessageBox.warning(
+                    self,
+                    self.language_manager.get(
+                        "tests.sandbox_unavailable" if result["status"] == "SANDBOX_UNAVAILABLE" else "tests.failed_title"
+                    ),
+                    message,
                 )
+
+            self._projects_page.projects_status.setText(
+                self.language_manager.get("tests.finished_status").format(name=name, status=result["status"])
             )
-            self.team_test_project = None
+            if getattr(self, "team_test_project", None) == name:
+                self.team_status.setText(
+                    self.language_manager.get("tests.finished_status").format(
+                        name=name,
+                        status=result["status"],
+                    )
+                )
+                self.team_test_project = None
 
     def _on_project_tests_error(self, name, error):
-        self._projects_page.projects_status.setText(self.language_manager.get("tests.failed_status").format(name=name))
-        if getattr(self, "team_test_project", None) == name:
-            self.team_status.setText(self.language_manager.get("tests.failed_status").format(name=name))
-            self.team_test_project = None
-        QMessageBox.critical(self, self.language_manager.get("tests.error_title"), error)
+        with self._worker_lock:
+            self._projects_page.projects_status.setText(self.language_manager.get("tests.failed_status").format(name=name))
+            if getattr(self, "team_test_project", None) == name:
+                self.team_status.setText(self.language_manager.get("tests.failed_status").format(name=name))
+                self.team_test_project = None
+            QMessageBox.critical(self, self.language_manager.get("tests.error_title"), error)
 
     def _on_project_tests_worker_finished(self):
-        self.project_service.reset_state()
-        self._refresh_repair_controls()
+        with self._worker_lock:
+            self.project_service.reset_state()
+            self._refresh_repair_controls()
 
     def prepare_project_repair(self):
-        selected = self._projects_page.projects_list.selectedItems()
-        if not selected:
-            QMessageBox.warning(
+        with self._repair_lock:
+            selected = self._projects_page.projects_list.selectedItems()
+            if not selected:
+                QMessageBox.warning(
+                    self,
+                    self.language_manager.get("projects.no_selection_title"),
+                    self.language_manager.get("projects.no_selection_body"),
+                )
+                return
+
+            name = self._get_selected_project_name()
+
+            # Auto-backup before repair
+            if hasattr(self, "_backup_service") and self._backup_service:
+                projects_root = self.projects_root
+                project_path = projects_root / name
+                if project_path.exists():
+                    self._backup_service.auto_backup_before_repair(project_path, name)
+
+            result = self.project_service.prepare_repair(name)
+
+            if not result.get("success"):
+                error = result.get("error", "Unknown error")
+                if "blocked" in error.lower():
+                    QMessageBox.critical(
+                        self,
+                        self.language_manager.get("repair.critical_title"),
+                        self.language_manager.get("repair.blocked_body"),
+                    )
+                elif "pending" in error.lower():
+                    QMessageBox.information(
+                        self,
+                        self.language_manager.get("repair.pending_title"),
+                        self.language_manager.get("repair.pending_body"),
+                    )
+                elif "active_test" in error.lower():
+                    QMessageBox.information(
+                        self,
+                        self.language_manager.get("repair.active_test_title"),
+                        self.language_manager.get("repair.active_test_body"),
+                    )
+                return
+
+            answer = QMessageBox.question(
                 self,
-                self.language_manager.get("projects.no_selection_title"),
-                self.language_manager.get("projects.no_selection_body"),
+                self.language_manager.get("repair.prepare_confirm_title"),
+                self.language_manager.get("repair.prepare_confirm_body").format(name=name),
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
             )
-            return
+            if answer != QMessageBox.Yes:
+                return
 
-        name = self._get_selected_project_name()
+            self.run_tests_button.setEnabled(False)
+            self.prepare_repair_button.setEnabled(False)
+            self.cancel_repair_button.setEnabled(False)
+            self.apply_repair_button.setEnabled(False)
 
-        # Auto-backup before repair
-        if hasattr(self, "_backup_service") and self._backup_service:
-            projects_root = self.projects_root
-            project_path = projects_root / name
-            if project_path.exists():
-                self._backup_service.auto_backup_before_repair(project_path, name)
+            self._projects_page.projects_status.setText(self.language_manager.get("repair.preparing_status").format(name=name))
 
-        result = self.project_service.prepare_repair(name)
-
-        if not result.get("success"):
-            error = result.get("error", "Unknown error")
-            if "blocked" in error.lower():
-                QMessageBox.critical(
-                    self,
-                    self.language_manager.get("repair.critical_title"),
-                    self.language_manager.get("repair.blocked_body"),
-                )
-            elif "pending" in error.lower():
-                QMessageBox.information(
-                    self,
-                    self.language_manager.get("repair.pending_title"),
-                    self.language_manager.get("repair.pending_body"),
-                )
-            elif "active_test" in error.lower():
-                QMessageBox.information(
-                    self,
-                    self.language_manager.get("repair.active_test_title"),
-                    self.language_manager.get("repair.active_test_body"),
-                )
-            return
-
-        answer = QMessageBox.question(
-            self,
-            self.language_manager.get("repair.prepare_confirm_title"),
-            self.language_manager.get("repair.prepare_confirm_body").format(name=name),
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
-        )
-        if answer != QMessageBox.Yes:
-            return
-
-        self.run_tests_button.setEnabled(False)
-        self.prepare_repair_button.setEnabled(False)
-        self.cancel_repair_button.setEnabled(False)
-        self.apply_repair_button.setEnabled(False)
-
-        self._projects_page.projects_status.setText(self.language_manager.get("repair.preparing_status").format(name=name))
-
-        worker = result["worker"]
-        worker.completed.connect(self._on_repair_prepare_completed)
-        worker.failed.connect(self._on_repair_prepare_error)
-        worker.finished.connect(self._on_repair_worker_finished)
-        worker.start()
+            worker = result["worker"]
+            worker.completed.connect(self._on_repair_prepare_completed)
+            worker.failed.connect(self._on_repair_prepare_error)
+            worker.finished.connect(self._on_repair_worker_finished)
+            worker.start()
 
     def _on_repair_prepare_completed(self, manager, result):
-        status = result.get("status", "UNKNOWN")
-        name = self.project_service.repair_project_name
+        with self._repair_lock:
+            status = result.get("status", "UNKNOWN")
+            name = self.project_service.repair_project_name
 
-        if status == "PATCH_READY" and manager is not None:
-            self.project_service.repair_manager = manager
+            if status == "PATCH_READY" and manager is not None:
+                self.project_service.repair_manager = manager
 
-            preview = result.get("preview") or {}
-            changes = preview.get("changes") or []
-            details = []
+                preview = result.get("preview") or {}
+                changes = preview.get("changes") or []
+                details = []
 
-            for change in changes:
-                details.append(
-                    "FILE: " + str(change.get("path", "")) + "\n"
-                    "ACTION: " + str(change.get("action", "")) + "\n"
-                    "EXPECTED SHA256: " + str(change.get("expected_sha256", "")) + "\n"
-                    "NEW SHA256: " + str(change.get("new_sha256", "")) + "\n" + str(change.get("diff", "")) + "\n"
-                )
+                for change in changes:
+                    details.append(
+                        "FILE: " + str(change.get("path", "")) + "\n"
+                        "ACTION: " + str(change.get("action", "")) + "\n"
+                        "EXPECTED SHA256: " + str(change.get("expected_sha256", "")) + "\n"
+                        "NEW SHA256: " + str(change.get("new_sha256", "")) + "\n" + str(change.get("diff", "")) + "\n"
+                    )
 
-            diff_text = "\n".join(details)
-            if len(diff_text) > 30000:
-                diff_text = diff_text[:30000] + "\n[Preview truncated]"
+                diff_text = "\n".join(details)
+                if len(diff_text) > 30000:
+                    diff_text = diff_text[:30000] + "\n[Preview truncated]"
 
-            dialog = QMessageBox(self)
-            dialog.setIcon(QMessageBox.Information)
-            dialog.setWindowTitle(self.language_manager.get("repair.preview_title"))
-            dialog.setText(self.language_manager.get("repair.preview_ready").format(count=len(changes)))
-            dialog.setDetailedText(diff_text or self.language_manager.get("repair.empty_preview"))
-            dialog.setStandardButtons(QMessageBox.Ok)
-            dialog.exec()
+                dialog = QMessageBox(self)
+                dialog.setIcon(QMessageBox.Information)
+                dialog.setWindowTitle(self.language_manager.get("repair.preview_title"))
+                dialog.setText(self.language_manager.get("repair.preview_ready").format(count=len(changes)))
+                dialog.setDetailedText(diff_text or self.language_manager.get("repair.empty_preview"))
+                dialog.setStandardButtons(QMessageBox.Ok)
+                dialog.exec()
 
-            self._projects_page.projects_status.setText(self.language_manager.get("repair.patch_ready_status").format(name=name or ""))
-            self.prepare_repair_button.setEnabled(False)
-            self.cancel_repair_button.setEnabled(True)
-            self.apply_repair_button.setEnabled(True)
-            self.run_tests_button.setEnabled(False)
-            return
+                self._projects_page.projects_status.setText(self.language_manager.get("repair.patch_ready_status").format(name=name or ""))
+                self.prepare_repair_button.setEnabled(False)
+                self.cancel_repair_button.setEnabled(True)
+                self.apply_repair_button.setEnabled(True)
+                self.run_tests_button.setEnabled(False)
+                return
 
-        self.project_service.repair_manager = None
-        self.project_service.repair_project_name = None
-        self.prepare_repair_button.setEnabled(True)
-        self.cancel_repair_button.setEnabled(False)
-        self.apply_repair_button.setEnabled(False)
-        self.run_tests_button.setEnabled(True)
+            self.project_service.repair_manager = None
+            self.project_service.repair_project_name = None
+            self.prepare_repair_button.setEnabled(True)
+            self.cancel_repair_button.setEnabled(False)
+            self.apply_repair_button.setEnabled(False)
+            self.run_tests_button.setEnabled(True)
 
-        self._projects_page.projects_status.setText(self.language_manager.get("repair.result_status").format(status=status))
-        QMessageBox.information(
-            self,
-            self.language_manager.get("repair.result_title"),
-            str(result),
-        )
+            self._projects_page.projects_status.setText(self.language_manager.get("repair.result_status").format(status=status))
+            QMessageBox.information(
+                self,
+                self.language_manager.get("repair.result_title"),
+                str(result),
+            )
 
     def _on_repair_prepare_error(self, manager, error):
-        self.project_service.repair_manager = None
-        self.project_service.repair_project_name = None
-        self.prepare_repair_button.setEnabled(True)
-        self.cancel_repair_button.setEnabled(False)
-        self.apply_repair_button.setEnabled(False)
-        self.run_tests_button.setEnabled(True)
+        with self._repair_lock:
+            self.project_service.repair_manager = None
+            self.project_service.repair_project_name = None
+            self.prepare_repair_button.setEnabled(True)
+            self.cancel_repair_button.setEnabled(False)
+            self.apply_repair_button.setEnabled(False)
+            self.run_tests_button.setEnabled(True)
 
-        self._projects_page.projects_status.setText(self.language_manager.get("repair.error_status"))
-        QMessageBox.critical(
-            self,
-            self.language_manager.get("repair.error_title"),
-            str(error),
-        )
-
-    def _on_repair_worker_finished(self):
-        self.project_service.reset_state()
-
-        pending = self.project_service.is_repair_pending()
-
-        if pending:
-            self._refresh_repair_controls()
-            return
-
-        selected_name = self._get_selected_project_name()
-        blocked = selected_name in self.project_service.repair_blocked_projects
-
-        self.run_tests_button.setEnabled(not blocked)
-        self.prepare_repair_button.setEnabled(not blocked)
-        self.cancel_repair_button.setEnabled(False)
-        self.apply_repair_button.setEnabled(False)
-
-    def cancel_project_repair(self):
-        result = self.project_service.cancel_repair()
-
-        if not result.get("success"):
+            self._projects_page.projects_status.setText(self.language_manager.get("repair.error_status"))
             QMessageBox.critical(
                 self,
                 self.language_manager.get("repair.error_title"),
-                result.get("error", "Unknown error"),
+                str(error),
             )
-            return
 
-        self.prepare_repair_button.setEnabled(True)
-        self.cancel_repair_button.setEnabled(False)
-        self.apply_repair_button.setEnabled(False)
-        self.run_tests_button.setEnabled(True)
+    def _on_repair_worker_finished(self):
+        with self._repair_lock:
+            self.project_service.reset_state()
 
-        self._projects_page.projects_status.setText(self.language_manager.get("repair.cancelled_status"))
+            pending = self.project_service.is_repair_pending()
+
+            if pending:
+                self._refresh_repair_controls()
+                return
+
+            selected_name = self._get_selected_project_name()
+            blocked = selected_name in self.project_service.repair_blocked_projects
+
+            self.run_tests_button.setEnabled(not blocked)
+            self.prepare_repair_button.setEnabled(not blocked)
+            self.cancel_repair_button.setEnabled(False)
+            self.apply_repair_button.setEnabled(False)
+
+    def cancel_project_repair(self):
+        with self._repair_lock:
+            result = self.project_service.cancel_repair()
+
+            if not result.get("success"):
+                QMessageBox.critical(
+                    self,
+                    self.language_manager.get("repair.error_title"),
+                    result.get("error", "Unknown error"),
+                )
+                return
+
+            self.prepare_repair_button.setEnabled(True)
+            self.cancel_repair_button.setEnabled(False)
+            self.apply_repair_button.setEnabled(False)
+            self.run_tests_button.setEnabled(True)
+
+            self._projects_page.projects_status.setText(self.language_manager.get("repair.cancelled_status"))
 
     def apply_project_repair(self):
-        result = self.project_service.apply_repair()
+        with self._repair_lock:
+            result = self.project_service.apply_repair()
 
-        if not result.get("success"):
-            QMessageBox.information(
+            if not result.get("success"):
+                QMessageBox.information(
+                    self,
+                    self.language_manager.get("repair.pending_title"),
+                    self.language_manager.get("repair.no_pending_body"),
+                )
+                return
+
+            answer = QMessageBox.question(
                 self,
-                self.language_manager.get("repair.pending_title"),
-                self.language_manager.get("repair.no_pending_body"),
+                self.language_manager.get("repair.apply_confirm_title"),
+                self.language_manager.get("repair.apply_confirm_body").format(
+                    name=self.project_service.repair_project_name
+                ),
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
             )
-            return
+            if answer != QMessageBox.Yes:
+                return
 
-        answer = QMessageBox.question(
-            self,
-            self.language_manager.get("repair.apply_confirm_title"),
-            self.language_manager.get("repair.apply_confirm_body").format(
-                name=self.project_service.repair_project_name
-            ),
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
-        )
-        if answer != QMessageBox.Yes:
-            return
+            self.run_tests_button.setEnabled(False)
+            self.prepare_repair_button.setEnabled(False)
+            self.cancel_repair_button.setEnabled(False)
+            self.apply_repair_button.setEnabled(False)
 
-        self.run_tests_button.setEnabled(False)
-        self.prepare_repair_button.setEnabled(False)
-        self.cancel_repair_button.setEnabled(False)
-        self.apply_repair_button.setEnabled(False)
+            self._projects_page.projects_status.setText(
+                self.language_manager.get("repair.applying_status").format(name=self.project_service.repair_project_name)
+            )
 
-        self._projects_page.projects_status.setText(
-            self.language_manager.get("repair.applying_status").format(name=self.project_service.repair_project_name)
-        )
-
-        worker = result["worker"]
-        worker.completed.connect(self._on_repair_apply_completed)
-        worker.failed.connect(self._on_repair_apply_error)
-        worker.finished.connect(self._on_repair_worker_finished)
-        worker.start()
+            worker = result["worker"]
+            worker.completed.connect(self._on_repair_apply_completed)
+            worker.failed.connect(self._on_repair_apply_error)
+            worker.finished.connect(self._on_repair_worker_finished)
+            worker.start()
 
     def _on_repair_apply_completed(self, result):
-        status = result.get("status", "UNKNOWN")
-        name = self.project_service.repair_project_name or ""
+        with self._repair_lock:
+            status = result.get("status", "UNKNOWN")
+            name = self.project_service.repair_project_name or ""
 
-        if status in ("CRITICAL_ROLLBACK_FAILURE", "CRITICAL_STATE_CHECK_FAILURE"):
+            if status in ("CRITICAL_ROLLBACK_FAILURE", "CRITICAL_STATE_CHECK_FAILURE"):
+                if name:
+                    self.project_service.repair_blocked_projects.add(name)
+
+                self.project_service.repair_manager = None
+                self.project_service.repair_project_name = None
+
+                self.run_tests_button.setEnabled(False)
+                self.prepare_repair_button.setEnabled(False)
+                self.cancel_repair_button.setEnabled(False)
+                self.apply_repair_button.setEnabled(False)
+
+                self._projects_page.projects_status.setText(self.language_manager.get("repair.critical_status").format(name=name))
+
+                QMessageBox.critical(
+                    self,
+                    self.language_manager.get("repair.critical_title"),
+                    str(result) + "\n\n" + self.language_manager.get("repair.blocked_body"),
+                )
+                return
+
+            if status in ("REPAIRED", "ROLLED_BACK"):
+                self.project_service.repair_manager = None
+                self.project_service.repair_project_name = None
+            elif (
+                self.project_service.repair_manager is not None
+                and getattr(self.project_service.repair_manager, "pending", None) is None
+            ):
+                self.project_service.repair_manager = None
+                self.project_service.repair_project_name = None
+
+            pending = self.project_service.is_repair_pending()
+
+            self.prepare_repair_button.setEnabled(not pending)
+            self.cancel_repair_button.setEnabled(pending)
+            self.apply_repair_button.setEnabled(pending)
+            self.run_tests_button.setEnabled(not pending)
+
+            self._projects_page.projects_status.setText(self.language_manager.get("repair.result_status").format(status=status))
+
+            QMessageBox.information(
+                self,
+                self.language_manager.get("repair.result_title"),
+                str(result),
+            )
+
+    def _on_repair_apply_error(self, error):
+        with self._repair_lock:
+            name = self.project_service.repair_project_name
+
             if name:
                 self.project_service.repair_blocked_projects.add(name)
 
@@ -1245,61 +1319,13 @@ class MainWindow(QMainWindow):
             self.cancel_repair_button.setEnabled(False)
             self.apply_repair_button.setEnabled(False)
 
-            self._projects_page.projects_status.setText(self.language_manager.get("repair.critical_status").format(name=name))
+            self._projects_page.projects_status.setText(self.language_manager.get("repair.critical_status").format(name=name or ""))
 
             QMessageBox.critical(
                 self,
                 self.language_manager.get("repair.critical_title"),
-                str(result) + "\n\n" + self.language_manager.get("repair.blocked_body"),
+                str(error) + "\n\n" + self.language_manager.get("repair.blocked_body"),
             )
-            return
-
-        if status in ("REPAIRED", "ROLLED_BACK"):
-            self.project_service.repair_manager = None
-            self.project_service.repair_project_name = None
-        elif (
-            self.project_service.repair_manager is not None
-            and getattr(self.project_service.repair_manager, "pending", None) is None
-        ):
-            self.project_service.repair_manager = None
-            self.project_service.repair_project_name = None
-
-        pending = self.project_service.is_repair_pending()
-
-        self.prepare_repair_button.setEnabled(not pending)
-        self.cancel_repair_button.setEnabled(pending)
-        self.apply_repair_button.setEnabled(pending)
-        self.run_tests_button.setEnabled(not pending)
-
-        self._projects_page.projects_status.setText(self.language_manager.get("repair.result_status").format(status=status))
-
-        QMessageBox.information(
-            self,
-            self.language_manager.get("repair.result_title"),
-            str(result),
-        )
-
-    def _on_repair_apply_error(self, error):
-        name = self.project_service.repair_project_name
-
-        if name:
-            self.project_service.repair_blocked_projects.add(name)
-
-        self.project_service.repair_manager = None
-        self.project_service.repair_project_name = None
-
-        self.run_tests_button.setEnabled(False)
-        self.prepare_repair_button.setEnabled(False)
-        self.cancel_repair_button.setEnabled(False)
-        self.apply_repair_button.setEnabled(False)
-
-        self._projects_page.projects_status.setText(self.language_manager.get("repair.critical_status").format(name=name or ""))
-
-        QMessageBox.critical(
-            self,
-            self.language_manager.get("repair.critical_title"),
-            str(error) + "\n\n" + self.language_manager.get("repair.blocked_body"),
-        )
 
     def run_code_quality_check(self):
         selected = self._projects_page.projects_list.selectedItems()

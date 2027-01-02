@@ -155,7 +155,7 @@ class GitManager:
                 "error": "Git command timed out",
                 "status": "timeout",
             }
-        except Exception as error:
+        except (OSError, RuntimeError, PermissionError, subprocess.SubprocessError) as error:
             return {
                 "success": False,
                 "error": str(error),
@@ -220,7 +220,7 @@ class GitManager:
                 "error": "Git command timed out",
                 "status": "timeout",
             }
-        except Exception as error:
+        except (OSError, RuntimeError, PermissionError, subprocess.SubprocessError) as error:
             return {
                 "success": False,
                 "error": str(error),
@@ -320,7 +320,7 @@ class GitManager:
                 "total": len(commits),
             }
 
-        except Exception as error:
+        except (OSError, RuntimeError, PermissionError, subprocess.SubprocessError) as error:
             return {
                 "is_repo": True,
                 "commits": [],
@@ -349,7 +349,7 @@ class GitManager:
                 "has_diff": len(result.stdout.strip()) > 0,
             }
 
-        except Exception as error:
+        except (OSError, RuntimeError, PermissionError, subprocess.SubprocessError) as error:
             return {
                 "is_repo": True,
                 "diff": "",
@@ -379,7 +379,7 @@ class GitManager:
                 "has_diff": len(result.stdout.strip()) > 0,
             }
 
-        except Exception as error:
+        except (OSError, RuntimeError, PermissionError, subprocess.SubprocessError) as error:
             return {
                 "is_repo": True,
                 "diff": "",
@@ -444,7 +444,7 @@ class GitManager:
                 "error": "Git command timed out",
                 "status": "timeout",
             }
-        except Exception as error:
+        except (OSError, RuntimeError, PermissionError, subprocess.SubprocessError) as error:
             return {
                 "success": False,
                 "error": str(error),
@@ -489,7 +489,7 @@ class GitManager:
                 "tag": tag_name,
             }
 
-        except Exception as error:
+        except (OSError, RuntimeError, PermissionError, subprocess.SubprocessError) as error:
             return {
                 "success": False,
                 "error": str(error),
@@ -521,7 +521,7 @@ class GitManager:
                 "total": len(tags),
             }
 
-        except Exception as error:
+        except (OSError, RuntimeError, PermissionError, subprocess.SubprocessError) as error:
             return {
                 "is_repo": True,
                 "tags": [],

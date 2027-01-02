@@ -61,15 +61,17 @@ def on_hotkey_build(main_window) -> None:
 def add_notification(main_window, message: str, icon: str = "ℹ️", category: str = "general") -> None:
     """Add a notification message to the real notification system."""
     timestamp = datetime.now().strftime("%H:%M:%S")
-    main_window._notification_history.append({
-        "timestamp": timestamp,
-        "icon": icon,
-        "message": message,
-        "category": category,
-    })
-    main_window.notification_count += 1
+    with main_window._notification_lock:
+        main_window._notification_history.append({
+            "timestamp": timestamp,
+            "icon": icon,
+            "message": message,
+            "category": category,
+        })
+        main_window.notification_count += 1
+        show = main_window.notification_count > 0
 
-    if main_window.notification_count > 0:
+    if show:
         main_window.notifications_btn.setStyleSheet("""
             QPushButton#NotificationsBtn {
                 background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
@@ -126,9 +128,10 @@ def show_notifications_dialog(main_window) -> None:
 
 def _clear_notifications(main_window, dialog=None) -> None:
     """Clear all notifications."""
-    main_window._notification_history.clear()
-    main_window.notification_count = 0
-    main_window.notifications_btn.setStyleSheet("")
+    with main_window._notification_lock:
+        main_window._notification_history.clear()
+        main_window.notification_count = 0
+        main_window.notifications_btn.setStyleSheet("")
     if dialog is not None:
         dialog.close()
 
@@ -225,15 +228,16 @@ def close_event_handler(main_window, event) -> None:
         ("Ollama health check", "ollama_worker"),
     )
 
-    for label, attribute in workers:
-        worker = getattr(main_window, attribute, None)
-        if worker is None:
-            continue
-        try:
-            if worker.isRunning():
-                active_tasks.append(label)
-        except RuntimeError:
-            continue
+    with main_window._worker_lock:
+        for label, attribute in workers:
+            worker = getattr(main_window, attribute, None)
+            if worker is None:
+                continue
+            try:
+                if worker.isRunning():
+                    active_tasks.append(label)
+            except RuntimeError:
+                continue
 
     if active_tasks:
         dialog = QMessageBox(main_window)

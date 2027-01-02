@@ -68,7 +68,7 @@ class EXEBuilder:
 
             return result.returncode == 0, (result.stdout.strip() or result.stderr.strip())
 
-        except Exception as error:
+        except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
             return False, str(error)
 
     def resolve_python_runtime(self):
@@ -106,7 +106,7 @@ class EXEBuilder:
         for label, candidate in candidates:
             try:
                 candidate = candidate.expanduser().resolve()
-            except Exception as error:
+            except (OSError, RuntimeError) as error:
                 self.last_runtime_diagnostics.append(f"{label}: invalid path: {error}")
                 continue
 
@@ -205,10 +205,10 @@ class EXEBuilder:
             )
             if not ok:
                 raise ctypes.WinError(ctypes.get_last_error())
-        except Exception as primary_error:
+        except (OSError, RuntimeError, ctypes.ArgumentError, ValueError) as primary_error:
             try:
                 close_job(raw_handle)
-            except Exception as close_error:
+            except (OSError, RuntimeError) as close_error:
                 primary_error.add_note(f"Job HANDLE cleanup also failed: {close_error!r}")
             raise
 

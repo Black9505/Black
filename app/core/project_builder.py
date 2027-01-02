@@ -45,7 +45,7 @@ class ProjectBuilder:
         if GitManager is not None:
             try:
                 self.git_manager = GitManager(self.workspace_root)
-            except Exception as exc:
+            except (OSError, RuntimeError) as exc:
                 logger.debug("Git initialization failed for %s: %s", self.workspace_root, exc)
 
     def _validate_name(self, name):
@@ -114,7 +114,7 @@ class ProjectBuilder:
             try:
                 git_result = self.git_manager.init_repository(root)
                 result["git"] = git_result
-            except Exception as git_error:
+            except (OSError, RuntimeError) as git_error:
                 logger.warning("Git init failed for project '%s': %s", name, git_error)
                 result["git"] = {
                     "success": False,
@@ -132,7 +132,7 @@ class ProjectBuilder:
                     "path": str(profile._profile_path),
                     "created_at": profile.created_at,
                 }
-            except Exception as profile_error:
+            except (OSError, RuntimeError) as profile_error:
                 logger.warning("Failed to create project profile for '%s': %s", name, profile_error)
                 result["profile"] = {
                     "success": False,
@@ -261,7 +261,7 @@ class ProjectBuilder:
 
         try:
             return self.git_manager.commit_changes(project_path, message)
-        except Exception as error:
+        except (OSError, RuntimeError, PermissionError) as error:
             return {
                 "success": False,
                 "error": str(error),
@@ -286,7 +286,7 @@ class ProjectBuilder:
 
         try:
             return self.git_manager.get_status(project_path)
-        except Exception as error:
+        except (OSError, RuntimeError, PermissionError) as error:
             return {
                 "is_repo": True,
                 "has_changes": False,
@@ -312,7 +312,7 @@ class ProjectBuilder:
 
         try:
             return self.git_manager.get_log(project_path, max_count)
-        except Exception as error:
+        except (OSError, RuntimeError, PermissionError) as error:
             return {
                 "is_repo": True,
                 "commits": [],
@@ -338,7 +338,7 @@ class ProjectBuilder:
 
         try:
             return self.git_manager.get_diff(project_path, target)
-        except Exception as error:
+        except (OSError, RuntimeError, PermissionError) as error:
             return {
                 "is_repo": True,
                 "diff": "",
@@ -368,7 +368,7 @@ class ProjectBuilder:
 
         try:
             return self.git_manager.rollback_to_commit(project_path, commit_hash)
-        except Exception as error:
+        except (OSError, RuntimeError, PermissionError) as error:
             return {
                 "success": False,
                 "error": str(error),
