@@ -9,6 +9,23 @@ and this project adheres to semantic versioning.
 
 ### Added
 
+## [1.2.0] — 2027-01-02
+
+### Fixed
+- **Light theme text invisible** — proper light variants for all 4 styles (Glassmorphism, Monokai, Neon Cyber)
+  - `GLASSMORPHISM_LIGHT_STYLE` with dark text `#2d2b55`
+  - `MONOKAI_LIGHT_STYLE` with dark text `#2d2d28`
+  - `NEON_CYBER_LIGHT_STYLE` with dark text `#1a1a2e`
+- **Changelog not found** — fixed path resolution (`app_root` is project root, not `app/`)
+- **Quick Actions on all pages** — moved Run Tests/Build EXE/Commit buttons to Dashboard only
+- **Sidebar button overlap** — made sidebar scrollable to prevent overlap when window shrinks
+  - Wrapped sidebar content in `QScrollArea`
+  - Scrollbar appears only when content overflows
+
+### Packaging
+- PyInstaller build: ~48 MB standalone EXE
+- GitHub Release: https://github.com/Black9505/Black/releases/tag/v1.2.0
+
 ## [1.1.0] — 2027-01-02
 
 ### Added
