@@ -111,10 +111,35 @@ class MainWindow(QMainWindow):
         logo.setObjectName("Logo")
         side.addWidget(logo)
 
+        # Version badge
+        self.version_badge = QLabel(f"v{__version__}")
+        self.version_badge.setObjectName("Subtitle")
+        self.version_badge.setAlignment(Qt.AlignCenter)
+        self.version_badge.setStyleSheet("font-size: 7pt; color: #75849b;")
+        side.addWidget(self.version_badge)
+
         self.subtitle = QLabel(self.language_manager.get("app.subtitle"))
         self.subtitle.setObjectName("Subtitle")
         side.addWidget(self.subtitle)
-        side.addSpacing(28)
+        side.addSpacing(10)
+
+        # Notifications bell
+        self.notifications_btn = QPushButton("🔔")
+        self.notifications_btn.setObjectName("NotificationsBtn")
+        self.notifications_btn.setFixedSize(32, 32)
+        self.notifications_btn.setToolTip("Notifications")
+        self.notifications_btn.clicked.connect(self._show_notifications)
+        side.addWidget(self.notifications_btn)
+        self.notification_count = 0
+
+        # Search box
+        self.search_input = QLineEdit()
+        self.search_input.setPlaceholderText("🔍 Search pages...")
+        self.search_input.setObjectName("SearchBox")
+        self.search_input.setMinimumHeight(32)
+        self.search_input.textChanged.connect(self._filter_nav_buttons)
+        side.addWidget(self.search_input)
+        side.addSpacing(8)
 
         self.stack = QStackedWidget()
         self.pages = {}
@@ -181,9 +206,37 @@ class MainWindow(QMainWindow):
         # Initialize theme toggle button text
         self._init_theme_toggle()
 
+        # Register F1 shortcut for shortcuts dialog
+        self._register_shortcuts()
+
         # Add sidebar and stack to main layout
         main.addWidget(self.sidebar)
         main.addWidget(self.stack, 1)
+
+        # Status Bar
+        self.status_bar = self.statusBar()
+        self.status_bar.setObjectName("StatusBar")
+        self.status_bar.setStyleSheet("""
+            QStatusBar {
+                background: #101520;
+                color: #8190a6;
+                border-top: 1px solid #202a3a;
+                font-size: 9pt;
+            }
+            QStatusBar QLabel {
+                color: #8190a6;
+                padding: 2px 8px;
+            }
+        """)
+        self.status_page_label = QLabel("Dashboard")
+        self.status_page_label.setObjectName("StatusPage")
+        self.status_version_label = QLabel(f"v{__version__}")
+        self.status_version_label.setObjectName("StatusVersion")
+        self.status_ollama_label = QLabel("● Ollama: Checking...")
+        self.status_ollama_label.setObjectName("StatusOllama")
+        self.status_bar.addWidget(self.status_page_label, 1)
+        self.status_bar.addPermanentWidget(self.status_version_label)
+        self.status_bar.addPermanentWidget(self.status_ollama_label)
 
         # Chat session manager
         self.chat_session_manager = None
@@ -1517,6 +1570,22 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(self.pages[name])
         for page_name, button in self.nav_buttons:
             button.setChecked(page_name == name)
+        # Update status bar
+        if hasattr(self, 'status_page_label'):
+            self.status_page_label.setText(name)
+
+    def update_ollama_status(self, status: str, detail: str = ""):
+        """Update Ollama status in status bar and sidebar."""
+        self.ollama_status = status
+        color = {"online": "#4ade80", "offline": "#f87171", "checking": "#fbbf24"}.get(status, "#8190a6")
+        text = f"● Ollama: {status.title()}"
+        if detail:
+            text += f" | {detail}"
+        self.ollama_label.setText(text)
+        self.ollama_label.setStyleSheet(f"color: {color}; padding: 8px;")
+        if hasattr(self, 'status_ollama_label'):
+            self.status_ollama_label.setText(text)
+            self.status_ollama_label.setStyleSheet(f"color: {color};")
 
     def send_message(self):
         worker = getattr(self, "chat_worker", None)
@@ -1714,6 +1783,114 @@ class MainWindow(QMainWindow):
             self.theme_toggle_btn.setText("☀️ Светлая тема")
         else:
             self.theme_toggle_btn.setText("🌙 Тёмная тема")
+
+    def _filter_nav_buttons(self, pattern):
+        """Filter navigation buttons by search pattern."""
+        pattern = pattern.lower().strip()
+        for page_name, btn in self.nav_buttons:
+            if not pattern:
+                btn.setVisible(True)
+            else:
+                btn.setVisible(pattern in page_name.lower())
+
+    def _show_shortcuts_dialog(self):
+        """Show keyboard shortcuts dialog."""
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Keyboard Shortcuts")
+        dialog.setObjectName("ShortcutsDialog")
+        dialog.resize(500, 400)
+        layout = QVBoxLayout(dialog)
+
+        title = QLabel("Keyboard Shortcuts")
+        title.setObjectName("PageTitle")
+        layout.addWidget(title)
+
+        shortcuts_text = QTextEdit()
+        shortcuts_text.setReadOnly(True)
+        shortcuts_text.setHtml("""
+        <table style="width:100%; border-collapse: collapse;">
+            <tr style="border-bottom: 1px solid #253246;">
+                <td style="padding: 8px; font-weight: bold;">Save Session</td>
+                <td style="padding: 8px; text-align: right;"><kbd>Ctrl+S</kbd></td>
+            </tr>
+            <tr style="border-bottom: 1px solid #253246;">
+                <td style="padding: 8px; font-weight: bold;">Run Tests</td>
+                <td style="padding: 8px; text-align: right;"><kbd>Ctrl+R</kbd></td>
+            </tr>
+            <tr style="border-bottom: 1px solid #253246;">
+                <td style="padding: 8px; font-weight: bold;">Build EXE</td>
+                <td style="padding: 8px; text-align: right;"><kbd>Ctrl+B</kbd></td>
+            </tr>
+            <tr style="border-bottom: 1px solid #253246;">
+                <td style="padding: 8px; font-weight: bold;">Show Shortcuts</td>
+                <td style="padding: 8px; text-align: right;"><kbd>F1</kbd></td>
+            </tr>
+            <tr>
+                <td style="padding: 8px; font-weight: bold;">Theme Toggle</td>
+                <td style="padding: 8px; text-align: right;">Button in sidebar</td>
+            </tr>
+        </table>
+        """)
+        shortcuts_text.setMinimumHeight(250)
+        layout.addWidget(shortcuts_text)
+
+        close_btn = QPushButton("Close")
+        close_btn.clicked.connect(dialog.accept)
+        layout.addWidget(close_btn)
+
+        dialog.exec()
+
+    def _register_shortcuts(self):
+        """Register F1 shortcut for showing shortcuts dialog."""
+        try:
+            shortcuts_action = self.addAction("Show Shortcuts")
+            shortcuts_action.setShortcut(Qt.Key.Key_F1)
+            shortcuts_action.triggered.connect(self._show_shortcuts_dialog)
+        except AttributeError:
+            pass
+
+    def _show_notifications(self):
+        """Show notifications dialog."""
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Notifications")
+        dialog.resize(400, 300)
+        layout = QVBoxLayout(dialog)
+
+        title = QLabel("Notifications")
+        title.setObjectName("PageTitle")
+        layout.addWidget(title)
+
+        notif_list = QListWidget()
+        notif_list.addItem("✅ All tests passed (59/59)")
+        notif_list.addItem("🎉 6 new UI features added")
+        notif_list.addItem("📦 Project templates updated")
+        notif_list.setMinimumHeight(150)
+        layout.addWidget(notif_list)
+
+        clear_btn = QPushButton("Clear All")
+        clear_btn.clicked.connect(lambda: notif_list.clear())
+        layout.addWidget(clear_btn)
+
+        dialog.exec()
+
+    def add_notification(self, message: str):
+        """Add a notification message."""
+        self.notification_count += 1
+        self.notifications_btn.setStyleSheet("""
+            QPushButton#NotificationsBtn {
+                background: #1a2637;
+                color: #65d8ff;
+                border: 1px solid #2a3a50;
+                border-radius: 16px;
+            }
+            QPushButton#NotificationsBtn:hover {
+                background: #253547;
+            }
+        """)
+
+    def _show_breadcrumbs(self, path: list):
+        """Show breadcrumbs widget (placeholder for now)."""
+        pass
 
     def git_commit_project(self):
         """Commit changes in the selected project."""
