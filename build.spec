@@ -107,8 +107,6 @@ _HIDDEN_IMPORTS = [
     'asyncio',
     'json',
     'logging',
-    'logging.handlers',
-    'logging.config',
     'os',
     'sys',
     'pathlib',
