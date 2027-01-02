@@ -1,0 +1,59 @@
+# =============================================================================
+# BLACK AI DEV TEAM — Fixed Dependencies (requirements.txt)
+# =============================================================================
+# Generated on: 2025-01-15
+# Python version: >=3.12
+#
+# Install with: pip install -r requirements.txt
+#
+# This file contains pinned versions of all dependencies as resolved from
+# pyproject.toml. For development, also install optional dependencies:
+#   pip install -r requirements.txt -r requirements-dev.txt
+# =============================================================================
+
+# Core dependencies
+requests==2.34.2
+
+# PySide6 (Qt for Python) — pinned to 6.9.3 per pyproject.toml constraints
+PySide6==6.9.3
+PySide6_Addons==6.9.3
+PySide6_Essentials==6.9.3
+
+# Build dependencies
+pyinstaller==6.22.3
+
+# Development dependencies
+pytest==8.4.2
+pytest-cov==5.0.0
+pytest-qt==4.5.0
+flake8==7.5.0
+black==24.10.0
+isort==5.13.2
+
+# Transitive dependencies (pinned for reproducibility)
+altgraph==0.17.5
+certifi==2026.11.20
+charset-normalizer==3.5.3
+click==8.5.1
+colorama==0.4.6
+coverage==7.18.1
+idna==3.22
+iniconfig==2.3.1
+mccabe==0.7.0
+mypy_extensions==1.2.0
+packaging==26.4
+pathspec==1.1.1
+pefile==2024.8.26
+pillow==13.0.0
+platformdirs==4.16.0
+pluggy==1.7.0
+pycodestyle==2.15.0
+pyflakes==4.1.0
+Pygments==2.21.1
+pyinstaller-hooks-contrib==2026.11
+pytokens==0.4.1
+pywin32-ctypes==0.2.3
+setuptools==84.2.1
+shiboken6==6.9.3
+typing_extensions==4.16.0
+urllib3==2.8.1
