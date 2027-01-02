@@ -165,12 +165,22 @@ class MainWindow(QMainWindow):
 
         side.addStretch()
 
+        # Theme toggle button
+        self.theme_toggle_btn = QPushButton("🌙 Тёмная тема")
+        self.theme_toggle_btn.setObjectName("ThemeToggle")
+        self.theme_toggle_btn.setFixedHeight(36)
+        self.theme_toggle_btn.clicked.connect(self._toggle_theme)
+        side.addWidget(self.theme_toggle_btn)
+
         # Bottom label
         bottom_label = QLabel("DEVELOPMENT TEAM")
         bottom_label.setObjectName("Muted")
         bottom_label.setAlignment(Qt.AlignCenter)
         side.addWidget(bottom_label)
         self.dashboard_worker = None
+
+        # Initialize theme toggle button text
+        self._init_theme_toggle()
 
         # Add sidebar and stack to main layout
         main.addWidget(self.sidebar)
@@ -1675,6 +1685,28 @@ class MainWindow(QMainWindow):
             self.setStyleSheet(LIGHT_STYLE)
         else:
             self.setStyleSheet(STYLE)
+
+    def _toggle_theme(self):
+        """Toggle between dark and light theme."""
+        current = self.styleSheet()
+        if current == LIGHT_STYLE:
+            self.setStyleSheet(STYLE)
+            self.theme_toggle_btn.setText("☀️ Светлая тема")
+            from app.core.app_settings import set_theme
+            set_theme("dark")
+        else:
+            self.setStyleSheet(LIGHT_STYLE)
+            self.theme_toggle_btn.setText("🌙 Тёмная тема")
+            from app.core.app_settings import set_theme
+            set_theme("light")
+
+    def _init_theme_toggle(self):
+        """Initialize theme toggle button based on current style."""
+        current = self.styleSheet()
+        if current == LIGHT_STYLE:
+            self.theme_toggle_btn.setText("☀️ Светлая тема")
+        else:
+            self.theme_toggle_btn.setText("🌙 Тёмная тема")
 
     def git_commit_project(self):
         """Commit changes in the selected project."""
