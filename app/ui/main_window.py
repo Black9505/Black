@@ -145,6 +145,17 @@ class MainWindow(QMainWindow):
         self.pages = {}
         self.page_labels = {}
         self.nav_buttons = []
+
+        # Initialize project service (used by Projects page)
+        self.projects_root = APP_ROOT / "projects"
+        self.project_service = ProjectService(
+            projects_root=self.projects_root,
+            backups_dir=APP_ROOT / "data" / "backups",
+            language_manager=self.language_manager,
+        )
+        self.staged_project_files = {}
+        self._project_tags_cache: dict[str, list[str]] = {}
+
         self.exe_build_worker = None
         self.exe_build_button = None
         self.build_output_path = None
@@ -611,355 +622,34 @@ class MainWindow(QMainWindow):
             page_layout.addWidget(module_card)
             page_layout.addStretch()
 
-    def create_projects_page(self, layout):
-        self.projects_root = APP_ROOT / "projects"
-        self.project_service = ProjectService(
-            projects_root=self.projects_root,
-            backups_dir=APP_ROOT / "data" / "backups",
-            language_manager=self.language_manager,
-        )
-        self.staged_project_files = {}
-        self._project_tags_cache: dict[str, list[str]] = {}
-
-        self.projects_intro = QLabel(
-            self.language_manager.get("projects.intro", "Create projects, add source files and validate Python syntax.")
-        )
-        self.projects_intro.setObjectName("Muted")
-        layout.addWidget(self.projects_intro)
-
-        self.project_name_label = QLabel(self.language_manager.get("projects.name", "PROJECT NAME"))
-        layout.addWidget(self.project_name_label)
-        self.project_name_input = QLineEdit()
-        self.project_name_input.setPlaceholderText("Example: MY_NEW_APP")
-        layout.addWidget(self.project_name_input)
-
-        self.project_filename_label = QLabel(self.language_manager.get("projects.filename", "FILE NAME"))
-        layout.addWidget(self.project_filename_label)
-        self.project_file_input = QLineEdit("main.py")
-        self.project_file_input.setPlaceholderText("main.py")
-        layout.addWidget(self.project_file_input)
-
-        self.project_content_label = QLabel(self.language_manager.get("projects.content", "FILE CONTENT"))
-        layout.addWidget(self.project_content_label)
-        self.project_file_content = QTextEdit()
-        self.project_file_content.setPlaceholderText(
-            self.language_manager.get("projects.content_placeholder", "Write or paste the source code for this file...")
-        )
-        self.project_file_content.setMinimumHeight(150)
-        layout.addWidget(self.project_file_content)
-
-        staged_row = QHBoxLayout()
-        self.staged_files_label = QLabel(self.language_manager.get("projects.files_to_create", "FILES TO CREATE"))
-        staged_row.addWidget(self.staged_files_label)
-        staged_row.addStretch()
-
-        self.add_project_file_button = QPushButton(self.language_manager.get("projects.add_file", "ADD FILE"))
-        self.add_project_file_button.setObjectName("Action")
-        self.add_project_file_button.clicked.connect(self.add_project_file)
-        staged_row.addWidget(self.add_project_file_button)
-        layout.addLayout(staged_row)
-
-        self.staged_files_list = QListWidget()
-        self.staged_files_list.setMaximumHeight(100)
-        layout.addWidget(self.staged_files_list)
-
-        self.create_project_button = QPushButton(self.language_manager.get("projects.create", "CREATE PROJECT"))
-        self.create_project_button.setObjectName("Action")
-        self.create_project_button.clicked.connect(self.create_project_from_ui)
-        layout.addWidget(self.create_project_button)
-
-        self.existing_projects_label = QLabel(self.language_manager.get("projects.existing", "EXISTING PROJECTS"))
-        layout.addWidget(self.existing_projects_label)
-
-        projects_row = QHBoxLayout()
-
-        self.projects_list = QListWidget()
-        self.projects_list.setMinimumHeight(180)
-        self.projects_list.setMinimumWidth(250)
-        self.projects_list.itemSelectionChanged.connect(self.show_selected_project)
-        projects_row.addWidget(self.projects_list, 1)
-
-        self.project_details = QTextEdit()
-        self.project_details.setMinimumHeight(180)
-        self.project_details.setReadOnly(True)
-        self.project_details.setPlaceholderText(
-            self.language_manager.get("projects.select_project", "Select a project to inspect its files.")
-        )
-        projects_row.addWidget(self.project_details, 2)
-
-        layout.addLayout(projects_row, 1)
-
-        # Search input row
-        search_row = QHBoxLayout()
-        self.project_search_input = QLineEdit()
-        placeholder = self.language_manager.get("projects.search_placeholder", "ПОИСК ПРОЕКТОВ…")
-        self.project_search_input.setPlaceholderText(placeholder)
-        self.project_search_input.textChanged.connect(self._filter_projects)
-        search_row.addWidget(QLabel(self.language_manager.get("projects.search", "ПОИСК:")))
-        search_row.addWidget(self.project_search_input, 1)
-        layout.addLayout(search_row)
-
-        # Filter row: tags + tests
-        filter_row = QHBoxLayout()
-        self.project_tag_filter = QComboBox()
-        self.project_tag_filter.addItem(self.language_manager.get("projects.all_tags", "ВСЕ ТЕГИ"))
-        self.project_tag_filter.currentIndexChanged.connect(self._filter_projects)
-        filter_row.addWidget(QLabel(self.language_manager.get("projects.tag", "ТЕГ:")))
-        filter_row.addWidget(self.project_tag_filter, 1)
-
-        self.project_has_tests_filter = QCheckBox(self.language_manager.get("projects.has_tests", "ЕСТЬ ТЕСТЫ"))
-        self.project_has_tests_filter.stateChanged.connect(self._filter_projects)
-        filter_row.addWidget(self.project_has_tests_filter)
-        filter_row.addStretch()
-        layout.addLayout(filter_row)
-
-        actions = QHBoxLayout()
-
-        self.projects_refresh_button = QPushButton(self.language_manager.get("projects.refresh", "REFRESH"))
-        self.projects_refresh_button.clicked.connect(self.refresh_projects)
-
-        self.projects_validate_button = QPushButton(self.language_manager.get("projects.validate", "VALIDATE SELECTED"))
-        self.projects_validate_button.setObjectName("Action")
-        self.projects_validate_button.clicked.connect(self.validate_selected_project)
-
-        self.projects_quality_button = QPushButton(self.language_manager.get("projects.quality", "CODE QUALITY CHECK"))
-        self.projects_quality_button.setObjectName("Action")
-        self.projects_quality_button.clicked.connect(self.run_code_quality_check)
-
-        self.run_tests_button = QPushButton(self.language_manager.get("projects.run_tests", "RUN TESTS"))
-        self.run_tests_button.setObjectName("Action")
-        self.run_tests_button.clicked.connect(self.run_project_tests)
-
-        self.prepare_repair_button = QPushButton(self.language_manager.get("projects.prepare_repair", "PREPARE REPAIR"))
-        self.prepare_repair_button.setObjectName("Action")
-        self.prepare_repair_button.clicked.connect(self.prepare_project_repair)
-
-        self.cancel_repair_button = QPushButton(self.language_manager.get("projects.cancel_patch", "CANCEL PATCH"))
-        self.cancel_repair_button.setObjectName("Action")
-        self.cancel_repair_button.clicked.connect(self.cancel_project_repair)
-        self.cancel_repair_button.setEnabled(False)
-
-        self.apply_repair_button = QPushButton(self.language_manager.get("projects.apply_patch", "APPLY PATCH"))
-        self.apply_repair_button.setObjectName("Action")
-        self.apply_repair_button.clicked.connect(self.apply_project_repair)
-        self.apply_repair_button.setEnabled(False)
-
-        # Git actions
-        self.git_commit_button = QPushButton(self.language_manager.get("projects.git_commit", "GIT COMMIT"))
-        self.git_commit_button.setObjectName("Action")
-        self.git_commit_button.clicked.connect(self.git_commit_project)
-        self.git_commit_button.setEnabled(False)
-
-        self.git_status_button = QPushButton(self.language_manager.get("projects.git_status", "GIT STATUS"))
-        self.git_status_button.setObjectName("Action")
-        self.git_status_button.clicked.connect(self.git_status_project)
-        self.git_status_button.setEnabled(False)
-
-        self.git_log_button = QPushButton(self.language_manager.get("projects.git_log", "GIT LOG"))
-        self.git_log_button.setObjectName("Action")
-        self.git_log_button.clicked.connect(self.git_log_project)
-        self.git_log_button.setEnabled(False)
-
-        self.git_diff_button = QPushButton(self.language_manager.get("projects.git_diff", "GIT DIFF"))
-        self.git_diff_button.setObjectName("Action")
-        self.git_diff_button.clicked.connect(self.git_diff_project)
-        self.git_diff_button.setEnabled(False)
-
-        self.git_rollback_button = QPushButton(self.language_manager.get("projects.git_rollback", "GIT ROLLBACK"))
-        self.git_rollback_button.setObjectName("Action")
-        self.git_rollback_button.clicked.connect(self.git_rollback_project)
-        self.git_rollback_button.setEnabled(False)
-
-        # Coverage & Quality actions
-        self.coverage_button = QPushButton("COVERAGE ANALYSIS")
-        self.coverage_button.setObjectName("Action")
-        self.coverage_button.clicked.connect(self.run_coverage_analysis)
-        self.coverage_button.setEnabled(False)
-
-        self.quality_report_button = QPushButton("QUALITY REPORT")
-        self.quality_report_button.setObjectName("Action")
-        self.quality_report_button.clicked.connect(self.generate_quality_report)
-        self.quality_report_button.setEnabled(False)
-
-        actions.addWidget(self.projects_refresh_button)
-        actions.addWidget(self.projects_validate_button)
-        actions.addWidget(self.projects_quality_button)
-        actions.addWidget(self.run_tests_button)
-        actions.addWidget(self.prepare_repair_button)
-        actions.addWidget(self.cancel_repair_button)
-        actions.addWidget(self.apply_repair_button)
-        actions.addWidget(self.git_commit_button)
-        actions.addWidget(self.git_status_button)
-        actions.addWidget(self.git_log_button)
-        actions.addWidget(self.git_diff_button)
-        actions.addWidget(self.git_rollback_button)
-        actions.addWidget(self.coverage_button)
-        actions.addWidget(self.quality_report_button)
-        layout.addLayout(actions)
-
-        self.projects_status = QLabel("Ready.")
-        self.projects_status.setObjectName("Muted")
-        layout.addWidget(self.projects_status)
-
-        self.refresh_projects()
-
-    def add_project_file(self):
-        filename = self.project_file_input.text().strip()
-        content = self.project_file_content.toPlainText()
-
-        if not filename:
-            QMessageBox.warning(
-                self,
-                self.language_manager.get("projects.missing_filename_title"),
-                self.language_manager.get("projects.missing_filename_body"),
-            )
-            return
-
-        if not content.strip():
-            QMessageBox.warning(
-                self,
-                self.language_manager.get("projects.empty_file_title"),
-                self.language_manager.get("projects.empty_file_body"),
-            )
-            return
-
-        if filename in self.staged_project_files:
-            QMessageBox.warning(
-                self,
-                self.language_manager.get("projects.duplicate_title"),
-                self.language_manager.get("projects.duplicate_body"),
-            )
-            return
-
-        self.staged_project_files[filename] = content
-        self.staged_files_list.addItem(filename)
-        self.project_file_input.clear()
-        self.project_file_content.clear()
-        self.projects_status.setText(f"Staged files: {len(self.staged_project_files)}")
-
-    def create_project_from_ui(self):
-        name = self.project_name_input.text().strip()
-
-        if not name:
-            QMessageBox.warning(
-                self,
-                self.language_manager.get("projects.missing_name_title"),
-                self.language_manager.get("projects.missing_name_body"),
-            )
-            return
-
-        if not self.staged_project_files:
-            QMessageBox.warning(
-                self,
-                self.language_manager.get("projects.no_files_title"),
-                self.language_manager.get("projects.no_files_body"),
-            )
-            return
-
-        try:
-            result = self.project_service.create_project(name, dict(self.staged_project_files))
-
-            if not result.get("success"):
-                QMessageBox.warning(self, self.language_manager.get("projects.creation_failed"), str(result))
-                return
-
-            QMessageBox.information(
-                self,
-                self.language_manager.get("projects.created_title"),
-                self.language_manager.get("projects.created_body").format(name=name, path=result.get("path")),
-            )
-
-            self.staged_project_files.clear()
-            self.staged_files_list.clear()
-            self.project_name_input.clear()
-            self.refresh_projects()
-            self.projects_status.setText(self.language_manager.get("projects.created_status").format(name=name))
-
-        except Exception as error:
-            QMessageBox.critical(self, self.language_manager.get("projects.creation_error"), str(error))
-
-    def _get_selected_project_name(self) -> str | None:
-        """Safely get the selected project name from the projects list."""
-        selected = self.projects_list.selectedItems()
-        if not selected:
-            return None
-        return selected[0].text()
-
-    def _refresh_repair_controls(self):
-        selected_name = self._get_selected_project_name()
-
-        repair_worker = getattr(self, "repair_worker", None)
-        if repair_worker is not None and repair_worker.isRunning():
-            self.run_tests_button.setEnabled(False)
-            self.prepare_repair_button.setEnabled(False)
-            self.cancel_repair_button.setEnabled(False)
-            self.apply_repair_button.setEnabled(False)
-            self.git_commit_button.setEnabled(False)
-            self.git_status_button.setEnabled(False)
-            self.git_log_button.setEnabled(False)
-            self.git_diff_button.setEnabled(False)
-            self.git_rollback_button.setEnabled(False)
-            self.coverage_button.setEnabled(False)
-            self.quality_report_button.setEnabled(False)
-            return
-
-        pending = self.repair_manager is not None and getattr(self.repair_manager, "pending", None) is not None
-        if pending:
-            self.run_tests_button.setEnabled(False)
-            self.prepare_repair_button.setEnabled(False)
-            self.cancel_repair_button.setEnabled(True)
-            self.apply_repair_button.setEnabled(True)
-            self.git_commit_button.setEnabled(False)
-            self.git_status_button.setEnabled(False)
-            self.git_log_button.setEnabled(False)
-            self.git_diff_button.setEnabled(False)
-            self.git_rollback_button.setEnabled(False)
-            self.coverage_button.setEnabled(False)
-            self.quality_report_button.setEnabled(False)
-            return
-
-        test_worker = getattr(self, "test_worker", None)
-        test_running = test_worker is not None and test_worker.isRunning()
-        blocked = selected_name is None or selected_name in self.repair_blocked_projects
-        available = not blocked and not test_running
-
-        self.run_tests_button.setEnabled(available)
-        self.prepare_repair_button.setEnabled(available)
-        self.cancel_repair_button.setEnabled(False)
-        self.apply_repair_button.setEnabled(False)
-
-        # Enable Git controls when a project is selected
-        self.git_commit_button.setEnabled(available)
-        self.git_status_button.setEnabled(available)
-        self.git_log_button.setEnabled(available)
-        self.git_diff_button.setEnabled(available)
-        self.git_rollback_button.setEnabled(available)
-
-        # Enable Coverage controls when a project is selected
-        self.coverage_button.setEnabled(available)
-        self.quality_report_button.setEnabled(available)
-
     def show_selected_project(self):
         self._refresh_repair_controls()
         name = self._get_selected_project_name()
-        self.project_details.setPlainText(self.project_service.show_project_details(name))
+        if self._projects_page is not None:
+            self._projects_page.project_details.setPlainText(
+                self.project_service.show_project_details(name)
+            )
 
     def refresh_projects(self):
         """Refresh the projects list from disk."""
         try:
             projects = self.project_service.refresh_projects()
-            self.projects_list.clear()
+            if self._projects_page is not None:
+                self._projects_page.projects_list.clear()
 
-            for folder in projects:
-                self.projects_list.addItem(folder)
+                for folder in projects:
+                    self._projects_page.projects_list.addItem(folder)
 
-            # Populate tag filter from project profiles
-            self._populate_tags(projects)
+                # Populate tag filter from project profiles
+                self._populate_tags(projects)
 
-            self.projects_status.setText(self.language_manager.get("projects.found_count").format(count=len(projects)))
+                self._projects_page.projects_status.setText(
+                    self.language_manager.get("projects.found_count").format(count=len(projects))
+                )
         except (OSError, RuntimeError, PermissionError) as error:
-            self.projects_list.clear()
-            self.projects_status.setText("Unable to read projects: " + str(error))
+            if self._projects_page is not None:
+                self._projects_page.projects_list.clear()
+                self._projects_page.projects_status.setText("Unable to read projects: " + str(error))
 
     def _populate_tags(self, project_names: list[str]) -> None:
         """Populate the tag filter dropdown from project profiles and cache tags."""
@@ -977,23 +667,31 @@ class MainWindow(QMainWindow):
             except Exception:
                 self._project_tags_cache[name] = []
 
-        current = self.project_tag_filter.currentText()
-        self.project_tag_filter.clear()
-        self.project_tag_filter.addItem(self.language_manager.get("projects.all_tags", "ВСЕ ТЕГИ"))
+        if self._projects_page is None:
+            return
+
+        current = self._projects_page.project_tag_filter.currentText()
+        self._projects_page.project_tag_filter.clear()
+        self._projects_page.project_tag_filter.addItem(
+            self.language_manager.get("projects.all_tags", "ВСЕ ТЕГИ")
+        )
         for tag in sorted(all_tags):
-            self.project_tag_filter.addItem(tag)
-        idx = self.project_tag_filter.findText(current)
+            self._projects_page.project_tag_filter.addItem(tag)
+        idx = self._projects_page.project_tag_filter.findText(current)
         if idx >= 0:
-            self.project_tag_filter.setCurrentIndex(idx)
+            self._projects_page.project_tag_filter.setCurrentIndex(idx)
 
     def _filter_projects(self) -> None:
         """Filter the projects list by name, tags, and test presence."""
-        search_text = self.project_search_input.text().strip().lower()
-        selected_tag = self.project_tag_filter.currentText()
+        if self._projects_page is None:
+            return
+
+        search_text = self._projects_page.project_search_input.text().strip().lower()
+        selected_tag = self._projects_page.project_tag_filter.currentText()
         all_tags_label = self.language_manager.get("projects.all_tags", "ВСЕ ТЕГИ")
         if selected_tag == all_tags_label:
             selected_tag = ""
-        has_tests_only = self.project_has_tests_filter.isChecked()
+        has_tests_only = self._projects_page.project_has_tests_filter.isChecked()
 
         # Save current selection
         selected_name = self._get_selected_project_name()
@@ -1004,7 +702,42 @@ class MainWindow(QMainWindow):
         except Exception:
             return
 
-        self.projects_list.clear()
+        self._projects_page.projects_list.clear()
+        filtered: list[str] = []
+
+        for name in all_projects:
+            # Name filter
+            if search_text and search_text not in name.lower():
+                continue
+
+            # Tag filter (use cache)
+            if selected_tag:
+                project_tags = self._project_tags_cache.get(name, [])
+                if selected_tag not in project_tags:
+                    continue
+
+    def _filter_projects(self) -> None:
+        """Filter the projects list by name, tags, and test presence."""
+        if self._projects_page is None:
+            return
+
+        search_text = self._projects_page.project_search_input.text().strip().lower()
+        selected_tag = self._projects_page.project_tag_filter.currentText()
+        all_tags_label = self.language_manager.get("projects.all_tags", "ВСЕ ТЕГИ")
+        if selected_tag == all_tags_label:
+            selected_tag = ""
+        has_tests_only = self._projects_page.project_has_tests_filter.isChecked()
+
+        # Save current selection
+        selected_name = self._get_selected_project_name()
+
+        # Re-populate from full list
+        try:
+            all_projects = self.project_service.refresh_projects()
+        except Exception:
+            return
+
+        self._projects_page.projects_list.clear()
         filtered: list[str] = []
 
         for name in all_projects:
@@ -1035,15 +768,24 @@ class MainWindow(QMainWindow):
                     continue
 
             filtered.append(name)
-            self.projects_list.addItem(name)
+            self._projects_page.projects_list.addItem(name)
 
         # Restore selection if still visible
         if selected_name and selected_name in filtered:
-            self.projects_list.setCurrentRow(filtered.index(selected_name))
+            self._projects_page.projects_list.setCurrentRow(filtered.index(selected_name))
 
-        self.projects_status.setText(
+        self._projects_page.projects_status.setText(
             self.language_manager.get("projects.filtered_count").format(count=len(filtered), total=len(all_projects))
         )
+
+    def _get_selected_project_name(self) -> str | None:
+        """Safely get the selected project name from the projects list."""
+        if self._projects_page is None:
+            return None
+        selected = self._projects_page.projects_list.selectedItems()
+        if not selected:
+            return None
+        return selected[0].text()
 
     def run_project_tests(self):
         name = self._get_selected_project_name()
