@@ -306,10 +306,14 @@ class MainWindow(QMainWindow):
             "3D Lab": "Инструменты 3D-моделирования.",
             "Build Center": "Сборка Windows EXE и установщиков.",
             "File Manager": "Файлы, папки и рабочие пространства.",
+            "Terminal": "Консоль для выполнения команд.",
+            "Templates": "Шаблоны проектов для быстрого старта.",
+            "Environments": "Управление виртуальными окружениями.",
+            "Dependency Scanner": "Проверка уязвимостей зависимостей.",
+            "Git Branches": "Управление ветками Git.",
             "Diagnostics": "Проверка Python, Ollama, GPU и окружения.",
             "Settings": "Настройки приложения и локальных моделей.",
             "Changelog": "История изменений и обновлений.",
-            "Logs": "Журнал событий и работы агентов.",
         }
 
         self.module_placeholder_labels = []
@@ -378,7 +382,6 @@ class MainWindow(QMainWindow):
                 continue
 
             if name == "Changelog":
-                if name == "File Manager":
                 from .pages.changelog_page import ChangelogPage
 
                 changelog_widget = QWidget()
@@ -387,6 +390,69 @@ class MainWindow(QMainWindow):
                     parent=changelog_widget,
                     language_manager=self.language_manager,
                     app_root=APP_ROOT,
+                )
+                continue
+
+            if name == "File Manager":
+                from .pages.file_explorer_page import FileExplorerPage
+
+                fm_widget = QWidget()
+                page_layout.addWidget(fm_widget, 1)
+                self._file_manager_page = FileExplorerPage(
+                    parent=fm_widget,
+                    language_manager=self.language_manager,
+                    project_service=self.project_service,
+                )
+                continue
+
+            if name == "Terminal":
+                from .pages.terminal_panel_page import TerminalPanel
+
+                term_widget = QWidget()
+                page_layout.addWidget(term_widget, 1)
+                self._terminal_page = TerminalPanel(
+                    parent=term_widget,
+                    working_dir=str(APP_ROOT),
+                )
+                continue
+
+            if name == "Templates":
+                from .pages.template_library_page import TemplateLibrary
+
+                tmpl_widget = QWidget()
+                page_layout.addWidget(tmpl_widget, 1)
+                self._template_page = TemplateLibrary(
+                    parent=tmpl_widget,
+                )
+                continue
+
+            if name == "Environments":
+                from .pages.environment_manager_page import EnvironmentManager
+
+                env_widget = QWidget()
+                page_layout.addWidget(env_widget, 1)
+                self._env_manager_page = EnvironmentManager(
+                    parent=env_widget,
+                )
+                continue
+
+            if name == "Dependency Scanner":
+                from .pages.dependency_scanner_page import DependencyScanner
+
+                dep_widget = QWidget()
+                page_layout.addWidget(dep_widget, 1)
+                self._dep_scanner_page = DependencyScanner(
+                    parent=dep_widget,
+                )
+                continue
+
+            if name == "Git Branches":
+                from .pages.git_branch_manager_page import GitBranchManager
+
+                git_widget = QWidget()
+                page_layout.addWidget(git_widget, 1)
+                self._git_branch_page = GitBranchManager(
+                    parent=git_widget,
                 )
                 continue
 
