@@ -23,6 +23,12 @@ and this project adheres to semantic versioning.
   - Scrollbar appears only when content overflows
 
 ### Packaging
+- **PyInstaller hidden imports** — added ALL 70+ modules to `build.spec`
+  - 50 modules from `app.core/`
+  - 15 pages from `app.ui.pages/`
+  - 8 workers from `app.worker/`
+  - Multiple Python encodings (cp1251, gbk, cp866, koi8_r, etc.)
+  - Fixes: `ModuleNotFoundError: No module named 'app.core.language_manager'` on other PCs
 - PyInstaller build: ~48 MB standalone EXE
 - GitHub Release: https://github.com/Black9505/Black/releases/tag/v1.2.0
 
