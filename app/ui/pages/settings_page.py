@@ -10,7 +10,7 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 from app.core.app_settings import get_style, get_theme, get_ui_language, set_style, set_theme, set_ui_language
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QComboBox, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QMessageBox, QPushButton, QVBoxLayout, QWidget)
 from PySide6.QtWidgets import QCheckBox as QCheckBoxWidget
@@ -37,6 +37,7 @@ class SettingsPage(QWidget):
         self._load_saved_language()
         self._load_saved_theme()
         self._load_saved_style()
+        self._load_update_state()
         self._load_model_profiles()
 
     def _load_model_profiles(self):
@@ -240,6 +241,169 @@ class SettingsPage(QWidget):
         backup_layout.addWidget(self.backup_status)
 
         layout.addWidget(backup_group)
+
+        # --- Updates section ---
+        updates_group = QGroupBox("Обновления")
+        updates_layout = QVBoxLayout(updates_group)
+
+        self.updates_current_version = QLabel()
+        self.updates_current_version.setObjectName("Muted")
+        updates_layout.addWidget(self.updates_current_version)
+
+        self.updates_status = QLabel("")
+        self.updates_status.setObjectName("Muted")
+        updates_layout.addWidget(self.updates_status)
+
+        updates_buttons = QHBoxLayout()
+        self.check_updates_button = QPushButton("🔄 Проверить обновления")
+        self.check_updates_button.setObjectName("Action")
+        self.check_updates_button.clicked.connect(self._check_for_updates)
+        updates_buttons.addWidget(self.check_updates_button)
+
+        self.download_update_button = QPushButton("⬇️ Скачать обновление")
+        self.download_update_button.setObjectName("Action")
+        self.download_update_button.clicked.connect(self._download_update)
+        self.download_update_button.setEnabled(False)
+        updates_buttons.addWidget(self.download_update_button)
+
+        updates_layout.addLayout(updates_buttons)
+
+        # Auto-update toggle
+        self.auto_update_checkbox = QCheckBoxWidget("🔄 Автопроверка обновлений при запуске")
+        self.auto_update_checkbox.setObjectName("Action")
+        self.auto_update_checkbox.stateChanged.connect(self._on_auto_update_changed)
+        updates_layout.addWidget(self.auto_update_checkbox)
+
+        # Download progress
+        self.update_progress_label = QLabel("")
+        self.update_progress_label.setObjectName("Muted")
+        self.update_progress_label.setVisible(False)
+        updates_layout.addWidget(self.update_progress_label)
+
+        layout.addWidget(updates_group)
+
+    def _check_for_updates(self) -> None:
+        """Check for updates from GitHub."""
+        from app.core.updater import check_for_updates, UpdateInfo
+
+        self.check_updates_button.setEnabled(False)
+        self.check_updates_button.setText("⏳ Проверка...")
+        self.updates_status.setText("Проверка обновлений на GitHub...")
+
+        try:
+            update = check_for_updates()
+            if update and update.is_available:
+                self._show_update_available(update)
+            elif update:
+                self.updates_status.setText(f"Установлена последняя версия {update.version}")
+            else:
+                self.updates_status.setText("Не удалось проверить обновления")
+        except Exception as error:
+            self.updates_status.setText(f"Ошибка: {error}")
+        finally:
+            self.check_updates_button.setEnabled(True)
+            self.check_updates_button.setText("🔄 Проверить обновления")
+
+    def _show_update_available(self, update: UpdateInfo) -> None:
+        """Show dialog with update information."""
+        from PySide6.QtWidgets import QDialog, QTextEdit
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"Доступно обновление {update.version}")
+        dialog.resize(500, 400)
+        layout = QVBoxLayout(dialog)
+
+        title = QLabel(f"🎉 Доступна новая версия: {update.version}")
+        title.setStyleSheet("font-size: 14pt; font-weight: 700; color: #4a8c00;")
+        layout.addWidget(title)
+
+        body = QTextEdit()
+        body.setReadOnly(True)
+        body.setMarkdown(update.body)
+        body.setMaximumHeight(200)
+        layout.addWidget(body)
+
+        buttons = QHBoxLayout()
+        install_btn = QPushButton("⬇️ Скачать и установить")
+        install_btn.setObjectName("Action")
+        install_btn.clicked.connect(lambda: self._start_download(update, dialog))
+        buttons.addWidget(install_btn)
+
+        dismiss_btn = QPushButton("Позже")
+        dismiss_btn.clicked.connect(dialog.accept)
+        buttons.addWidget(dismiss_btn)
+        layout.addLayout(buttons)
+
+        dialog.exec()
+
+    def _start_download(self, update: UpdateInfo, dialog) -> None:
+        """Start downloading update."""
+        dialog.accept()
+        self.download_update_button.setEnabled(False)
+        self.update_progress_label.setVisible(True)
+        self.update_progress_label.setText("Загрузка...")
+
+        try:
+            from app.core.updater import download_update
+
+            def on_progress(downloaded: int, total: int) -> None:
+                percent = int(downloaded * 100 / total)
+                size_mb = downloaded / 1024 / 1024
+                total_mb = total / 1024 / 1024
+                self.update_progress_label.setText(
+                    f"Загрузка: {percent}% ({size_mb:.1f}/{total_mb:.1f} МБ)"
+                )
+
+            download_path = download_update(update, progress_callback=on_progress)
+            if download_path:
+                self.update_progress_label.setText(f"✅ Загружено: {download_path.name}")
+                self._install_update(download_path)
+            else:
+                self.update_progress_label.setText("❌ Ошибка загрузки")
+        except Exception as error:
+            self.update_progress_label.setText(f"❌ Ошибка: {error}")
+
+    def _download_update(self) -> None:
+        """Trigger download of latest update."""
+        from app.core.updater import check_for_updates
+
+        update = check_for_updates()
+        if update and update.is_available:
+            self._start_download(update, None)
+        else:
+            self.updates_status.setText("Нет доступных обновлений")
+
+    def _install_update(self, exe_path: Path) -> None:
+        """Install the downloaded update."""
+        from app.core.updater import install_update
+
+        if install_update(exe_path):
+            self.update_progress_label.setText(
+                "✅ Обновление установлено! Приложение перезапустится..."
+            )
+            # Close after short delay
+            QTimer.singleShot(3000, self.close)
+        else:
+            self.update_progress_label.setText(
+                f"⚠️ Скопируйте вручную:\n{exe_path}"
+            )
+
+    def _on_auto_update_changed(self, state: int) -> None:
+        """Handle auto-update toggle change."""
+        from app.core.updater import set_auto_check
+
+        set_auto_check(state == Qt.CheckState.Checked.value)
+
+    def _load_update_state(self) -> None:
+        """Load current update state."""
+        from app.core.app_settings import get_setting
+        from app.core.updater import CURRENT_VERSION
+
+        self.updates_current_version.setText(f"Текущая версия: v{CURRENT_VERSION}")
+
+        # Load auto-update setting
+        auto_check = get_setting("app.auto_check_updates", True)
+        self.auto_update_checkbox.setChecked(auto_check)
 
     def _filter_file_list(self, text: str) -> None:
         """Filter the file list based on search text."""

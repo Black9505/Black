@@ -273,6 +273,9 @@ class MainWindow(QMainWindow):
         self.status_bar.addPermanentWidget(self.status_version_label)
         self.status_bar.addPermanentWidget(self.status_ollama_label)
 
+        # Check for updates on startup
+        self._check_updates_on_startup()
+
         # Chat session manager
         self.chat_session_manager = None
         self._init_chat_session_manager()
@@ -1779,6 +1782,72 @@ class MainWindow(QMainWindow):
             self.theme_toggle_btn.setText("☀️ Светлая тема")
         else:
             self.theme_toggle_btn.setText("🌙 Тёмная тема")
+
+    def _check_updates_on_startup(self):
+        """Check for updates on startup (if auto-check is enabled)."""
+        from app.core.app_settings import get_setting
+        from app.core.updater import check_for_updates, set_auto_check
+
+        auto_check = get_setting("app.auto_check_updates", True)
+        if not auto_check:
+            return
+
+        try:
+            update = check_for_updates(timeout=5)
+            if update and update.is_available:
+                self._show_update_dialog(update)
+        except Exception:
+            pass  # Silent fail on startup
+
+    def _show_update_dialog(self, update):
+        """Show update available dialog."""
+        from PySide6.QtWidgets import QDialog, QTextEdit
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"Доступно обновление {update.version}")
+        dialog.resize(550, 450)
+        layout = QVBoxLayout(dialog)
+
+        title = QLabel(f"🎉 Доступна новая версия: v{update.version}")
+        title.setStyleSheet("font-size: 16pt; font-weight: 700; color: #4a8c00;")
+        layout.addWidget(title)
+
+        subtitle = QLabel(update.title)
+        subtitle.setObjectName("Muted")
+        layout.addWidget(subtitle)
+
+        body = QTextEdit()
+        body.setReadOnly(True)
+        body.setMarkdown(update.body)
+        body.setMaximumHeight(250)
+        layout.addWidget(body)
+
+        buttons = QHBoxLayout()
+        install_btn = QPushButton("⬇️ Скачать и установить")
+        install_btn.setObjectName("Action")
+        install_btn.clicked.connect(lambda: self._start_update_download(update, dialog))
+        buttons.addWidget(install_btn)
+
+        dismiss_btn = QPushButton("Позже")
+        dismiss_btn.clicked.connect(dialog.accept)
+        buttons.addWidget(dismiss_btn)
+        layout.addLayout(buttons)
+
+        dialog.exec()
+
+    def _start_update_download(self, update, dialog):
+        """Start downloading and installing update."""
+        dialog.accept()
+
+        QMessageBox.information(
+            self,
+            "Загрузка обновления",
+            f"Скачивание v{update.version}...\n\n"
+            f"Откроется страница загрузки.\n"
+            f"После скачивания запустите установщик.",
+        )
+        from PySide6.QtGui import QDesktopServices
+        QDesktopServices.openUrl(QUrl(update.download_url))
 
     def _init_backup_service(self):
         """Initialize ProjectBackupService if not already done."""
