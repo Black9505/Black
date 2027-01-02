@@ -31,6 +31,7 @@ and this project adheres to semantic versioning.
   - Removed conditional — window now shows in both Python and EXE modes
 - **EXE crashes with `ModuleNotFoundError: logging.handlers`** — PyInstaller didn't include stdlib module
   - Safe import with fallback handler in `logging_config.py`
+  - **Removed `logging.handlers` from PyInstaller `excludes` list** (was conflicting with `hiddenimports`)
 - **EXE window opens and immediately closes** — translations not included in PyInstaller build
   - Added `app/data/translations` to `datas` in `build.spec`
 - **EXE window opens but UI not ready** — update check blocked UI for 5 seconds on startup
