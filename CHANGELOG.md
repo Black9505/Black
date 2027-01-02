@@ -7,6 +7,15 @@ and this project adheres to semantic versioning.
 
 ## [Unreleased]
 
+### Changed
+- **GUI redesign** — modern dark theme based on user screenshots
+  - Background: `#0a0e1a` (dark blue)
+  - Sidebar: `#111827` with subtle border `#1e293b`
+  - Cards: `#1e293b` with border `#334155`
+  - Buttons: blue gradient `#2563eb → #3b82f6`
+  - Rounded corners: 10-12px
+  - Clean modern look
+
 ## [1.4.0] — 2027-01-02
 
 ### Fixed
