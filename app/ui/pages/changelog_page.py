@@ -50,15 +50,16 @@ class ChangelogPage(QWidget):
 
         # Try multiple possible locations for CHANGELOG.md
         possible_paths = [
-            # Relative to project root
-            Path(__file__).resolve().parents[2] / "CHANGELOG.md",
-            # Relative to app root
-            Path(__file__).resolve().parent.parent.parent / "CHANGELOG.md",
-            # If app_root is provided, try its parent
+            # Direct path from app_root (which is the project root)
         ]
 
         if self.app_root:
-            possible_paths.insert(0, Path(self.app_root).parent / "CHANGELOG.md")
+            # app_root IS the project root (APP_ROOT), not app/ directory
+            possible_paths.append(Path(self.app_root) / "CHANGELOG.md")
+
+        # Fallback: relative to this file
+        possible_paths.append(Path(__file__).resolve().parents[2] / "CHANGELOG.md")
+        possible_paths.append(Path(__file__).resolve().parent.parent.parent / "CHANGELOG.md")
 
         for path in possible_paths:
             if path.exists():
@@ -77,8 +78,10 @@ class ChangelogPage(QWidget):
             self.changelog_text.setMarkdown(
                 "# CHANGELOG.md\n\n"
                 "**File not found.**\n\n"
-                "Expected location: `D:\\\\BLACK_AI_DEV_TEAM_AGENT\\\\CHANGELOG.md`\n\n"
-                "Please ensure the file exists at the project root."
+                "Searched locations:\n"
+                f"- `{Path(self.app_root or '/unknown') / 'CHANGELOG.md'}`\n"
+                f"- `{Path(__file__).resolve().parents[2] / 'CHANGELOG.md'}`\n"
+                f"- `{Path(__file__).resolve().parent.parent.parent / 'CHANGELOG.md'}`"
             )
 
     def _get_russian_translation(self) -> str:
