@@ -1726,8 +1726,13 @@ class MainWindow(QMainWindow):
         from app.core.app_settings import get_style
 
         style_name = get_style()
-        style_map = THEMES.get(theme, {}).get(style_name, STYLE)
+        theme_map = THEMES.get(theme, {})
+        # If saved style not in current themes, fall back to default
+        if style_name not in theme_map:
+            style_name = "default"
+        style_map = theme_map.get(style_name, theme_map.get("default", STYLE))
         self.setStyleSheet(style_map)
+        self._current_theme = theme
 
     def _toggle_theme(self):
         """Toggle between dark and light theme."""

@@ -192,7 +192,7 @@ QPushButton#ThemeToggle:hover {
 
 __all__ = ["DARK_STYLE", "LIGHT_STYLE", "STYLE", "THEMES", "STYLES"]
 
-# Default style (dark theme, original)
+# Default style (dark theme, current)
 STYLE = DARK_STYLE
 
 # Theme → style mapping
@@ -206,4 +206,4 @@ THEMES = {
 }
 
 # Available style keys
-STYLES = list(THEMES["dark"].keys())
+STYLES = ["default"]
