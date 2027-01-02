@@ -137,6 +137,20 @@ _HIDDEN_IMPORTS = [
     'encodings.koi8_r',
     'encodings.cp866',
     'encodings.iso8859_1',
+
+    # cryptography (for Fernet encryption in api_keyring)
+    'cryptography',
+    'cryptography.fernet',
+    'cryptography.hazmat',
+    'cryptography.hazmat.backends',
+    'cryptography.hazmat.backends.openssl',
+    'cryptography.hazmat.primitives',
+    'cryptography.hazmat.primitives.ciphers',
+    'cryptography.hazmat.primitives.ciphers.algorithms',
+    'cryptography.hazmat.primitives.ciphers.modes',
+    'cryptography.hazmat.primitives.hashes',
+    'cryptography.hazmat.primitives.asymmetric',
+    'cryptography.exceptions',
 ]
 
 a = Analysis(

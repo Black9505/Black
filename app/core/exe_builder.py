@@ -501,12 +501,13 @@ class EXEBuilder:
             # Clean build directory before PyInstaller to avoid partial artifacts
             self._clean_build_directory()
 
-            try:
-                from .project_environment import ProjectTestEnvironment
-                from .windows_sandbox import WindowsSandboxBuildRunner
-            except ImportError:
-                from project_environment import ProjectTestEnvironment
-                from windows_sandbox import WindowsSandboxBuildRunner
+            from app.core._imports import get_project_environment, get_windows_sandbox_build_runner
+
+            ProjectTestEnvironment = get_project_environment()
+            WindowsSandboxBuildRunner = get_windows_sandbox_build_runner()
+
+            if ProjectTestEnvironment is None or WindowsSandboxBuildRunner is None:
+                raise RuntimeError("Sandbox modules not available for build")
 
             environment = ProjectTestEnvironment(self.projects_root)
             requirements_digest = environment.requirements_signature(

@@ -61,8 +61,9 @@ class EnvWorker(QThread):
 class EnvironmentManager(QWidget):
     """Manage Python virtual environments from the UI."""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, language_manager=None):
         super().__init__(parent)
+        self.language_manager = language_manager
         self._current_venv = None
         self._venvs = []
         self._setup_ui()
@@ -74,53 +75,53 @@ class EnvironmentManager(QWidget):
         layout.setSpacing(10)
 
         # Title
-        title = QLabel("Environment Manager")
+        title = QLabel(self.language_manager.get("env.manager", "Environment Manager"))
         title.setObjectName("envTitle")
         title.setStyleSheet("font-size: 14pt; font-weight: 700;")
         layout.addWidget(title)
 
         # Top controls
         top_layout = QHBoxLayout()
-        
+
         self.venv_selector = QComboBox()
         self.venv_selector.setObjectName("venvSelector")
         self.venv_selector.setEditable(True)
-        self.venv_selector.setPlaceholderText("Select or enter venv path...")
-        
-        create_btn = QPushButton("Create New Venv")
+        self.venv_selector.setPlaceholderText(self.language_manager.get("env.virtual_env", "Virtual Environment:"))
+
+        create_btn = QPushButton(self.language_manager.get("env.create_venv", "Create New Venv"))
         create_btn.setObjectName("createVenvBtn")
         create_btn.clicked.connect(self._create_venv)
-        
-        delete_btn = QPushButton("Delete Selected")
+
+        delete_btn = QPushButton(self.language_manager.get("env.delete_selected", "Delete Selected"))
         delete_btn.setObjectName("deleteVenvBtn")
         delete_btn.clicked.connect(self._delete_venv)
-        
-        top_layout.addWidget(QLabel("Virtual Environment:"))
+
+        top_layout.addWidget(QLabel(self.language_manager.get("env.virtual_env", "Virtual Environment:")))
         top_layout.addWidget(self.venv_selector, 1)
         top_layout.addWidget(create_btn)
         top_layout.addWidget(delete_btn)
         layout.addLayout(top_layout)
 
         # Status bar
-        self.status_label = QLabel("No environment selected")
+        self.status_label = QLabel(self.language_manager.get("env.no_env_selected", "No environment selected"))
         self.status_label.setObjectName("envStatus")
         self.status_label.setStyleSheet("color: #666; font-style: italic;")
         layout.addWidget(self.status_label)
 
         # Tabs for different operations
         self.tabs = QTabWidget()
-        
+
         # Packages tab
         packages_widget = self._create_packages_tab()
-        self.tabs.addTab(packages_widget, "Packages")
-        
+        self.tabs.addTab(packages_widget, self.language_manager.get("env.packages", "Packages"))
+
         # Info tab
         info_widget = self._create_info_tab()
-        self.tabs.addTab(info_widget, "Info")
-        
+        self.tabs.addTab(info_widget, self.language_manager.get("env.info", "Info"))
+
         # Console tab
         console_widget = self._create_console_tab()
-        self.tabs.addTab(console_widget, "Console")
+        self.tabs.addTab(console_widget, self.language_manager.get("env.console", "Console"))
 
         layout.addWidget(self.tabs)
 
@@ -132,8 +133,8 @@ class EnvironmentManager(QWidget):
         # Install section
         install_layout = QHBoxLayout()
         self.package_input = QLineEdit()
-        self.package_input.setPlaceholderText("Package name (e.g., requests)")
-        install_btn = QPushButton("Install")
+        self.package_input.setPlaceholderText(self.language_manager.get("env.package_name", "Package name (e.g., requests)"))
+        install_btn = QPushButton(self.language_manager.get("env.install", "Install"))
         install_btn.setObjectName("installBtn")
         install_btn.clicked.connect(self._install_package)
         install_layout.addWidget(self.package_input)
@@ -142,7 +143,7 @@ class EnvironmentManager(QWidget):
 
         # Uninstall section
         uninstall_layout = QHBoxLayout()
-        uninstall_btn = QPushButton("Uninstall")
+        uninstall_btn = QPushButton(self.language_manager.get("env.uninstall", "Uninstall"))
         uninstall_btn.setObjectName("uninstallBtn")
         uninstall_btn.clicked.connect(self._uninstall_package)
         uninstall_layout.addWidget(self.package_input)
@@ -152,7 +153,7 @@ class EnvironmentManager(QWidget):
         # Package list
         self.package_list = QListWidget()
         self.package_list.setObjectName("packageList")
-        layout.addWidget(QLabel("Installed Packages:"))
+        layout.addWidget(QLabel(self.language_manager.get("env.installed_packages", "Installed Packages:")))
         layout.addWidget(self.package_list)
 
         return widget
@@ -162,10 +163,10 @@ class EnvironmentManager(QWidget):
         widget = QWidget()
         layout = QVBoxLayout(widget)
 
-        self.python_version_label = QLabel("Python: Not selected")
-        self.venv_path_label = QLabel("Venv Path: Not selected")
-        self.pip_path_label = QLabel("pip Path: Not selected")
-        self.sys_path_label = QLabel("System Path: Not selected")
+        self.python_version_label = QLabel(self.language_manager.get("env.python_not_selected", "Python: Not selected"))
+        self.venv_path_label = QLabel(self.language_manager.get("env.venv_path_not_selected", "Venv Path: Not selected"))
+        self.pip_path_label = QLabel(self.language_manager.get("env.pip_path_not_selected", "pip Path: Not selected"))
+        self.sys_path_label = QLabel(self.language_manager.get("env.sys_path_not_selected", "System Path: Not selected"))
 
         for label in [self.python_version_label, self.venv_path_label, 
                       self.pip_path_label, self.sys_path_label]:
@@ -188,7 +189,7 @@ class EnvironmentManager(QWidget):
         self.console_output.setFont(mono)
         layout.addWidget(self.console_output)
 
-        clear_btn = QPushButton("Clear Console")
+        clear_btn = QPushButton(self.language_manager.get("env.clear_console", "Clear Console"))
         clear_btn.clicked.connect(self.console_output.clear)
         layout.addWidget(clear_btn)
 
@@ -218,57 +219,57 @@ class EnvironmentManager(QWidget):
             for venv in self._venvs:
                 self.venv_selector.addItem(Path(venv).name)
         else:
-            self.status_label.setText("No virtual environments found. Create one to get started.")
+            self.status_label.setText(self.language_manager.get("env.no_envs", "No virtual environments found. Create one to get started."))
 
     def _create_venv(self):
         """Create a new virtual environment."""
-        dir_path = QFileDialog.getExistingDirectory(self, "Select Parent Directory")
+        dir_path = QFileDialog.getExistingDirectory(self, self.language_manager.get("env.select_parent_dir", "Select Parent Directory"))
         if not dir_path:
             return
 
         from PySide6.QtWidgets import QInputDialog
-        name, ok = QInputDialog.getText(self, "New Venv Name", "Enter name for virtual environment:")
+        name, ok = QInputDialog.getText(self, self.language_manager.get("env.new_venv_name", "Enter name for virtual environment:"), self.language_manager.get("env.new_venv_name", "Enter name for virtual environment:"))
         if not ok or not name:
             return
 
         venv_path = Path(dir_path) / name
-        
+
         if venv_path.exists():
-            QMessageBox.warning(self, "Error", f"Directory already exists: {venv_path}")
+            QMessageBox.warning(self, self.language_manager.get("env.error", "Error"), f"Directory already exists: {venv_path}")
             return
 
         try:
             self.console_output.append(f"Creating virtual environment at {venv_path}...\n")
             self.console_output.append("This may take a moment...\n")
-            
+
             subprocess.run(
                 [sys.executable, "-m", "venv", str(venv_path)],
                 check=True,
                 capture_output=True,
                 text=True
             )
-            
+
             self._venvs.append(str(venv_path))
             self.venv_selector.addItem(name)
             self.venv_selector.setCurrentText(name)
             self._select_venv(str(venv_path))
-            
-            QMessageBox.information(self, "Success", f"Virtual environment created at:\n{venv_path}")
+
+            QMessageBox.information(self, self.language_manager.get("env.success", "Success"), self.language_manager.get("env.venv_created", "Virtual environment created at:\n{path}").format(path=venv_path))
         except subprocess.CalledProcessError as e:
-            QMessageBox.critical(self, "Error", f"Failed to create venv:\n{e.stderr}")
+            QMessageBox.critical(self, self.language_manager.get("env.error", "Error"), f"Failed to create venv:\n{e.stderr}")
         except Exception as e:
-            QMessageBox.critical(self, "Error", f"Failed to create venv:\n{e}")
+            QMessageBox.critical(self, self.language_manager.get("env.error", "Error"), f"Failed to create venv:\n{e}")
 
     def _delete_venv(self):
         """Delete the selected virtual environment."""
         current = self.venv_selector.currentText()
-        if not current or current in ["Select or enter venv path...", ""]:
-            QMessageBox.warning(self, "Warning", "No virtual environment selected.")
+        if not current or current in [self.language_manager.get("env.virtual_env", "Virtual Environment:"), ""]:
+            QMessageBox.warning(self, self.language_manager.get("env.warning", "Warning"), self.language_manager.get("env.no_env_selected", "No virtual environment selected."))
             return
 
         reply = QMessageBox.question(
-            self, "Confirm Delete",
-            f"Are you sure you want to delete:\n{current}?\n\nThis cannot be undone!",
+            self, self.language_manager.get("env.confirm_delete", "Confirm Delete"),
+            self.language_manager.get("env.confirm_delete_msg", "Are you sure you want to delete:\n{env_name}?\n\nThis cannot be undone!").format(env_name=current),
             QMessageBox.Yes | QMessageBox.No
         )
 
@@ -283,7 +284,7 @@ class EnvironmentManager(QWidget):
                 break
 
         if not venv_path:
-            QMessageBox.warning(self, "Error", "Could not find virtual environment path.")
+            QMessageBox.warning(self, self.language_manager.get("env.error", "Error"), self.language_manager.get("env.env_not_found", "Could not find virtual environment path."))
             return
 
         try:
@@ -295,9 +296,9 @@ class EnvironmentManager(QWidget):
                 self.venv_selector.removeItem(idx)
             self._current_venv = None
             self._update_status()
-            QMessageBox.information(self, "Success", f"Virtual environment deleted: {venv_path}")
+            QMessageBox.information(self, self.language_manager.get("env.success", "Success"), self.language_manager.get("env.venv_deleted", "Virtual environment deleted: {path}").format(path=venv_path))
         except Exception as e:
-            QMessageBox.critical(self, "Error", f"Failed to delete venv:\n{e}")
+            QMessageBox.critical(self, self.language_manager.get("env.error", "Error"), f"Failed to delete venv:\n{e}")
 
     def _select_venv(self, venv_path):
         """Select and configure a virtual environment."""
@@ -318,7 +319,7 @@ class EnvironmentManager(QWidget):
             self.status_label.setText(f"Active: {self._current_venv}")
             self.status_label.setStyleSheet("color: #00aa00; font-weight: bold;")
         else:
-            self.status_label.setText("No environment selected")
+            self.status_label.setText(self.language_manager.get("env.no_env_selected", "No environment selected"))
             self.status_label.setStyleSheet("color: #666; font-style: italic;")
 
     def _get_venv_python(self):
@@ -366,7 +367,7 @@ class EnvironmentManager(QWidget):
         """Install a package in the selected venv."""
         package = self.package_input.text().strip()
         if not package:
-            QMessageBox.warning(self, "Warning", "Please enter a package name.")
+            QMessageBox.warning(self, self.language_manager.get("env.warning", "Warning"), self.language_manager.get("env.package_name", "Package name (e.g., requests)"))
             return
 
         pip = self._get_venv_pip()
@@ -378,7 +379,7 @@ class EnvironmentManager(QWidget):
         """Uninstall a package from the selected venv."""
         package = self.package_input.text().strip()
         if not package:
-            QMessageBox.warning(self, "Warning", "Please enter a package name.")
+            QMessageBox.warning(self, self.language_manager.get("env.warning", "Warning"), self.language_manager.get("env.package_name", "Package name (e.g., requests)"))
             return
 
         pip = self._get_venv_pip()
@@ -403,9 +404,9 @@ class EnvironmentManager(QWidget):
                     if line.strip():
                         self.package_list.addItem(line.strip())
         except subprocess.TimeoutExpired:
-            QMessageBox.warning(self, "Warning", "Package list loading timed out.")
+            QMessageBox.warning(self, self.language_manager.get("env.warning", "Warning"), self.language_manager.get("env.package_list_timed_out", "Package list loading timed out."))
         except Exception as e:
-            QMessageBox.warning(self, "Warning", f"Failed to load packages:\n{e}")
+            QMessageBox.warning(self, self.language_manager.get("env.warning", "Warning"), self.language_manager.get("env.failed_load_packages", "Failed to load packages:\n{error}").format(error=e))
 
     def get_active_venv(self):
         """Return the currently active virtual environment path."""

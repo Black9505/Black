@@ -1,0 +1,24 @@
+{
+  "ru": {
+    "file_manager.title": "Файловый менеджер",
+    "file_manager.manager": "Файловый менеджер",
+    "file_manager.search": "Поиск файлов...",
+    "file_manager.expand_all": "Раскрыть все",
+    "file_manager.collapse_all": "Свернуть все",
+    "file_manager.project_files": "Файлы проекта",
+    "file_manager.preview": "Предпросмотр файла появится здесь",
+    "file_manager.error": "Ошибка",
+    "file_manager.copy_error": "Не удалось скопировать: {error}"
+  },
+  "en": {
+    "file_manager.title": "File Manager",
+    "file_manager.manager": "File Manager",
+    "file_manager.search": "Search files...",
+    "file_manager.expand_all": "Expand All",
+    "file_manager.collapse_all": "Collapse All",
+    "file_manager.project_files": "Project Files",
+    "file_manager.preview": "File preview will appear here",
+    "file_manager.error": "Error",
+    "file_manager.copy_error": "Could not copy: {error}"
+  }
+}

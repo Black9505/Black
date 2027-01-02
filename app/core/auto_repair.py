@@ -401,15 +401,37 @@ class AutoRepairManager:
             "id_ed25519",
         )
 
+        # Patterns to redact from file content before sending to LLM
+        sensitive_patterns = [
+            (r'(?i)(?<=api[_-]?key\s*[=:]\s*["\']?)[^\s"\']+', '[REDACTED_API_KEY]'),
+            (r'(?i)(?<=secret\s*[=:]\s*["\']?)[^\s"\']+', '[REDACTED_SECRET]'),
+            (r'(?i)(?<=token\s*[=:]\s*["\']?)[^\s"\']+', '[REDACTED_TOKEN]'),
+            (r'(?i)(?<=password\s*[=:]\s*["\']?)[^\s"\']+', '[REDACTED_PASSWORD]'),
+            (r'(?i)(?<=private[_-]?key\s*[=:]\s*["\']?)[^\s"\']+', '[REDACTED_PRIVATE_KEY]'),
+            (r'(?i)-----BEGIN\s+(RSA\s+)?PRIVATE\s+KEY-----.*?-----END\s+(RSA\s+)?PRIVATE\s+KEY-----', '[REDACTED_PRIVATE_KEY_BLOCK]'),
+            (r'(?i)(?<=aws[_-]?access[_-]?key[_-]?id\s*[=:]\s*["\']?)[A-Z0-9]{20}', '[REDACTED_AWS_KEY_ID]'),
+            (r'(?i)(?<=aws[_-]?secret[_-]?access[_-]?key\s*[=:]\s*["\']?)[A-Za-z0-9/+=]{40}', '[REDACTED_AWS_SECRET]'),
+        ]
+
         max_files = 8
         max_chars = 12000
         max_file_size = 100_000
+        max_depth = 5  # Limit directory traversal depth to prevent full tree walk
 
         collected = []
         used_chars = 0
 
         for current, dirs, filenames in os.walk(root, topdown=True, followlinks=False):
             current = Path(current)
+
+            # Limit directory traversal depth
+            try:
+                depth = current.relative_to(root).parts.__len__()
+                if depth > max_depth:
+                    dirs.clear()
+                    continue
+            except ValueError:
+                pass
 
             safe_dirs = []
 
@@ -458,6 +480,10 @@ class AutoRepairManager:
                         continue
 
                     content = raw.decode("utf-8", errors="strict")
+
+                    # Sanitize sensitive patterns before sending to LLM
+                    for pattern, replacement in sensitive_patterns:
+                        content = re.sub(pattern, replacement, content)
 
                 except (
                     OSError,
@@ -691,10 +717,11 @@ class AutoRepairManager:
         }
 
     def cancel_pending(self) -> bool:
-        """Discard a prepared patch without changing project files."""
+        """Discard a prepared patch without changing project files.
 
-        self._ensure_unlocked()
-
+        Note: cancellation does NOT require the lock to be cleared —
+        it only resets ``self.pending`` and never touches project files.
+        """
         if self.pending is None:
             return False
 

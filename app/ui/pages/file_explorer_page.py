@@ -113,14 +113,20 @@ class FileExplorerPage(QWidget):
 
         # Search box
         self.search_input = QLineEdit()
-        self.search_input.setPlaceholderText("Search files...")
+        self.search_input.setPlaceholderText(
+            self._language_manager.get("file_manager.search", "Search files...")
+        )
         self.search_input.setObjectName("searchInput")
 
         # Button layout
         btn_layout = QHBoxLayout()
-        expand_btn = QPushButton("Expand All")
+        expand_btn = QPushButton(
+            self._language_manager.get("file_manager.expand_all", "Expand All")
+        )
         expand_btn.setObjectName("expandBtn")
-        collapse_btn = QPushButton("Collapse All")
+        collapse_btn = QPushButton(
+            self._language_manager.get("file_manager.collapse_all", "Collapse All")
+        )
         collapse_btn.setObjectName("collapseBtn")
         btn_layout.addWidget(expand_btn)
         btn_layout.addWidget(collapse_btn)
@@ -128,7 +134,9 @@ class FileExplorerPage(QWidget):
 
         # File tree
         self.file_tree = QTreeWidget()
-        self.file_tree.setHeaderLabel("Project Files")
+        self.file_tree.setHeaderLabel(
+            self._language_manager.get("file_manager.project_files", "Project Files")
+        )
         self.file_tree.setObjectName("fileTree")
         self.file_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.file_tree.itemDoubleClicked.connect(self._on_item_double_clicked)
@@ -136,7 +144,9 @@ class FileExplorerPage(QWidget):
         # Preview pane
         self.preview_text = QPlainTextEdit()
         self.preview_text.setReadOnly(True)
-        self.preview_text.setPlaceholderText("File preview will appear here")
+        self.preview_text.setPlaceholderText(
+            self._language_manager.get("file_manager.preview", "File preview will appear here")
+        )
         self.preview_text.setObjectName("filePreview")
 
         # Splitter
@@ -328,4 +338,8 @@ class FileExplorerPage(QWidget):
                 cb = QApplication.clipboard()
                 cb.setText(content)
             except Exception as e:
-                QMessageBox.warning(self, "Error", f"Could not copy: {e}")
+                QMessageBox.warning(
+                    self,
+                    self._language_manager.get("file_manager.error", "Error"),
+                    self._language_manager.get("file_manager.copy_error", "Could not copy: {error}").format(error=e)
+                )

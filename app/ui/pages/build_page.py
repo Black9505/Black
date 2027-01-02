@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QMessageBox, QPushButton, QSizePolicy, QTextEdit, QVBoxLayout, QWidget)
 
@@ -193,6 +194,7 @@ class BuildPage(QWidget):
 
             self.build_history_list = QListWidget()
             self.build_history_list.setMinimumHeight(100)
+            self.build_history_list.itemClicked.connect(self._on_history_item_clicked)
             history_group.addWidget(self.build_history_list)
 
             history_buttons = QHBoxLayout()
@@ -212,11 +214,14 @@ class BuildPage(QWidget):
 
         self.build_history_list.clear()
         records = self._build_history_service.list_records()
+        # Store record SHA256 hashes as user data for reliable lookup
         for record in records:
             status = "✅" if record.success else "❌"
-            self.build_history_list.addItem(
+            item = self.build_history_list.addItem(
                 f"[{status}] {record.name} ({record.size_mb:.2f} MB)"
             )
+            # Store SHA256 hash for reliable rollback lookup
+            item.setData(Qt.UserRole, record.sha256)
 
     def record_build(self, project_name, app_name, output_dir, success, error="", entry_file="main.py",
                      onefile=True, windowed=True):
@@ -247,25 +252,51 @@ class BuildPage(QWidget):
         self._build_history_service.add_record(record)
         self._load_build_history()
 
+    def _on_history_item_clicked(self, item):
+        """Handle item click — no-op, just for future expansion."""
+        pass
+
     def _rollback_build(self):
-        """Rollback to selected build."""
-        current_row = self.build_history_list.currentRow()
-        if current_row < 0:
-            QMessageBox.warning(self, "Откат сборки", "Выберите сборку для отката")
+        """Rollback to selected build using SHA256 hash for reliable lookup."""
+        current_item = self.build_history_list.currentItem()
+        if current_item is None:
+            QMessageBox.warning(self,
+                self.language_manager.get("build.rollback_title", "Откат сборки"),
+                self.language_manager.get("build.rollback_select", "Выберите сборку для отката"))
             return
 
+        # Get stored SHA256 hash
+        record_sha256 = current_item.data(Qt.UserRole)
+        if not record_sha256:
+            QMessageBox.warning(self,
+                self.language_manager.get("build.rollback_error", "Ошибка"),
+                self.language_manager.get("build.rollback_error", "Не удалось определить сборку"))
+            return
+
+        # Find record by SHA256 hash
         records = self._build_history_service.list_records()
-        if current_row >= len(records):
+        record = None
+        for r in records:
+            if r.sha256 == record_sha256:
+                record = r
+                break
+
+        if record is None:
+            QMessageBox.critical(self,
+                self.language_manager.get("build.rollback_error", "Ошибка"),
+                self.language_manager.get("build.rollback_error", "Сборка не найдена в истории"))
             return
 
-        record = records[current_row]
         if not record.output_dir or not record.output_dir.exists():
-            QMessageBox.critical(self, "Ошибка", f"Файлы сборки не найдены: {record.output_dir}")
+            QMessageBox.critical(self,
+                self.language_manager.get("build.rollback_error", "Ошибка"),
+                self.language_manager.get("build.rollback_error", "Файлы сборки не найдены: {path}").format(path=record.output_dir))
             return
 
         reply = QMessageBox.question(
-            self, "Откат к сборке",
-            f"Откатить к '{record.name}'?\nТекущие файлы будут перезаписаны.",
+            self,
+            self.language_manager.get("build.rollback_confirm", "Подтверждение отката"),
+            self.language_manager.get("build.rollback_confirm", "Откатить к '{name}'?\nТекущие файлы будут перезаписаны.").format(name=record.name),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No
         )
         if reply != QMessageBox.Yes:
@@ -274,6 +305,10 @@ class BuildPage(QWidget):
         # Find target dist directory
         dist_dir = Path(__file__).resolve().parents[3] / "dist" / record.project_name
         if self._build_history_service.rollback_to(record, dist_dir):
-            QMessageBox.information(self, "Откат выполнен", f"Сборка '{record.name}' восстановлена")
+            QMessageBox.information(self,
+                self.language_manager.get("build.rollback_success", "Откат выполнен"),
+                self.language_manager.get("build.rollback_success_body", "Сборка '{name}' восстановлена").format(name=record.name))
         else:
-            QMessageBox.critical(self, "Ошибка", "Не удалось выполнить откат")
+            QMessageBox.critical(self,
+                self.language_manager.get("build.rollback_failed", "Ошибка"),
+                self.language_manager.get("build.rollback_failed", "Не удалось выполнить откат"))

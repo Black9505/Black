@@ -40,7 +40,7 @@ except ImportError:
     from worker.team import TeamWorker  # noqa: F401
     from worker.test_runner import TestRunnerWorker  # noqa: F401
 
-    __version__ = "1.5.0"
+    __version__ = "1.7.1"
     from style import STYLE
 
 logger = logging.getLogger(__name__)
@@ -143,6 +143,7 @@ class MainWindow(QMainWindow):
         self.notifications_btn.clicked.connect(self._show_notifications)
         side.addWidget(self.notifications_btn)
         self.notification_count = 0
+        self._notification_history: list[dict] = []
 
         # Search box
         self.search_input = QLineEdit()
@@ -465,6 +466,7 @@ class MainWindow(QMainWindow):
         chat_page = ChatPage(
             parent=self,
             language_manager=self.language_manager,
+            session_manager=self.chat_session_manager,
         )
         self._chat_page = chat_page
         self.chat_sessions_list = chat_page.sessions_list
@@ -548,6 +550,10 @@ class MainWindow(QMainWindow):
                 self._projects_page.project_search_input.textChanged.connect(self._project_filter_timer.start)
                 self._projects_page.project_tag_filter.currentIndexChanged.connect(self._project_filter_timer.start)
                 self._projects_page.project_has_tests_filter.toggled.connect(self._project_filter_timer.start)
+                # Connect page buttons to MainWindow methods
+                self._projects_page.run_tests_button.clicked.connect(self.run_project_tests)
+                self._projects_page.projects_validate_button.clicked.connect(self.validate_selected_project)
+                self._projects_page.projects_quality_button.clicked.connect(self.run_code_quality_check)
                 continue
 
             if name == "Settings":
@@ -606,6 +612,7 @@ class MainWindow(QMainWindow):
                 self._terminal_page = TerminalPanel(
                     parent=term_widget,
                     working_dir=str(APP_ROOT),
+                    language_manager=self.language_manager,
                 )
                 continue
 
@@ -616,6 +623,7 @@ class MainWindow(QMainWindow):
                 page_layout.addWidget(tmpl_widget, 1)
                 self._template_page = TemplateLibrary(
                     parent=tmpl_widget,
+                    language_manager=self.language_manager,
                 )
                 continue
 
@@ -626,6 +634,7 @@ class MainWindow(QMainWindow):
                 page_layout.addWidget(env_widget, 1)
                 self._env_manager_page = EnvironmentManager(
                     parent=env_widget,
+                    language_manager=self.language_manager,
                 )
                 continue
 
@@ -636,6 +645,7 @@ class MainWindow(QMainWindow):
                 page_layout.addWidget(dep_widget, 1)
                 self._dep_scanner_page = DependencyScanner(
                     parent=dep_widget,
+                    language_manager=self.language_manager,
                 )
                 continue
 
@@ -646,6 +656,7 @@ class MainWindow(QMainWindow):
                 page_layout.addWidget(git_widget, 1)
                 self._git_branch_page = GitBranchManager(
                     parent=git_widget,
+                    language_manager=self.language_manager,
                 )
                 continue
 
@@ -665,6 +676,44 @@ class MainWindow(QMainWindow):
             self.module_placeholder_labels.append((module_labels[0], module_labels[1], name))
             page_layout.addWidget(module_card)
             page_layout.addStretch()
+
+        # Populate page_labels for navigation translation
+        self.page_labels = {
+            "Dashboard": ("Dashboard", "Dashboard"),
+            "AI Chat": ("AI Chat", "AI Чат"),
+            "AI Team": ("AI Team", "AI Команда"),
+            "Projects": ("Projects", "Проекты"),
+            "Build Center": ("Build Center", "Центр сборки"),
+            "File Manager": ("File Manager", "Файловый менеджер"),
+            "Terminal": ("Terminal", "Терминал"),
+            "Templates": ("Templates", "Шаблоны"),
+            "Environments": ("Environments", "Окружения"),
+            "Dependency Scanner": ("Dependency Scanner", "Сканер зависимостей"),
+            "Git Branches": ("Git Branches", "Ветки Git"),
+            "Tasks": ("Tasks", "Задачи"),
+            "Diagnostics": ("Diagnostics", "Диагностика"),
+            "Settings": ("Settings", "Настройки"),
+            "Changelog": ("Changelog", "История изменений"),
+        }
+
+        # Translation map for page labels (separate from QLabel objects)
+        self._page_translations = {
+            "Dashboard": {"title": "Dashboard", "description": "page.dashboard.description"},
+            "AI Chat": {"title": "AI Chat", "description": "page.ai_chat.description"},
+            "AI Team": {"title": "AI Team", "description": "page.ai_team.description"},
+            "Projects": {"title": "Projects", "description": "page.projects.description"},
+            "Build Center": {"title": "Build Center", "description": "page.build_center.description"},
+            "File Manager": {"title": "File Manager", "description": "page.file_manager.description"},
+            "Terminal": {"title": "Terminal", "description": "page.terminal.description"},
+            "Templates": {"title": "Templates", "description": "page.templates.description"},
+            "Environments": {"title": "Environments", "description": "page.environments.description"},
+            "Dependency Scanner": {"title": "Dependency Scanner", "description": "page.dependency_scanner.description"},
+            "Git Branches": {"title": "Git Branches", "description": "page.git_branches.description"},
+            "Tasks": {"title": "Tasks", "description": "page.tasks.description"},
+            "Diagnostics": {"title": "Diagnostics", "description": "page.diagnostics.description"},
+            "Settings": {"title": "Settings", "description": "page.settings.description"},
+            "Changelog": {"title": "Changelog", "description": "page.changelog.description"},
+        }
 
     def show_selected_project(self):
         self._refresh_repair_controls()
@@ -696,7 +745,11 @@ class MainWindow(QMainWindow):
                 self._projects_page.projects_status.setText("Unable to read projects: " + str(error))
 
     def _populate_tags(self, project_names: list[str]) -> None:
-        """Populate the tag filter dropdown from project profiles and cache tags."""
+        """Populate the tag filter dropdown from project profiles and cache tags.
+
+        Uses in-memory cache to avoid repeated disk reads on every filter change.
+        Cache is invalidated when projects list changes.
+        """
         from app.core.project_profile import ProjectProfile
 
         self._project_tags_cache = {}
@@ -1336,7 +1389,7 @@ class MainWindow(QMainWindow):
 
         if hasattr(self, "subtitle"):
             self.subtitle.setText(manager.get("app.subtitle"))
-        if hasattr(self, "ollama_check_button"):
+        if hasattr(self, "ollama_check_button") and self.ollama_check_button is not None:
             self.ollama_check_button.setText(manager.get("ollama.check"))
             self.render_ollama_status()
 
@@ -1382,12 +1435,15 @@ class MainWindow(QMainWindow):
         }
 
         for page_name, labels in self.page_labels.items():
+            # Skip if labels are strings (translation map) instead of QLabel objects
+            if isinstance(labels, tuple) and len(labels) == 2 and isinstance(labels[0], str):
+                continue
             heading, description = labels
             key = nav_keys.get(page_name)
-            if key:
+            if key and hasattr(heading, 'setText'):
                 heading.setText(manager.get(key))
             description_key = description_keys.get(page_name)
-            if description_key:
+            if description_key and hasattr(description, 'setText'):
                 description.setText(manager.get(description_key))
 
         for title_label, detail_label, page_name in getattr(self, "module_placeholder_labels", []):
@@ -1550,11 +1606,17 @@ class MainWindow(QMainWindow):
                         result = asyncio.run(self.chat_service.chat(profile["name"], messages))
 
                         if result.get("success"):
-                            self.result.emit(result["response"])
+                            self.result.emit(result["response"], self.provider_name)
                         else:
                             self.failed.emit(result.get("error", "Unknown error"))
 
-                    asyncio.run(_run())
+                    # Replace asyncio.run() with new_event_loop to avoid conflict with PySide6's event loop
+                    loop = asyncio.new_event_loop()
+                    try:
+                        asyncio.set_event_loop(loop)
+                        loop.run_until_complete(_run())
+                    finally:
+                        loop.close()
 
             cloud_worker = CloudChatWorker(provider_choice, message, chat_service)
             cloud_worker.result.connect(self.handle_chat_result)
@@ -1587,9 +1649,9 @@ class MainWindow(QMainWindow):
         self.chat_input.setEnabled(True)
         self.chat_input.setFocus()
 
-    def handle_chat_result(self, answer):
+    def handle_chat_result(self, answer, provider_name="QWEN CODER"):
         safe_answer = html.escape(answer).replace("\n", "<br>")
-        self.chat_history.append(f"<b style='color:#65df9a'>QWEN CODER:</b><br>{safe_answer}")
+        self.chat_history.append(f"<b style='color:#65df9a'>{html.escape(provider_name)}:</b><br>{safe_answer}")
 
     def chat_finished(self):
         if self.chat_worker is not None:
@@ -1820,53 +1882,13 @@ class MainWindow(QMainWindow):
 
     def _show_update_dialog(self, update):
         """Show update available dialog."""
-        from PySide6.QtWidgets import QDialog, QTextEdit
-
-        dialog = QDialog(self)
-        dialog.setWindowTitle(f"Доступно обновление {update.version}")
-        dialog.resize(550, 450)
-        layout = QVBoxLayout(dialog)
-
-        title = QLabel(f"🎉 Доступна новая версия: v{update.version}")
-        title.setStyleSheet("font-size: 16pt; font-weight: 700; color: #4a8c00;")
-        layout.addWidget(title)
-
-        subtitle = QLabel(update.title)
-        subtitle.setObjectName("Muted")
-        layout.addWidget(subtitle)
-
-        body = QTextEdit()
-        body.setReadOnly(True)
-        body.setMarkdown(update.body)
-        body.setMaximumHeight(250)
-        layout.addWidget(body)
-
-        buttons = QHBoxLayout()
-        install_btn = QPushButton("⬇️ Скачать и установить")
-        install_btn.setObjectName("Action")
-        install_btn.clicked.connect(lambda: self._start_update_download(update, dialog))
-        buttons.addWidget(install_btn)
-
-        dismiss_btn = QPushButton("Позже")
-        dismiss_btn.clicked.connect(dialog.accept)
-        buttons.addWidget(dismiss_btn)
-        layout.addLayout(buttons)
-
-        dialog.exec()
+        from app.ui.main_window_actions import show_update_dialog
+        show_update_dialog(self, update)
 
     def _start_update_download(self, update, dialog):
         """Start downloading and installing update."""
-        dialog.accept()
-
-        QMessageBox.information(
-            self,
-            "Загрузка обновления",
-            f"Скачивание v{update.version}...\n\n"
-            f"Откроется страница загрузки.\n"
-            f"После скачивания запустите установщик.",
-        )
-        from PySide6.QtGui import QDesktopServices
-        QDesktopServices.openUrl(QUrl(update.download_url))
+        from app.ui.main_window_actions import _download_update
+        _download_update(self, update, dialog)
 
     def _init_backup_service(self):
         """Initialize ProjectBackupService if not already done."""
@@ -2023,43 +2045,14 @@ class MainWindow(QMainWindow):
         dialog.exec()
 
     def _show_notifications(self):
-        """Show notifications dialog."""
-        dialog = QDialog(self)
-        dialog.setWindowTitle("Notifications")
-        dialog.resize(400, 300)
-        layout = QVBoxLayout(dialog)
+        """Show notifications dialog with real history."""
+        from app.ui.main_window_actions import show_notifications_dialog
+        show_notifications_dialog(self)
 
-        title = QLabel("Notifications")
-        title.setObjectName("PageTitle")
-        layout.addWidget(title)
-
-        notif_list = QListWidget()
-        notif_list.addItem("✅ All tests passed (59/59)")
-        notif_list.addItem("🎉 6 new UI features added")
-        notif_list.addItem("📦 Project templates updated")
-        notif_list.setMinimumHeight(150)
-        layout.addWidget(notif_list)
-
-        clear_btn = QPushButton("Clear All")
-        clear_btn.clicked.connect(lambda: notif_list.clear())
-        layout.addWidget(clear_btn)
-
-        dialog.exec()
-
-    def add_notification(self, message: str):
-        """Add a notification message."""
-        self.notification_count += 1
-        self.notifications_btn.setStyleSheet("""
-            QPushButton#NotificationsBtn {
-                background: #1a2637;
-                color: #65d8ff;
-                border: 1px solid #2a3a50;
-                border-radius: 16px;
-            }
-            QPushButton#NotificationsBtn:hover {
-                background: #253547;
-            }
-        """)
+    def add_notification(self, message: str, icon: str = "ℹ️", category: str = "general"):
+        """Add a notification message to the real notification system."""
+        from app.ui.main_window_actions import add_notification as _add_notif
+        _add_notif(self, message, icon, category)
 
     def _show_breadcrumbs(self, path: list):
         """Show breadcrumbs widget (placeholder for now)."""
@@ -2569,83 +2562,25 @@ class MainWindow(QMainWindow):
                 break
 
     def closeEvent(self, event):
-        active_tasks = []
-
-        workers = (
-            ("EXE build", "exe_build_worker"),
-            ("Project tests", "test_worker"),
-            ("Project auto-repair", "repair_worker"),
-            ("AI Team", "team_worker"),
-            ("Project export", "team_export_worker"),
-            ("AI Chat", "chat_worker"),
-            ("Ollama health check", "ollama_worker"),
-        )
-
-        for label, attribute in workers:
-            worker = getattr(self, attribute, None)
-            if worker is None:
-                continue
-            try:
-                if worker.isRunning():
-                    active_tasks.append(label)
-            except RuntimeError:
-                continue
-
-        if active_tasks:
-            dialog = QMessageBox(self)
-            dialog.setIcon(QMessageBox.Warning)
-            dialog.setWindowTitle(self.language_manager.get("close.tasks_title", "Active Tasks"))
-            dialog.setText(
-                self.language_manager.get("close.tasks_body", "The following tasks are still running:")
-                + chr(10) * 2
-                + chr(10).join(active_tasks)
-            )
-            dialog.setStandardButtons(QMessageBox.Cancel | QMessageBox.Ok)
-            dialog.button(QMessageBox.Ok).setText(self.language_manager.get("close.force_exit", "Force Exit"))
-            dialog.setDefaultButton(QMessageBox.Cancel)
-
-            result = dialog.exec()
-            if result == QMessageBox.Cancel:
-                event.ignore()
-                return
-
-        event.accept()
-
-        # Gracefully stop all running workers
-        for _label, attribute in workers:
-            worker = getattr(self, attribute, None)
-            if worker is not None:
-                try:
-                    if worker.isRunning():
-                        worker.quit()
-                        worker.wait(3000)
-                except RuntimeError:
-                    pass
+        """Handle window close — check for active background tasks."""
+        from app.ui.main_window_actions import close_event_handler
+        close_event_handler(self, event)
 
     # ------------------------------------------------------------------
-    # Hotkey handlers
+    # Hotkey handlers — extracted to main_window_actions module
     # ------------------------------------------------------------------
 
     def _on_hotkey_save(self) -> None:
         """Handle Ctrl+S: save current chat session."""
-        try:
-            from app.core.chat_service import ChatService
-
-            service = ChatService(self.language_manager)
-            service.save_session()
-        except Exception as exc:
-            logger.warning("Hotkey save failed: %s", exc)
+        from app.ui.main_window_actions import on_hotkey_save
+        on_hotkey_save(self)
 
     def _on_hotkey_tests(self) -> None:
         """Handle Ctrl+R: run project tests."""
-        try:
-            self.open_page("Projects")
-        except Exception as exc:
-            logger.warning("Hotkey tests failed: %s", exc)
+        from app.ui.main_window_actions import on_hotkey_tests
+        on_hotkey_tests(self)
 
     def _on_hotkey_build(self) -> None:
         """Handle Ctrl+B: open build center."""
-        try:
-            self.open_page("Build Center")
-        except Exception as exc:
-            logger.warning("Hotkey build failed: %s", exc)
+        from app.ui.main_window_actions import on_hotkey_build
+        on_hotkey_build(self)

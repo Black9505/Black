@@ -45,7 +45,14 @@
     "build.completed_body": "EXE успешно создан:\n{path}",
     "build.unknown_error": "Неизвестная ошибка сборки",
     "build.failed_title": "Сборка не удалась",
-    "build.output_missing": "Папка с результатом сборки не найдена."
+    "build.output_missing": "Папка с результатом сборки не найдена.",
+    "build.rollback_title": "Откат сборки",
+    "build.rollback_select": "Выберите сборку для отката",
+    "build.rollback_error": "Файлы сборки не найдены",
+    "build.rollback_confirm": "Откатить к '{name}'?",
+    "build.rollback_success": "Откат выполнен",
+    "build.rollback_success_body": "Сборка '{name}' восстановлена",
+    "build.rollback_failed": "Не удалось выполнить откат"
   },
   "en": {
     "build.full_log": "FULL LOG",
@@ -93,6 +100,13 @@
     "build.completed_body": "EXE created successfully:\n{path}",
     "build.unknown_error": "Unknown build error",
     "build.failed_title": "Build failed",
-    "build.output_missing": "The output folder does not exist."
+    "build.output_missing": "The output folder does not exist.",
+    "build.rollback_title": "Build Rollback",
+    "build.rollback_select": "Select a build to rollback",
+    "build.rollback_error": "Build files not found",
+    "build.rollback_confirm": "Rollback to '{name}'?",
+    "build.rollback_success": "Rollback completed",
+    "build.rollback_success_body": "Build '{name}' restored",
+    "build.rollback_failed": "Rollback failed"
   }
 }

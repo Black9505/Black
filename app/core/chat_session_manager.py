@@ -143,6 +143,17 @@ class ChatSessionManager:
             dict with 'success' status.
         """
         try:
+            # Resolve to absolute path and verify it's within sessions_dir (path traversal protection)
+            filepath = Path(filepath).resolve()
+            sessions_dir = self.sessions_dir.resolve()
+
+            if not str(filepath).startswith(str(sessions_dir)):
+                logger.warning("Path traversal attempt blocked: %s (outside %s)", filepath, sessions_dir)
+                return {
+                    "success": False,
+                    "error": "Access denied: path outside sessions directory",
+                }
+
             if not filepath.exists():
                 return {
                     "success": False,

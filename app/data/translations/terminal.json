@@ -1,0 +1,26 @@
+{
+  "ru": {
+    "terminal.title": "Терминал",
+    "terminal.manager": "Терминал",
+    "terminal.ready": "Терминал готов. Рабочая директория:",
+    "terminal.run": "Выполнить",
+    "terminal.clear": "Очистить",
+    "terminal.prompt": "$",
+    "terminal.output_placeholder": "Здесь появится вывод команды...",
+    "terminal.blocked": "[ЗАБЛОКИРОВАНО] {error}",
+    "terminal.exited": "[Вышло с кодом: {code}]",
+    "terminal.prev_running": "Предыдущая команда всё ещё выполняется..."
+  },
+  "en": {
+    "terminal.title": "Terminal",
+    "terminal.manager": "Terminal",
+    "terminal.ready": "Terminal ready. Working directory:",
+    "terminal.run": "Run",
+    "terminal.clear": "Clear",
+    "terminal.prompt": "$",
+    "terminal.output_placeholder": "Command output will appear here...",
+    "terminal.blocked": "[BLOCKED] {error}",
+    "terminal.exited": "[Exited with code: {code}]",
+    "terminal.prev_running": "Previous command still running..."
+  }
+}

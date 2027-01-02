@@ -2,15 +2,21 @@
 
 import logging
 import sys
+from pathlib import Path
+
+# Add app directory to sys.path for frozen builds
+_app_dir = Path(__file__).resolve().parent
+if str(_app_dir) not in sys.path:
+    sys.path.insert(0, str(_app_dir))
 
 # Centralized path setup — handles both frozen and development modes.
-from core._path_utils import ensure_dirs, setup_sys_path
+from app.core._path_utils import ensure_dirs, setup_sys_path
 
 setup_sys_path()
 ensure_dirs()
 
 # Always set up logging — works both frozen and development.
-from core.logging_config import setup_logging
+from app.core.logging_config import setup_logging
 
 setup_logging()
 

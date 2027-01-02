@@ -44,10 +44,13 @@ QPushButton#Nav:hover {
     border-color: rgba(96, 165, 250, 0.5);
 }
 QPushButton#Nav:checked {
-    background: rgba(30, 58, 138, 0.6);
-    color: #60a5fa;
-    border-left: 3px solid #3b82f6;
-    border-color: rgba(59, 130, 246, 0.5);
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 rgba(30, 58, 138, 0.8), stop:1 rgba(23, 47, 112, 0.7));
+    color: #bfdbfe;
+    border: 2px solid #3b82f6;
+    border-left: 4px solid #60a5fa;
+    box-shadow: 0 0 15px rgba(59, 130, 246, 0.4), inset 0 0 8px rgba(96, 165, 250, 0.2);
+    font-weight: 700;
 }
 QFrame#Panel, QFrame#Card {
     background: rgba(30, 41, 59, 0.6);
@@ -146,9 +149,12 @@ QPushButton#Nav:hover {
     color: #f8f8f2;
 }
 QPushButton#Nav:checked {
-    background: #49483e;
-    color: #a6e22e;
-    border-left: 3px solid #a6e22e;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #5c5b4e, stop:1 #49483e);
+    color: #e6db74;
+    border-left: 4px solid #a6e22e;
+    box-shadow: 0 0 12px rgba(166, 226, 46, 0.3);
+    font-weight: 700;
 }
 QFrame#Panel, QFrame#Card {
     background: #3e3d32;
@@ -243,10 +249,12 @@ QPushButton#Nav:hover {
     box-shadow: 0 0 15px rgba(0, 255, 255, 0.4);
 }
 QPushButton#Nav:checked {
-    background: rgba(0, 255, 255, 0.2);
+    background: rgba(0, 255, 255, 0.25);
     color: #ffffff;
     border: 2px solid #00ffff;
-    box-shadow: 0 0 20px rgba(0, 255, 255, 0.6);
+    border-left: 4px solid #00ffff;
+    box-shadow: 0 0 25px rgba(0, 255, 255, 0.8), inset 0 0 10px rgba(0, 255, 255, 0.3);
+    font-weight: 700;
 }
 QFrame#Panel, QFrame#Card {
     background: #0d1117;
@@ -346,9 +354,13 @@ QPushButton#Nav:hover {
     color: #e2e8f0;
 }
 QPushButton#Nav:checked {
-    background: #1e3a8a;
-    color: #60a5fa;
-    border-left: 3px solid #3b82f6;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #1e3a8a, stop:1 #1e293b);
+    color: #93c5fd;
+    border: 2px solid #3b82f6;
+    border-left: 4px solid #60a5fa;
+    box-shadow: 0 0 15px rgba(59, 130, 246, 0.4);
+    font-weight: 700;
 }
 QFrame#Panel, QFrame#Card {
     background: #1e293b;
@@ -440,9 +452,13 @@ QPushButton#Nav:hover {
     color: #1e293b;
 }
 QPushButton#Nav:checked {
-    background: #dbeafe;
-    color: #2563eb;
-    border-left: 3px solid #2563eb;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #dbeafe, stop:1 #bfdbfe);
+    color: #1e40af;
+    border: 2px solid #2563eb;
+    border-left: 4px solid #3b82f6;
+    box-shadow: 0 0 12px rgba(37, 99, 235, 0.25);
+    font-weight: 700;
 }
 QFrame#Panel, QFrame#Card {
     background: #ffffff;

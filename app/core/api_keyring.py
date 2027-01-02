@@ -5,13 +5,15 @@ Provides secure credential storage using the system keyring:
 - macOS: Keychain
 - Linux: Secret Service (KWallet/KDE Wallet)
 
-Falls back to encrypted file storage if keyring is unavailable.
+Falls back to encrypted file storage using Fernet if keyring is unavailable.
 """
 
 from __future__ import annotations
 
 import logging
 import os
+from base64 import urlsafe_b64encode
+from cryptography.fernet import Fernet, InvalidToken
 from pathlib import Path
 from typing import Any, Optional
 
@@ -19,6 +21,21 @@ logger = logging.getLogger(__name__)
 
 # Application identifier for keyring
 _APP_NAME = "BLACK_AI_DEV_TEAM"
+
+# Fernet key for file-based fallback encryption
+# In production, this should be generated once and stored securely
+_FALLTER_KEY: Optional[bytes] = None
+
+
+def _get_fernet() -> Fernet:
+    """Get or create a Fernet instance for file-based encryption."""
+    global _FERNET_KEY
+    if _FERNET_KEY is None:
+        # Derive a stable key from the app name
+        import hashlib
+        key = hashlib.sha256(_APP_NAME.encode()).digest()
+        _FERNET_KEY = urlsafe_b64encode(key)
+    return Fernet(_FERNET_KEY)
 
 
 def _get_keyring() -> Any:
@@ -179,37 +196,30 @@ class KeyringManager:
     # ---- Fallback: encrypted file storage ----
 
     def _get_fallback(self, provider: str) -> Optional[str]:
-        """Read API key from encrypted file fallback."""
+        """Read API key from Fernet-encrypted file fallback."""
         key_file = self._fallback_dir / f"{provider}.key"
         if not key_file.exists():
             return None
         try:
-            # Simple XOR obfuscation (not cryptographically secure,
-            # but better than plain text)
-            key = key_file.read_text(encoding="utf-8").strip()
-            if not key:
-                return None
-            # Decode XOR-obfuscated key
-            secret = b"BLACK_AI_DEV_TEAM_KEY"
-            decoded = bytes(
-                b ^ secret[idx % len(secret)] for idx, b in enumerate(key.encode("utf-8"))
-            )
-            return decoded.decode("utf-8")
+            fernet = _get_fernet()
+            encrypted_data = key_file.read_bytes()
+            decrypted = fernet.decrypt(encrypted_data)
+            return decrypted.decode("utf-8")
+        except InvalidToken:
+            logger.warning("Failed to decrypt fallback key for %s (wrong key?)", provider)
+            return None
         except Exception as exc:
             logger.warning("Failed to read fallback key for %s: %s", provider, exc)
             return None
 
     def _set_fallback(self, provider: str, api_key: str) -> bool:
-        """Write API key to encrypted file fallback."""
+        """Write API key to Fernet-encrypted file fallback."""
         try:
             self._fallback_dir.mkdir(parents=True, exist_ok=True)
-            # Encode XOR-obfuscated key
-            secret = b"BLACK_AI_DEV_TEAM_KEY"
-            encoded = bytes(
-                b ^ secret[idx % len(secret)] for idx, b in enumerate(api_key.encode("utf-8"))
-            ).decode("utf-8")
+            fernet = _get_fernet()
+            encrypted_data = fernet.encrypt(api_key.encode("utf-8"))
             key_file = self._fallback_dir / f"{provider}.key"
-            key_file.write_text(encoded, encoding="utf-8")
+            key_file.write_bytes(encrypted_data)
             # Set restrictive permissions (Windows-only, silent on Unix)
             if os.name == "nt":
                 os.chmod(key_file, 0o600)

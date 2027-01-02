@@ -216,8 +216,9 @@ if __name__ == "__main__":
 class TemplateLibrary(QWidget):
     """Template library for creating new projects from predefined templates."""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, language_manager=None):
         super().__init__(parent)
+        self.language_manager = language_manager
         self._selected_template = None
         self._setup_ui()
 
@@ -227,7 +228,7 @@ class TemplateLibrary(QWidget):
         layout.setSpacing(10)
 
         # Title
-        title = QLabel("Project Templates")
+        title = QLabel(self.language_manager.get("templates.manager", "Project Templates"))
         title.setObjectName("templateTitle")
         title.setStyleSheet("font-size: 14pt; font-weight: 700;")
         layout.addWidget(title)
@@ -235,7 +236,7 @@ class TemplateLibrary(QWidget):
         # Search bar
         search_layout = QHBoxLayout()
         self.search_input = QLineEdit()
-        self.search_input.setPlaceholderText("Search templates...")
+        self.search_input.setPlaceholderText(self.language_manager.get("templates.search", "Search templates..."))
         self.search_input.setObjectName("templateSearch")
         search_layout.addWidget(self.search_input)
         layout.addLayout(search_layout)
@@ -255,7 +256,7 @@ class TemplateLibrary(QWidget):
         preview_layout = QVBoxLayout(preview_panel)
         preview_layout.setContentsMargins(0, 0, 0, 0)
 
-        preview_title = QLabel("Template Preview")
+        preview_title = QLabel(self.language_manager.get("templates.preview", "Template Preview"))
         preview_title.setStyleSheet("font-weight: 600;")
         preview_layout.addWidget(preview_title)
 
@@ -272,7 +273,7 @@ class TemplateLibrary(QWidget):
 
         # Bottom buttons
         bottom_layout = QHBoxLayout()
-        self.create_btn = QPushButton("Create Project from Template")
+        self.create_btn = QPushButton(self.language_manager.get("templates.create", "Create Project from Template"))
         self.create_btn.setObjectName("createProjectBtn")
         self.create_btn.setEnabled(False)
         self.create_btn.clicked.connect(self._create_project)
@@ -341,14 +342,14 @@ class TemplateLibrary(QWidget):
         # Ask for project directory
         from PySide6.QtWidgets import QInputDialog
         dir_path = QFileDialog.getExistingDirectory(
-            self, "Select Project Directory"
+            self, self.language_manager.get("templates.select_dir", "Select Project Directory")
         )
         if not dir_path:
             return
 
         # Ask for project name
         project_name, ok = QInputDialog.getText(
-            self, "Project Name", "Enter project name:"
+            self, "Project Name", self.language_manager.get("templates.project_name", "Enter project name:")
         )
         if not ok or not project_name:
             return
@@ -356,7 +357,9 @@ class TemplateLibrary(QWidget):
         project_dir = Path(dir_path) / project_name
         if project_dir.exists():
             QMessageBox.warning(
-                self, "Error", f"Directory already exists: {project_dir}"
+                self,
+                self.language_manager.get("templates.error", "Error"),
+                self.language_manager.get("templates.dir_exists", "Directory already exists: {path}").format(path=project_dir),
             )
             return
 
@@ -369,10 +372,16 @@ class TemplateLibrary(QWidget):
                     f.write(content)
 
             QMessageBox.information(
-                self, "Success", f"Project created at:\n{project_dir}"
+                self,
+                self.language_manager.get("templates.success", "Success"),
+                self.language_manager.get("templates.project_created", "Project created at:\n{path}").format(path=project_dir),
             )
         except Exception as e:
-            QMessageBox.critical(self, "Error", f"Failed to create project:\n{e}")
+            QMessageBox.critical(
+                self,
+                self.language_manager.get("templates.error", "Error"),
+                self.language_manager.get("templates.failed_create", "Failed to create project:\n{error}").format(error=e),
+            )
 
     def get_templates(self):
         """Return all available templates."""

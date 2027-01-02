@@ -48,7 +48,9 @@
     "projects.run_tests": "ЗАПУСТИТЬ ТЕСТЫ",
     "projects.prepare_repair": "ПОДГОТОВИТЬ РЕМОНТ",
     "projects.cancel_patch": "ОТМЕНИТЬ РЕМОНТ",
-    "projects.apply_patch": "ПРИМЕНИТЬ РЕМОНТ"
+    "projects.apply_patch": "ПРИМЕНИТЬ РЕМОНТ",
+    "projects.all_tags": "ВСЕ ТЕГИ",
+    "projects.filtered_count": "Найдено: {count} из {total}"
   },
   "en": {
     "projects.intro": "Create projects, add source files and validate Python syntax.",
@@ -99,6 +101,8 @@
     "projects.run_tests": "RUN TESTS",
     "projects.prepare_repair": "PREPARE REPAIR",
     "projects.cancel_patch": "CANCEL REPAIR",
-    "projects.apply_patch": "APPLY REPAIR"
+    "projects.apply_patch": "APPLY REPAIR",
+    "projects.all_tags": "ALL TAGS",
+    "projects.filtered_count": "Found: {count} of {total}"
   }
 }

@@ -20,6 +20,31 @@ from app.core._path_utils import DATA_DIR
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
+# In-memory cache for settings
+# ---------------------------------------------------------------------------
+
+_settings_cache: Optional[dict[str, Any]] = None
+_cache_mtime: Optional[float] = None
+
+
+def _invalidate_cache() -> None:
+    """Clear the in-memory settings cache."""
+    global _settings_cache, _cache_mtime
+    _settings_cache = None
+    _cache_mtime = None
+
+
+def _is_cache_valid(path: Path) -> bool:
+    """Check if the cache is still valid based on file modification time."""
+    global _cache_mtime
+    if _cache_mtime is None:
+        return False
+    try:
+        return path.stat().st_mtime == _cache_mtime
+    except OSError:
+        return False
+
+# ---------------------------------------------------------------------------
 # Default settings
 # ---------------------------------------------------------------------------
 
@@ -73,24 +98,46 @@ def _settings_path() -> Path:
 def load_settings() -> dict[str, Any]:
     """Load settings from JSON file, merging with defaults.
 
+    Uses in-memory caching to avoid repeated disk reads. Cache is invalidated
+    when save_settings() is called.
+
     Returns
     -------
     dict
         A dict with all settings. Missing keys fall back to DEFAULT_SETTINGS.
     """
+    global _settings_cache, _cache_mtime
     path = _settings_path()
+
+    if _is_cache_valid(path) and _settings_cache is not None:
+        return _deep_copy(_settings_cache)
+
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        mtime = None
+
     if not path.exists():
-        return _deep_copy(DEFAULT_SETTINGS)
+        _settings_cache = _deep_copy(DEFAULT_SETTINGS)
+        _cache_mtime = mtime
+        return _deep_copy(_settings_cache)
 
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             logger.warning("Settings file is not a JSON object, using defaults.")
-            return _deep_copy(DEFAULT_SETTINGS)
-        return _merge_defaults(data)
+            _settings_cache = _deep_copy(DEFAULT_SETTINGS)
+            _cache_mtime = mtime
+            return _deep_copy(_settings_cache)
+        merged = _merge_defaults(data)
+        _settings_cache = merged
+        _cache_mtime = mtime
+        return merged
     except (OSError, json.JSONDecodeError) as exc:
         logger.warning("Failed to load settings: %s - using defaults.", exc)
-        return _deep_copy(DEFAULT_SETTINGS)
+        _settings_cache = _deep_copy(DEFAULT_SETTINGS)
+        _cache_mtime = mtime
+        return _deep_copy(_settings_cache)
 
 
 def save_settings(settings: Optional[dict[str, Any]] = None) -> None:
@@ -100,7 +147,12 @@ def save_settings(settings: Optional[dict[str, Any]] = None) -> None:
     ----------
     settings : dict, optional
         If ``None``, loads current settings, saves them.
+
+    Notes
+    -----
+    Invalidates the in-memory settings cache after writing.
     """
+    global _settings_cache, _cache_mtime
     if settings is None:
         settings = load_settings()
 
@@ -110,6 +162,8 @@ def save_settings(settings: Optional[dict[str, Any]] = None) -> None:
         json.dumps(settings, ensure_ascii=False, indent=4) + "\n",
         encoding="utf-8",
     )
+    # Invalidate cache after writing
+    _invalidate_cache()
 
 
 def get_setting(key: str, default: Any = None) -> Any:

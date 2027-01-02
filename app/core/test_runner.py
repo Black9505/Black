@@ -8,6 +8,31 @@ from ._path_utils import PROJECTS_DIR, _is_link, iter_files_safe
 
 __all__ = ["TestRunner"]
 
+# Lazy imports to avoid circular imports
+_ProjectTestEnvironment = None
+_WindowsSandboxRunner = None
+
+
+def _import_sandbox_modules():
+    """Import sandbox modules lazily to avoid circular imports."""
+    global _ProjectTestEnvironment, _WindowsSandboxRunner
+    if _ProjectTestEnvironment is not None:
+        return
+    try:
+        from .project_environment import ProjectTestEnvironment
+        from .windows_sandbox import WindowsSandboxRunner
+        _ProjectTestEnvironment = ProjectTestEnvironment
+        _WindowsSandboxRunner = WindowsSandboxRunner
+    except ImportError:
+        try:
+            from project_environment import ProjectTestEnvironment
+            from windows_sandbox import WindowsSandboxRunner
+            _ProjectTestEnvironment = ProjectTestEnvironment
+            _WindowsSandboxRunner = WindowsSandboxRunner
+        except ImportError:
+            _ProjectTestEnvironment = None
+            _WindowsSandboxRunner = None
+
 
 class TestRunner:
     def __init__(self, workspace_root=None):
@@ -67,12 +92,15 @@ class TestRunner:
                 "execution_environment": "Windows Sandbox",
             }
         try:
-            try:
-                from .project_environment import ProjectTestEnvironment
-                from .windows_sandbox import WindowsSandboxRunner
-            except ImportError:
-                from project_environment import ProjectTestEnvironment
-                from windows_sandbox import WindowsSandboxRunner
+            _import_sandbox_modules()
+            if _ProjectTestEnvironment is None or _WindowsSandboxRunner is None:
+                return {
+                    "success": False,
+                    "status": "SANDBOX_UNAVAILABLE",
+                    "return_code": None,
+                    "output": "Sandbox modules not available.",
+                    "execution_environment": "Windows Sandbox",
+                }
 
             if not self.has_test_files(project_name):
                 return {
@@ -117,8 +145,8 @@ class TestRunner:
             "=" * 60,
             f"Project: {project_name}",
             f"Execution environment: " f"{result.get('execution_environment', 'not recorded')}",
-            f"Status: {result['status']}",
-            f"Success: {result['success']}",
+            f"Status: {result.get('status', 'UNKNOWN')}",
+            f"Success: {result.get('success', False)}",
             "",
             "OUTPUT",
             "-" * 60,

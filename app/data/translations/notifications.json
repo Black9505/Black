@@ -1,0 +1,14 @@
+{
+  "ru": {
+    "notifications.title": "УВЕДОМЛЕНИЯ",
+    "notifications.count": "Всего: {count} уведомлений",
+    "notifications.empty": "Уведомлений пока нет",
+    "notifications.clear": "ОЧИСТИТЬ ВСЕ"
+  },
+  "en": {
+    "notifications.title": "NOTIFICATIONS",
+    "notifications.count": "Total: {count} notifications",
+    "notifications.empty": "No notifications yet",
+    "notifications.clear": "CLEAR ALL"
+  }
+}

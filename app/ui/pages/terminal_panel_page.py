@@ -73,8 +73,9 @@ class TerminalWorker(QThread):
 class TerminalPanel(QWidget):
     """A simple terminal panel for executing shell commands."""
 
-    def __init__(self, parent=None, working_dir=None):
+    def __init__(self, parent=None, working_dir=None, language_manager=None):
         super().__init__(parent)
+        self.language_manager = language_manager
         self._working_dir = working_dir or os.getcwd()
         self._history = []
         self._history_index = -1
@@ -87,7 +88,24 @@ class TerminalPanel(QWidget):
 
         Returns (is_valid, error_message).
         """
-        # Check for dangerous patterns
+        # Strip leading/trailing whitespace
+        command = command.strip()
+        if not command:
+            return False, "Empty command"
+
+        # Block shell metacharacters that enable injection
+        for pattern in ["&&", "||", ";", "|", "`", "$(", ">>", ">", "<"]:
+            # Allow pipe in "python script.py | findstr" only for specific safe patterns
+            if pattern == "|" and command.startswith("python") and "| findstr" in command:
+                continue
+            # Allow redirect for "python script.py > output.txt" only for specific safe patterns
+            if pattern == ">" and command.startswith("python") and "> " in command:
+                continue
+            # Block all other metacharacters
+            if pattern in command:
+                return False, f"Blocked: command contains '{pattern}'"
+
+        # Block dangerous built-ins and patterns
         cmd_lower = command.lower()
         for pattern in DANGEROUS_PATTERNS:
             if pattern.lower() in cmd_lower:
@@ -108,6 +126,13 @@ class TerminalPanel(QWidget):
         if cmd_name not in ALLOWED_COMMANDS:
             return False, f"Blocked: '{cmd_name}' not in allowed commands"
 
+        # Block dangerous argument patterns (e.g., python -c "import os; os.system(...)")
+        dangerous_args = ["-c ", "-C ", "--command", "exec(", "eval(", "import os", "import subprocess"]
+        args = command[len(parts[0]):].lower()
+        for dangerous in dangerous_args:
+            if dangerous in args:
+                return False, f"Blocked: dangerous argument pattern '{dangerous.strip()}'"
+
         return True, ""
 
     def _setup_ui(self):
@@ -123,7 +148,7 @@ class TerminalPanel(QWidget):
         if not mono.exactMatch():
             mono.setFamily("Consolas")
         self.output_area.setFont(mono)
-        self.output_area.setPlaceholderText("Command output will appear here...")
+        self.output_area.setPlaceholderText(self.language_manager.get("terminal.output_placeholder", "Command output will appear here..."))
 
         # Input area
         input_layout = QHBoxLayout()
@@ -136,11 +161,11 @@ class TerminalPanel(QWidget):
         self.input_field.returnPressed.connect(self._execute_command)
         self.input_field.installEventFilter(self)
         
-        execute_btn = QPushButton("Run")
+        execute_btn = QPushButton(self.language_manager.get("terminal.run", "Run"))
         execute_btn.setObjectName("executeBtn")
         execute_btn.clicked.connect(self._execute_command)
-        
-        clear_btn = QPushButton("Clear")
+
+        clear_btn = QPushButton(self.language_manager.get("terminal.clear", "Clear"))
         clear_btn.setObjectName("clearBtn")
         clear_btn.clicked.connect(self._clear_output)
         
@@ -153,7 +178,7 @@ class TerminalPanel(QWidget):
         layout.addLayout(input_layout)
         
         # Welcome message
-        self._append_output(f"Terminal ready. Working directory: {self._working_dir}\n")
+        self._append_output(f"{self.language_manager.get('terminal.ready', 'Terminal ready. Working directory:')} {self._working_dir}\n")
         self.input_field.setFocus()
 
     def _execute_command(self):
@@ -165,7 +190,8 @@ class TerminalPanel(QWidget):
         # Validate command for security
         is_valid, error_msg = self._validate_command(command)
         if not is_valid:
-            self._append_output(f"[BLOCKED] {error_msg}\n")
+            blocked_msg = self.language_manager.get("terminal.blocked", "[BLOCKED] {error}")
+            self._append_output(f"{blocked_msg.format(error=error_msg)}\n")
             return
 
         # Add to history
@@ -178,7 +204,7 @@ class TerminalPanel(QWidget):
 
         # Run in background thread
         if self._worker and self._worker.isRunning():
-            self._append_output("Previous command still running...\n")
+            self._append_output(f"{self.language_manager.get('terminal.prev_running', 'Previous command still running...')}\n")
             return
 
         self._worker = TerminalWorker(command, cwd=self._working_dir)
@@ -198,7 +224,8 @@ class TerminalPanel(QWidget):
 
     def _on_command_finished(self, returncode):
         """Handle command completion."""
-        self._append_output(f"[Exited with code: {returncode}]\n")
+        exited_msg = self.language_manager.get("terminal.exited", "[Exited with code: {code}]")
+        self._append_output(f"{exited_msg.format(code=returncode)}\n")
 
     def _clear_output(self):
         """Clear the output area."""
@@ -260,7 +287,7 @@ class TerminalPanel(QWidget):
         self._append_output(f"$ {command}\n")
         self.input_field.clear()
         if self._worker and self._worker.isRunning():
-            self._append_output("Previous command still running...\n")
+            self._append_output(f"{self.language_manager.get('terminal.prev_running', 'Previous command still running...')}\n")
             return
         self._worker = TerminalWorker(command, cwd=self._working_dir)
         self._worker.output.connect(self._append_output)

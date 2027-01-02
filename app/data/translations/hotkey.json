@@ -1,0 +1,12 @@
+{
+  "ru": {
+    "hotkey.save_session": "Сохранить сессию",
+    "hotkey.run_tests": "Запустить тесты",
+    "hotkey.build_exe": "Собрать EXE"
+  },
+  "en": {
+    "hotkey.save_session": "Save session",
+    "hotkey.run_tests": "Run tests",
+    "hotkey.build_exe": "Build EXE"
+  }
+}

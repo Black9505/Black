@@ -57,7 +57,7 @@ class DashboardPage(QWidget):
         # Header with refresh button
         header_layout = QHBoxLayout()
         header_layout.addStretch()
-        self.refresh_button = QPushButton("REFRESH")
+        self.refresh_button = QPushButton(self.language_manager.get("dashboard.refresh", "REFRESH"))
         self.refresh_button.setObjectName("Action")
         header_layout.addWidget(self.refresh_button)
         self._main_layout.addLayout(header_layout)
@@ -69,16 +69,17 @@ class DashboardPage(QWidget):
         self.card_labels = {}
         card_titles = ["LOCAL AI", "GPU", "MEMORY", "PYTHON", "WORKSPACE", "MODE"]
         card_details = {
-            "LOCAL AI": "Checking...",
-            "GPU": "Checking...",
-            "MEMORY": "Checking...",
-            "PYTHON": "Checking...",
+            "LOCAL AI": self.language_manager.get("LOCAL AI", ["LOCAL AI", "Checking..."])[1],
+            "GPU": self.language_manager.get("GPU", ["GPU", "Checking..."])[1],
+            "MEMORY": self.language_manager.get("MEMORY", ["MEMORY", "Checking..."])[1],
+            "PYTHON": self.language_manager.get("PYTHON", ["PYTHON", "PYTHON"])[1],
             "WORKSPACE": str(self.app_root),
-            "MODE": "LOCAL / OFFLINE READY",
+            "MODE": self.language_manager.get("MODE", ["MODE", "LOCAL / OFFLINE READY"])[1],
         }
 
         for i, title in enumerate(card_titles):
-            card_widget = _make_card(title, card_details[title])
+            card_title = self.language_manager.get(title, [title, ""])[0]
+            card_widget = _make_card(card_title, card_details[title])
             labels = card_widget.findChildren(QLabel)
             self.card_labels[title] = labels[1]
             grid.addWidget(card_widget, i // 3, i % 3)
@@ -88,11 +89,8 @@ class DashboardPage(QWidget):
 
         # Development status card
         status_card = _make_card(
-            "DEVELOPMENT STATUS",
-            self.language_manager.get(
-                "page.development_status",
-                "Core AI, project, sandbox and build workflows are implemented.",
-            ),
+            self.language_manager.get("DEVELOPMENT STATUS", ["DEVELOPMENT STATUS", ""])[0],
+            self.language_manager.get("DEVELOPMENT STATUS", ["", "Core AI, project, sandbox and build workflows are implemented."])[1],
         )
         status_labels = status_card.findChildren(QLabel)
         self.status_card_labels = status_labels
@@ -100,11 +98,8 @@ class DashboardPage(QWidget):
 
         # Next milestone card
         milestone_card = _make_card(
-            "NEXT MILESTONE",
-            self.language_manager.get(
-                "page.next_milestone",
-                "Run diagnostics and validate the complete Windows desktop workflow.",
-            ),
+            self.language_manager.get("NEXT MILESTONE", ["NEXT MILESTONE", ""])[0],
+            self.language_manager.get("NEXT MILESTONE", ["", "Run diagnostics and validate the complete Windows desktop workflow."])[1],
         )
         milestone_labels = milestone_card.findChildren(QLabel)
         self.milestone_card_labels = milestone_labels
@@ -125,7 +120,7 @@ class DashboardPage(QWidget):
         section_layout.setContentsMargins(0, 0, 0, 0)
         section_layout.setSpacing(8)
 
-        title = QLabel("RECENT PROJECTS")
+        title = QLabel(self.language_manager.get("dashboard.recent_projects", "RECENT PROJECTS"))
         title.setStyleSheet("font-size: 11pt; font-weight: 700; color: #8B5CF6;")
         section_layout.addWidget(title)
 
@@ -138,18 +133,18 @@ class DashboardPage(QWidget):
         bottom_layout = QHBoxLayout()
         bottom_layout.setSpacing(8)
 
-        self.open_recent_btn = QPushButton("OPEN SELECTED")
+        self.open_recent_btn = QPushButton(self.language_manager.get("dashboard.open_selected", "OPEN SELECTED"))
         self.open_recent_btn.setObjectName("Action")
         self.open_recent_btn.setEnabled(False)
         self.open_recent_btn.setMinimumHeight(32)
         bottom_layout.addWidget(self.open_recent_btn)
 
-        self.add_recent_btn = QPushButton("ADD PROJECT")
+        self.add_recent_btn = QPushButton(self.language_manager.get("dashboard.add_project", "ADD PROJECT"))
         self.add_recent_btn.setObjectName("Action")
         self.add_recent_btn.setMinimumHeight(32)
         bottom_layout.addWidget(self.add_recent_btn)
 
-        self.clear_recent_btn = QPushButton("CLEAR")
+        self.clear_recent_btn = QPushButton(self.language_manager.get("dashboard.clear", "CLEAR"))
         self.clear_recent_btn.setObjectName("Secondary")
         self.clear_recent_btn.setMinimumHeight(32)
         bottom_layout.addWidget(self.clear_recent_btn)
@@ -174,17 +169,17 @@ class DashboardPage(QWidget):
         section_layout.setContentsMargins(0, 0, 0, 0)
         section_layout.setSpacing(8)
 
-        title = QLabel("PROJECT STATUS")
+        title = QLabel(self.language_manager.get("dashboard.project_status", "PROJECT STATUS"))
         title.setStyleSheet("font-size: 11pt; font-weight: 700; color: #8B5CF6;")
         section_layout.addWidget(title)
 
         # Test status
         test_layout = QHBoxLayout()
-        test_label = QLabel("TESTS:")
+        test_label = QLabel(self.language_manager.get("dashboard.tests", "TESTS:"))
         test_label.setStyleSheet("font-weight: 600;")
         test_layout.addWidget(test_label)
 
-        self.test_status_label = QLabel("● NOT RUN")
+        self.test_status_label = QLabel(f"● {self.language_manager.get('dashboard.not_run', 'NOT RUN')}")
         self.test_status_label.setObjectName("Muted")
         test_layout.addWidget(self.test_status_label)
         test_layout.addStretch()
@@ -192,7 +187,7 @@ class DashboardPage(QWidget):
 
         # Coverage progress bar
         coverage_layout = QHBoxLayout()
-        coverage_label = QLabel("COVERAGE:")
+        coverage_label = QLabel(self.language_manager.get("dashboard.coverage", "COVERAGE:"))
         coverage_label.setStyleSheet("font-weight: 600;")
         coverage_layout.addWidget(coverage_label)
 
@@ -207,11 +202,11 @@ class DashboardPage(QWidget):
 
         # Build status
         build_layout = QHBoxLayout()
-        build_label = QLabel("BUILD:")
+        build_label = QLabel(self.language_manager.get("dashboard.build", "BUILD:"))
         build_label.setStyleSheet("font-weight: 600;")
         build_layout.addWidget(build_label)
 
-        self.build_status_label = QLabel("● NOT BUILT")
+        self.build_status_label = QLabel(f"● {self.language_manager.get('dashboard.not_built', 'NOT BUILT')}")
         self.build_status_label.setObjectName("Muted")
         build_layout.addWidget(self.build_status_label)
         build_layout.addStretch()
@@ -285,16 +280,16 @@ class DashboardPage(QWidget):
     def update_test_status(self, passed: bool, total: int, failed: int = 0):
         """Update the test status indicator."""
         if failed > 0:
-            self.test_status_label.setText(f"● FAILED ({failed}/{total})")
+            self.test_status_label.setText(f"● {self.language_manager.get('dashboard.failed', 'FAILED')} ({failed}/{total})")
             self.test_status_label.setStyleSheet("color: #EF4444; font-weight: 700;")
         elif isinstance(passed, bool) and passed and failed == 0:
-            self.test_status_label.setText(f"● ALL PASSED ({total})")
+            self.test_status_label.setText(f"● {self.language_manager.get('dashboard.all_passed', 'ALL PASSED')} ({total})")
             self.test_status_label.setStyleSheet("color: #10B981; font-weight: 700;")
         elif isinstance(passed, int) and passed < total:
-            self.test_status_label.setText(f"● IN PROGRESS ({passed}/{total})")
+            self.test_status_label.setText(f"● {self.language_manager.get('dashboard.in_progress', 'IN PROGRESS')} ({passed}/{total})")
             self.test_status_label.setStyleSheet("color: #F59E0B; font-weight: 700;")
         elif isinstance(passed, int) and passed >= total:
-            self.test_status_label.setText(f"● ALL PASSED ({total})")
+            self.test_status_label.setText(f"● {self.language_manager.get('dashboard.all_passed', 'ALL PASSED')} ({total})")
             self.test_status_label.setStyleSheet("color: #10B981; font-weight: 700;")
 
     def update_coverage(self, percentage: int):

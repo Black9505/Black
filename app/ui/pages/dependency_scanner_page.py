@@ -184,8 +184,9 @@ class ScanWorker(QThread):
 class DependencyScanner(QWidget):
     """Scan project dependencies for vulnerabilities and updates."""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, language_manager=None):
         super().__init__(parent)
+        self.language_manager = language_manager
         self._current_scan = None
         self._scan_results = None
         self._setup_ui()
@@ -196,37 +197,37 @@ class DependencyScanner(QWidget):
         layout.setSpacing(10)
 
         # Title
-        title = QLabel("Dependency Scanner")
+        title = QLabel(self.language_manager.get("dep_scanner.title", "Dependency Scanner"))
         title.setObjectName("scannerTitle")
         title.setStyleSheet("font-size: 14pt; font-weight: 700;")
         layout.addWidget(title)
 
         # Controls
         controls_layout = QHBoxLayout()
-        
+
         self.project_path_input = QLineEdit()
-        self.project_path_input.setPlaceholderText("Project path (default: current directory)")
+        self.project_path_input.setPlaceholderText(self.language_manager.get("dep_scanner.project_path", "Project path (default: current directory)"))
         self.project_path_input.setObjectName("projectPathInput")
-        
-        browse_btn = QPushButton("Browse")
+
+        browse_btn = QPushButton(self.language_manager.get("dep_scanner.browse", "Browse"))
         browse_btn.setObjectName("browseBtn")
         browse_btn.clicked.connect(self._browse_project)
-        
-        self.scan_btn = QPushButton("Start Scan")
+
+        self.scan_btn = QPushButton(self.language_manager.get("dep_scanner.start_scan", "Start Scan"))
         self.scan_btn.setObjectName("startScanBtn")
         self.scan_btn.clicked.connect(self._start_scan)
-        
-        self.stop_btn = QPushButton("Stop")
+
+        self.stop_btn = QPushButton(self.language_manager.get("dep_scanner.stop", "Stop"))
         self.stop_btn.setObjectName("stopBtn")
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self._stop_scan)
-        
-        export_btn = QPushButton("Export Results")
+
+        export_btn = QPushButton(self.language_manager.get("dep_scanner.export_results", "Export Results"))
         export_btn.setObjectName("exportBtn")
         export_btn.setEnabled(False)
         export_btn.clicked.connect(self._export_results)
-        
-        controls_layout.addWidget(QLabel("Project:"))
+
+        controls_layout.addWidget(QLabel(self.language_manager.get("dep_scanner.project", "Project:")))
         controls_layout.addWidget(self.project_path_input, 1)
         controls_layout.addWidget(browse_btn)
         controls_layout.addWidget(self.scan_btn)
@@ -244,16 +245,16 @@ class DependencyScanner(QWidget):
 
         # Summary cards
         summary_layout = QHBoxLayout()
-        
-        self.total_label = QLabel("Total: 0")
+
+        self.total_label = QLabel(self.language_manager.get("dep_scanner.total", "Total: 0"))
         self.total_label.setObjectName("summaryTotal")
         self.total_label.setStyleSheet("font-size: 12pt; font-weight: bold;")
-        
-        self.vuln_label = QLabel("Vulnerable: 0")
+
+        self.vuln_label = QLabel(self.language_manager.get("dep_scanner.vulnerable", "Vulnerable: 0"))
         self.vuln_label.setObjectName("summaryVuln")
         self.vuln_label.setStyleSheet("font-size: 12pt; font-weight: bold; color: #ff4444;")
-        
-        self.outdated_label = QLabel("Outdated: 0")
+
+        self.outdated_label = QLabel(self.language_manager.get("dep_scanner.outdated", "Outdated: 0"))
         self.outdated_label.setObjectName("summaryOutdated")
         self.outdated_label.setStyleSheet("font-size: 12pt; font-weight: bold; color: #ffaa00;")
         
@@ -265,22 +266,22 @@ class DependencyScanner(QWidget):
 
         # Tabs for results
         self.tabs = QTabWidget()
-        
+
         # Vulnerabilities tab
         vuln_widget = self._create_vulnerabilities_tab()
-        self.tabs.addTab(vuln_widget, "Vulnerabilities")
-        
+        self.tabs.addTab(vuln_widget, self.language_manager.get("dep_scanner.vulnerabilities", "Vulnerabilities"))
+
         # Outdated tab
         outdated_widget = self._create_outdated_tab()
-        self.tabs.addTab(outdated_widget, "Outdated")
-        
+        self.tabs.addTab(outdated_widget, self.language_manager.get("dep_scanner.outdated", "Outdated"))
+
         # All packages tab
         all_widget = self._create_all_packages_tab()
-        self.tabs.addTab(all_widget, "All Packages")
-        
+        self.tabs.addTab(all_widget, self.language_manager.get("dep_scanner.all_packages", "All Packages"))
+
         # Log tab
         log_widget = self._create_log_tab()
-        self.tabs.addTab(log_widget, "Log")
+        self.tabs.addTab(log_widget, self.language_manager.get("dep_scanner.log", "Log"))
 
         layout.addWidget(self.tabs)
 
@@ -330,7 +331,7 @@ class DependencyScanner(QWidget):
         self.log_output.setFont(mono)
         layout.addWidget(self.log_output)
 
-        clear_btn = QPushButton("Clear Log")
+        clear_btn = QPushButton(self.language_manager.get("terminal.clear", "Clear Log"))
         clear_btn.clicked.connect(self.log_output.clear)
         layout.addWidget(clear_btn)
 
@@ -338,7 +339,9 @@ class DependencyScanner(QWidget):
 
     def _browse_project(self):
         """Open file dialog to select project directory."""
-        dir_path = QFileDialog.getExistingDirectory(self, "Select Project Directory")
+        dir_path = QFileDialog.getExistingDirectory(
+            self, self.language_manager.get("dep_scanner.select_project_dir", "Select Project Directory")
+        )
         if dir_path:
             self.project_path_input.setText(dir_path)
 
@@ -381,9 +384,13 @@ class DependencyScanner(QWidget):
         self.progress_bar.setVisible(False)
         
         if success:
-            QMessageBox.information(self, "Scan Complete", "Dependency scan completed successfully.")
+            QMessageBox.information(self,
+                self.language_manager.get("dep_scanner.scan_complete", "Scan Complete"),
+                self.language_manager.get("dep_scanner.scan_complete", "Dependency scan completed successfully."))
         else:
-            QMessageBox.warning(self, "Scan Failed", "Dependency scan failed. Check the log for details.")
+            QMessageBox.warning(self,
+                self.language_manager.get("dep_scanner.scan_failed", "Scan Failed"),
+                self.language_manager.get("dep_scanner.scan_failed", "Dependency scan failed. Check the log for details."))
 
     def _display_results(self, results):
         """Display scan results in the UI."""
@@ -409,24 +416,34 @@ class DependencyScanner(QWidget):
         # Populate vulnerability list
         self.vuln_list.clear()
         for pkg in results['vulnerable_packages']:
-            item = QListWidgetItem(f"[VULNERABLE] {pkg.get('name', 'unknown')} ({pkg.get('version', '?')})")
+            name = pkg.get('name', 'unknown')
+            version = pkg.get('version', '?')
+            text = self.language_manager.get("dep_scanner.vulnerable_pkg", "[VULNERABLE] {name} ({version})")
+            text = text.format(name=name, version=version)
+            item = QListWidgetItem(text)
             item.setForeground(Qt.GlobalColor.red)
             self.vuln_list.addItem(item)
 
         # Populate outdated list
         self.outdated_list.clear()
         for pkg in results['outdated_packages']:
-            item = QListWidgetItem(
-                f"[OUTDATED] {pkg.get('name', '?')} "
-                f"{pkg.get('current_version', '?')} -> {pkg.get('latest_version', '?')}"
-            )
+            name = pkg.get('name', '?')
+            current = pkg.get('current_version', '?')
+            latest = pkg.get('latest_version', '?')
+            text = self.language_manager.get("dep_scanner.outdated_pkg", "[OUTDATED] {name} {current} -> {latest}")
+            text = text.format(name=name, current=current, latest=latest)
+            item = QListWidgetItem(text)
             item.setForeground(Qt.GlobalColor.darkYellow)
             self.outdated_list.addItem(item)
 
         # Populate all packages list
         self.all_list.clear()
         for pkg in results.get('clean_packages', []):
-            item = QListWidgetItem(f"[CLEAN] {pkg.get('name', '?')} ({pkg.get('version', '?')})")
+            name = pkg.get('name', '?')
+            version = pkg.get('version', '?')
+            text = self.language_manager.get("dep_scanner.clean_pkg", "[CLEAN] {name} ({version})")
+            text = text.format(name=name, version=version)
+            item = QListWidgetItem(text)
             item.setForeground(Qt.GlobalColor.darkGreen)
             self.all_list.addItem(item)
 
@@ -439,7 +456,7 @@ class DependencyScanner(QWidget):
             return
 
         file_path, _ = QFileDialog.getSaveFileName(
-            self, "Export Results", "", "JSON Files (*.json);;CSV Files (*.csv)"
+            self, self.language_manager.get("dep_scanner.export", "Export Results"), "", "JSON Files (*.json);;CSV Files (*.csv)"
         )
         
         if not file_path:
@@ -461,9 +478,13 @@ class DependencyScanner(QWidget):
                     for pkg in self._scan_results.get('clean_packages', []):
                         writer.writerow([pkg.get('name', ''), pkg.get('version', ''), 'CLEAN'])
             
-            QMessageBox.information(self, "Success", f"Results exported to:\n{file_path}")
+            QMessageBox.information(self,
+                self.language_manager.get("dep_scanner.success", "Success"),
+                self.language_manager.get("dep_scanner.export_success", "Results exported to:\n{path}").format(path=file_path))
         except Exception as e:
-            QMessageBox.critical(self, "Error", f"Failed to export:\n{e}")
+            QMessageBox.critical(self,
+                self.language_manager.get("dep_scanner.error", "Error"),
+                self.language_manager.get("dep_scanner.export_failed", "Failed to export:\n{error}").format(error=e))
 
     def get_scan_results(self):
         """Return the last scan results."""

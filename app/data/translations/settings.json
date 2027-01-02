@@ -23,7 +23,17 @@
     "settings.backup_error": "Ошибка: {error}",
     "settings.backup_select": "Выберите бэкап для восстановления",
     "settings.backup_deleted": "Бэкап удалён: {name}",
-    "settings.backup_auto_failed": "Не удалось создать автobackup"
+    "settings.backup_auto_failed": "Не удалось создать автobackup",
+    "settings.error_name_model_required": "Name and Model are required",
+    "settings.error_api_key_required": "API Key is required for {provider}",
+    "settings.error_invalid_url": "Invalid URL scheme: {url}",
+    "settings.info_select_model_remove": "Please select a model to remove",
+    "settings.confirm_remove": "Confirm Remove",
+    "settings.compare_models": "Compare Models",
+    "settings.comparison_results": "Model Comparison Results",
+    "settings.not_enough_models": "Not Enough Models",
+    "settings.not_enough_models_body": "At least 2 enabled models required for comparison",
+    "settings.comparison_failed": "Comparison Failed"
   },
   "en": {
     "settings.theme_status": "Theme applied: {theme}",
@@ -49,6 +59,16 @@
     "settings.backup_error": "Error: {error}",
     "settings.backup_select": "Select a backup to restore",
     "settings.backup_deleted": "Backup deleted: {name}",
-    "settings.backup_auto_failed": "Failed to create auto-backup"
+    "settings.backup_auto_failed": "Failed to create auto-backup",
+    "settings.error_name_model_required": "Name and Model are required",
+    "settings.error_api_key_required": "API Key is required for {provider}",
+    "settings.error_invalid_url": "Invalid URL scheme: {url}",
+    "settings.info_select_model_remove": "Please select a model to remove",
+    "settings.confirm_remove": "Confirm Remove",
+    "settings.compare_models": "Compare Models",
+    "settings.comparison_results": "Model Comparison Results",
+    "settings.not_enough_models": "Not Enough Models",
+    "settings.not_enough_models_body": "At least 2 enabled models required for comparison",
+    "settings.comparison_failed": "Comparison Failed"
   }
 }

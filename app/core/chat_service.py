@@ -217,6 +217,8 @@ class ChatService:
         - ``"User: message"`` / ``"Пользователь: message"``
         - ``"AI: message"`` / ``"Assistant: message"``
 
+        Empty lines between messages are ignored and not included in content.
+
         Parameters
         ----------
         history_text : str
@@ -233,6 +235,10 @@ class ChatService:
         current_content = []
 
         for line in lines:
+            # Skip empty lines — they are just visual separators in the UI
+            if not line.strip():
+                continue
+
             if line.startswith("User:") or line.startswith("Пользователь:"):
                 if current_role and current_content:
                     messages.append(

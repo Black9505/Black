@@ -22,7 +22,7 @@ GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 GITHUB_RAW_URL = f"https://github.com/{GITHUB_REPO}/releases/download"
 
 # Current version (imported from app)
-CURRENT_VERSION = "1.5.0"
+CURRENT_VERSION = "1.7.1"
 
 
 class UpdateInfo:

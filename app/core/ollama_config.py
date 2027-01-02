@@ -22,6 +22,28 @@ __all__ = [
     "get_verify_ssl",
 ]
 
+# ---------------------------------------------------------------------------
+# In-memory cache for Ollama config
+# ---------------------------------------------------------------------------
+
+_ollama_config_cache: Optional[dict] = None
+_config_cache_project: Optional[str] = None
+
+
+def _invalidate_ollama_cache(project_root: Optional[Path] = None) -> None:
+    """Clear the in-memory Ollama config cache."""
+    global _ollama_config_cache, _config_cache_project
+    if project_root is None:
+        # Global cache invalidation
+        _ollama_config_cache = None
+        _config_cache_project = None
+    else:
+        # Invalidate specific project cache
+        project_key = str(project_root.resolve())
+        if _config_cache_project == project_key:
+            _ollama_config_cache = None
+
+
 DEFAULT_CONFIG: dict = {
     "api_url": "http://localhost:11434/api/chat",
     "tags_url": "http://localhost:11434/api/tags",
@@ -141,19 +163,50 @@ def _config_path(project_root: Optional[Path] = None) -> Path:
 
 
 def load_config(project_root: Optional[Path] = None) -> dict:
-    """Load Ollama configuration from file, falling back to defaults."""
+    """Load Ollama configuration from file, falling back to defaults.
+
+    Uses in-memory caching to avoid repeated disk reads. Cache is invalidated
+    when save_config() is called.
+
+    Parameters
+    ----------
+    project_root : Path, optional
+        Project root directory. If ``None``, uses the global data directory.
+
+    Returns
+    -------
+    dict
+        Validated configuration dictionary.
+    """
+    global _ollama_config_cache, _config_cache_project
     path = _config_path(project_root)
+    project_key = str(path.parent) if project_root is None else str(project_root.resolve())
+
+    # Return cached config if available
+    if _ollama_config_cache is not None and _config_cache_project == project_key:
+        return dict(_ollama_config_cache)
+
     if not path.exists():
-        return dict(DEFAULT_CONFIG)
+        _ollama_config_cache = dict(DEFAULT_CONFIG)
+        _config_cache_project = project_key
+        return _ollama_config_cache
+
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             logger.warning("Ollama config is not a JSON object, using defaults.")
-            return dict(DEFAULT_CONFIG)
-        return _validate_config(data)
+            _ollama_config_cache = dict(DEFAULT_CONFIG)
+            _config_cache_project = project_key
+            return _ollama_config_cache
+        validated = _validate_config(data)
+        _ollama_config_cache = validated
+        _config_cache_project = project_key
+        return validated
     except (OSError, json.JSONDecodeError) as exc:
         logger.warning("Failed to load Ollama config: %s — using defaults.", exc)
-        return dict(DEFAULT_CONFIG)
+        _ollama_config_cache = dict(DEFAULT_CONFIG)
+        _config_cache_project = project_key
+        return _ollama_config_cache
 
 
 def save_config(config: dict, project_root: Optional[Path] = None) -> None:
@@ -165,6 +218,10 @@ def save_config(config: dict, project_root: Optional[Path] = None) -> None:
         Configuration dictionary to save.
     project_root : Path, optional
         Project root directory. If ``None``, uses the global data directory.
+
+    Notes
+    -----
+    Invalidates the in-memory Ollama config cache after writing.
     """
     path = _config_path(project_root)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -172,6 +229,8 @@ def save_config(config: dict, project_root: Optional[Path] = None) -> None:
         json.dumps(config, ensure_ascii=False, indent=4) + "\n",
         encoding="utf-8",
     )
+    # Invalidate cache after writing
+    _invalidate_ollama_cache(project_root)
 
 
 def get_api_url(config: Optional[dict] = None) -> str:

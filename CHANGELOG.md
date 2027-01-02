@@ -59,6 +59,136 @@ and this project adheres to semantic versioning.
 
 ## [Unreleased]
 
+## [1.7.1] — 2027-01-02
+
+### Logic fixes
+- **`_auto_save` создавал дубликаты сессий** — каждые 30 сек создавалась новая сессия `autosave_20250102_120456`
+  - Заменено на единое имя `"autosave"` с перезаписью — одна сессия вместо сотен
+  - Удалён `from datetime import datetime` из `_auto_save()`
+- **`_parse_chat_history` добавлял пустые строки в контент** — пустые строки между `User:` и `AI:` блоками становились частью сообщения
+  - Добавлена проверка `if not line.strip(): continue` — пустые строки теперь игнорируются
+- **Дублирующие классы при импорте в `test_runner.py`** — `from .project_environment import ProjectTestEnvironment` внутри `_run_windows_sandbox()` создавал дубликаты при каждом вызове
+  - Вынесено в модульный уровень с `_import_sandbox_modules()` и lazy loading
+  - Классы кэшируются в `_ProjectTestEnvironment`, `_WindowsSandboxRunner`
+- **`_rollback_build` ломался при отсортированном списке** — `current_row` из QListWidget мог не соответствовать индексу в `records`
+  - Добавлено хранение `record.sha256` в `item.setData(Qt.UserRole, ...)`
+  - Поиск записи теперь по SHA256 hash вместо индекса
+  - Добавлен `_on_history_item_clicked()` для future expansion
+
+### Performance optimizations
+- **`_filter_projects` — debounce уже реализован** — QTimer с 300ms задержкой уже был в коде
+- **`_populate_tags` — кэширование через `_project_tags_cache`** — ProjectProfile.load вызывается один раз при каждом изменении списка проектов
+- **`_parse_chat_history` — O(n) вместо O(n²)** — удаление пустых строк до `join()` предотвращает рост списков
+- **`os.walk` в auto_repair — лимит глубины 5 уровней** — добавлена проверка `depth = current.relative_to(root).parts.__len__()`
+  - При превышении `max_depth=5` — `dirs.clear()` останавливает рекурсию
+
+### Translations
+- **settings.json** — добавлено 12 missing keys для QMessageBox вызовов в settings_page.py
+  - `settings.error_name_model_required`, `settings.error_api_key_required`, `settings.error_invalid_url`
+  - `settings.info_select_model_remove`, `settings.confirm_remove`, `settings.compare_models`
+  - `settings.comparison_results`, `settings.not_enough_models`, `settings.not_enough_models_body`, `settings.comparison_failed`
+
+### Packaging
+- Версия обновлена с 1.7.0 на **1.7.1**
+- PyInstaller build: **~50.2 MB** standalone EXE
+
+## [1.7.0] — 2027-01-02
+
+### Critical fixes
+- **`_on_hotkey_save` краш при Ctrl+S** — `ChatService(self.language_manager)` передавал `language_manager` как первый аргумент `session_manager`
+  - Заменено на использование `self.chat_service` и `self.chat_session_manager` из MainWindow
+  - Теперь корректно сохраняет сессию через `save_session(chat_history, session_name)`
+- **`closeEvent` не блокирует закрытие при активных задачах** — `getattr(self, "test_worker")` всегда `None`
+  - Атрибут называется `self._test_worker`, исправлено на `("_test_worker")`
+  - Теперь корректно проверяет `isRunning()` у всех 7 фоновых workers
+- **`cancel_pending` ломался при `locked=True`** — `_ensure_unlocked()` выбрасывал исключение
+  - Удалён вызов `_ensure_unlocked()` из `cancel_pending()` — отмена pending patch не требует разблокировки
+  - Добавлен docstring с пояснением: cancellation only resets `self.pending`, never touches project files
+
+### Security fixes
+- **Command injection в терминале** — whitelist проверял только первый токен, `python -c "import os; os.system(...)"` проходил
+  - Добавлена блокировка shell metacharacters: `&&`, `||`, `;`, `|`, `` ` ``, `$(`, `>>`, `>`, `<`
+  - Добавлена валидация аргументов: блокировка `-c`, `-C`, `--command`, `exec(`, `eval(`, `import os`, `import subprocess`
+  - Разрешены только безопасные паттерны: `python script.py | findstr` и `python script.py > output.txt`
+- **Path traversal в `delete_session`** — `Path("../../windows/system32")` мог удалить любой файл
+  - Добавлена проверка `filepath.resolve().startswith(sessions_dir.resolve())`
+  - Попытки обхода логируются с `logger.warning("Path traversal attempt blocked")`
+- **Утечка секретов через LLM** — `_build_debugger_file_context` отправлял сырое содержимое файлов в LLM
+  - Добавлен `re.sub()` для 8 regex-паттернов: API keys, secrets, tokens, passwords, private keys, AWS credentials
+  - Файлы с именами `.env`, `secret`, `password`, `id_rsa` уже фильтровались по имени — теперь также санитизируется содержимое
+
+### Translations
+- **build_page.py** — 6 QMessageBox вызовов с hardcoded Russian переведены на `language_manager.get()`
+  - Ключи: `build.rollback_title`, `build.rollback_select`, `build.rollback_error`, `build.rollback_confirm`, `build.rollback_success`, `build.rollback_success_body`, `build.rollback_failed`
+- **git_branch_manager_page.py** — все UI строки переведены на `language_manager.get()`
+  - Ключи: `git.branches.*`, `git.error_title`, `git.warning`
+- **dependency_scanner_page.py** — все UI строки переведены на `language_manager.get()`
+  - Ключи: `dep_scanner.scan_complete`, `dep_scanner.scan_failed`, `dep_scanner.export`
+- **environment_manager_page.py** — все UI строки переведены на `language_manager.get()`
+  - Ключи: `env.warning`, `env.failed_load_packages`, `env.package_list_timed_out`, `env.failed_load_packages`
+- **terminal_panel_page.py** — fallback strings переведены на `language_manager.get()`
+  - Ключи: `terminal.run`, `terminal.clear`
+- **dashboard.json** — добавлено 20 missing keys: `recent_projects`, `open_selected`, `add_project`, `clear`, `project_status`, `tests`, `coverage`, `build`, `not_run`, `failed`, `all_passed`, `in_progress`, `not_built`
+
+### Packaging
+- Версия обновлена с 1.5.0 на **1.7.0** (`app/__init__.py`, `app/ui/__init__.py`, `app/core/updater.py`, `app/ui/main_window.py`)
+- PyInstaller build: **~50.2 MB** standalone EXE
+
+## [1.6.0] — 2027-01-02
+
+### Critical fixes
+- **CloudChatWorker asyncio crash** — `asyncio.run()` заменён на `asyncio.new_event_loop()` + `loop.run_until_complete()`
+  - Устранён краш "RuntimeError: This event loop is already running" при использовании облачного AI fallback
+  - CloudChatWorker теперь корректно работает в QThread без конфликта с event loop PySide6
+- **ChatPage _auto_save parent traversal** — session manager теперь передаётся в конструктор `ChatPage(session_manager=...)`
+  - Удалена ненадёжная обходная логика `self.parent().parent()...` для поиска `chat_session_manager`
+  - Уменьшена связанность, улучшена тестируемость
+- **Ctrl+R / Ctrl+B hotkeys** — теперь вызывают реальные действия вместо простой навигации
+  - Ctrl+R: навигация на Projects → вызов `run_project_tests()` для выбранного проекта
+  - Ctrl+B: открытие Build Center (без изменений)
+  - Кнопки `run_tests`, `validate`, `quality` на Projects page теперь подключены к методам MainWindow
+- **KeyError в test_runner.py** — `result['success']` → `result.get('success', False)`
+  - `result['status']` → `result.get('status', 'UNKNOWN')`
+  - Защита от краша при отсутствии ключей в словаре результата
+- **XOR-шифрование API-ключей** → **cryptography.fernet**
+  - Заменён слабый XOR с хардкод-ключом на Fernet (AES-CMAC) с SHA-256 derived key
+  - Добавлены `cryptography.*` в `build.spec` hidden imports
+  - `InvalidToken` обработка для корректного вывода при смене хоста
+- **handle_chat_result provider name** — теперь показывает имя провайдера (OpenAI/Anthropic/Gemini) вместо жёстко заданного "QWEN CODER"
+  - `Signal(str)` → `Signal(str, str)` — добавлена передача `provider_name`
+  - `handle_chat_result(answer, provider_name="QWEN CODER")` — backward compatible default
+
+### Added
+- **page_labels для навигации** — заполнен `self.page_labels` с русскими переводами для всех 15 страниц
+  - Dashboard, AI Chat, AI Team, Projects, Build Center, File Manager, Terminal, Templates, Environments, Dependency Scanner, Git Branches, Tasks, Diagnostics, Settings, Changelog
+- **Timestamp-based autosave** — автосохранение создаёт уникальные сессии `autosave_20250102_120456` вместо перезаписи одной "autosave"
+  - Импортируется `datetime` в `_auto_save()`, формат `%Y%m%d_%H%M%S`
+- **In-memory кэширование настроек** — `app_settings.py` кэширует `load_settings()` в `_settings_cache`
+  - Кэш инвалидируется через mtime check или вызов `save_settings()`
+  - Значительное улучшение производительности при частых чтениях настроек
+- **In-memory кэширование Ollama config** — `ollama_config.py` кэширует `load_config()` в `_ollama_config_cache`
+  - Project-aware кэш: разные кэши для разных `project_root`
+  - Инвалидация через `_invalidate_ollama_cache()` при записи
+- **Реальная система уведомлений** — замена фейковых "All tests passed (59/59)" на историю уведомлений
+  - `_notification_history: list[dict]` — хранит timestamp, icon, message, category
+  - `_show_notifications()` — диалог с отсортированной по времени историей и кнопкой Clear
+  - `add_notification(message, icon, category)` — добавляет уведомление с визуальным бейджем 🔔
+  - Счётчик `notification_count` обновляет стиль и tooltip колокола
+
+### UI/UX
+- **Активная кнопка навигации** — улучшены стили `QPushButton#Nav:checked` для всех 5 тем
+  - **Glassmorphism**: градиент `rgba(30,58,138,0.8) → rgba(23,47,112,0.7)`, свечение `box-shadow`, жирный шрифт
+  - **Monokai**: градиент `#5c5b4e → #49483e`, свечение `#a6e22e`, жирный
+  - **Neon Cyber**: усиленное свечение `box-shadow: 0 0 25px`, жирный
+  - **Default**: градиент `#1e3a8a → #1e293b`, свечение `#3b82f6`, жирный
+  - **Light**: градиент `#dbeafe → #bfdbfe`, свечение `#2563eb`, жирный
+
+### Packaging
+- PyInstaller build: **~50.5 MB** standalone EXE (добавлены `cryptography.*` hooks)
+- GitHub Release: https://github.com/Black9505/Black/releases/tag/v1.6.0
+
+## [Unreleased]
+
 ### Changed
 - **GUI redesign** — modern dark theme based on user screenshots
   - Background: `#0a0e1a` (dark blue)

@@ -39,12 +39,16 @@ class DiagnosticsPage(QWidget):
         self.ollama_status = self._make_status_card("OLLAMA", "...")
         self.gpu_status = self._make_status_card("GPU", "...")
         self.memory_status = self._make_status_card("MEMORY", "...")
+        self.cpu_status = self._make_status_card("CPU", "...")
+        self.power_status = self._make_status_card("POWER", "...")
 
         for card in [
             self.python_status,
             self.ollama_status,
             self.gpu_status,
             self.memory_status,
+            self.cpu_status,
+            self.power_status,
         ]:
             cards_layout.addWidget(card, 1)
         layout.addLayout(cards_layout)
@@ -106,6 +110,8 @@ class DiagnosticsPage(QWidget):
                 "OLLAMA": "OLLAMA",
                 "GPU": "GPU",
                 "MEMORY": "ПАМЯТЬ",
+                "CPU": "CPU",
+                "POWER": "ПИТАНИЕ",
                 "DISK": "ДИСК",
                 "NETWORK": "СЕТЬ",
                 "Version": "Версия",
@@ -141,6 +147,14 @@ class DiagnosticsPage(QWidget):
                 "NO": "НЕТ",
                 "Error": "Ошибка",
                 "Running diagnostics...": "Запуск диагностики...",
+                "Cores": "Ядра",
+                "Threads": "Потоки",
+                "Frequency": "Частота",
+                "GHz": "ГГц",
+                "On Battery": "От батареи",
+                "AC Power": "От сети",
+                "Charge": "Заряд",
+                "Time Remaining": "Время работы",
             }
         else:
             T = {
@@ -148,6 +162,8 @@ class DiagnosticsPage(QWidget):
                 "OLLAMA": "OLLAMA",
                 "GPU": "GPU",
                 "MEMORY": "MEMORY",
+                "CPU": "CPU",
+                "POWER": "POWER",
                 "DISK": "DISK",
                 "NETWORK": "NETWORK",
                 "Version": "Version",
@@ -183,6 +199,14 @@ class DiagnosticsPage(QWidget):
                 "NO": "NO",
                 "Error": "Error",
                 "Running diagnostics...": "Running diagnostics...",
+                "Cores": "Cores",
+                "Threads": "Threads",
+                "Frequency": "Frequency",
+                "GHz": "GHz",
+                "On Battery": "On Battery",
+                "AC Power": "AC Power",
+                "Charge": "Charge",
+                "Time Remaining": "Time Remaining",
             }
 
         lines = []
@@ -248,6 +272,33 @@ class DiagnosticsPage(QWidget):
             lines.append(f"  {T['Memory info unavailable']}")
         lines.append("")
 
+        # CPU
+        lines.append("=" * 60)
+        lines.append(T["CPU"])
+        lines.append("=" * 60)
+        cpu = data.get("cpu", {})
+        lines.append(f"  {T['Status']}: {cpu.get('name', 'Unknown')}")
+        lines.append(f"  {T['Cores']}: {cpu.get('cores', '?')} (physical) / {cpu.get('threads', '?')} (logical)")
+        if cpu.get("frequency_mhz"):
+            lines.append(f"  {T['Frequency']}: {cpu['frequency_mhz'] / 1000:.2f} {T['GHz']}")
+        lines.append("")
+
+        # POWER
+        lines.append("=" * 60)
+        lines.append(T["POWER"])
+        lines.append("=" * 60)
+        pwr = data.get("power", {})
+        if pwr.get("power_status") != "unknown":
+            on_battery = pwr.get("is_on_battery", False)
+            lines.append(f"  {T['Status']}: {T['On Battery'] if on_battery else T['AC Power']}")
+            if pwr.get("percentage"):
+                lines.append(f"  {T['Charge']}: {pwr['percentage']}%")
+            if pwr.get("time_remaining") and pwr["time_remaining"] not in ("unknown", "N/A"):
+                lines.append(f"  {T['Time Remaining']}: {pwr['time_remaining']}")
+        else:
+            lines.append(f"  {T['Status']}: N/A")
+        lines.append("")
+
         # DISK
         lines.append("=" * 60)
         lines.append(T["DISK"])
@@ -276,11 +327,21 @@ class DiagnosticsPage(QWidget):
 
         # Update status cards
         self._update_card(self.python_status, "PYTHON", "OK", py.get("version", ""))
+        
+        # Ollama - show proper status
+        ollama_status = ol.get("status", "unknown")
+        ollama_detail = ol.get("message", "")
+        if ollama_status == "online":
+            ollama_detail = f"{ol.get('model_count', 0)} {T['models'] if lang == 'ru' else 'models'}"
+        elif ollama_status in ("offline", "no_requests"):
+            ollama_detail = "Не запущена" if lang == "ru" else "Not running"
+        elif ollama_status == "timeout":
+            ollama_detail = "Таймаут" if lang == "ru" else "Timeout"
         self._update_card(
             self.ollama_status,
             "OLLAMA",
-            ol.get("status", "unknown"),
-            ol.get("message", ""),
+            ollama_status,
+            ollama_detail,
         )
         self._update_card(
             self.gpu_status,
@@ -293,6 +354,26 @@ class DiagnosticsPage(QWidget):
             "MEMORY",
             "OK",
             f"{mem.get('total_gb', '?')} GB",
+        )
+        self._update_card(
+            self.cpu_status,
+            "CPU",
+            "OK",
+            cpu.get("name", "Unknown") or "N/A",
+        )
+        # Power
+        pwr_status = pwr.get("power_status", "unknown")
+        if pwr_status == "unknown":
+            pwr_detail = "N/A"
+        elif pwr.get("is_on_battery"):
+            pwr_detail = f"{T['On Battery']} {pwr.get('percentage', '?')}%"
+        else:
+            pwr_detail = T["AC Power"]
+        self._update_card(
+            self.power_status,
+            "POWER",
+            "OK" if not pwr.get("is_on_battery") else "BATTERY",
+            pwr_detail,
         )
 
     def on_diagnostics_error(self, error: str):

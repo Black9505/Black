@@ -13,6 +13,89 @@ from typing import Any, Dict
 logger = logging.getLogger(__name__)
 
 
+def get_cpu_info() -> Dict[str, Any]:
+    """Collect CPU information."""
+    result: Dict[str, Any] = {
+        "name": "",
+        "cores": 0,
+        "threads": 0,
+        "frequency_mhz": 0,
+    }
+
+    try:
+        import psutil
+    except ImportError:
+        logger.debug("psutil not available for CPU info")
+        return result
+
+    try:
+        # Try platform-specific methods
+        if sys.platform == "win32":
+            try:
+                out = subprocess.run(
+                    ["wmic", "cpu", "get", "name,count", "/format:list"],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+                if out.returncode == 0:
+                    for line in out.stdout.split("\n"):
+                        if line.startswith("Name:"):
+                            result["name"] = line.split(":", 1)[1].strip()
+                        elif line.startswith("NumberOfCores:"):
+                            result["cores"] = int(line.split(":", 1)[1].strip())
+                        elif line.startswith("NumberOfLogicalProcessors:"):
+                            result["threads"] = int(line.split(":", 1)[1].strip())
+            except (FileNotFoundError, subprocess.TimeoutExpired):
+                pass
+        elif sys.platform == "darwin":
+            try:
+                out = subprocess.run(
+                    ["sysctl", "-n", "machdep.cpu.brand_string"],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+                if out.returncode == 0:
+                    result["name"] = out.stdout.strip()
+            except (FileNotFoundError, subprocess.TimeoutExpired):
+                pass
+        else:  # Linux
+            try:
+                with open("/proc/cpuinfo") as f:
+                    for line in f:
+                        if line.startswith("model name"):
+                            result["name"] = line.split(":", 1)[1].strip()
+                            break
+                        elif line.startswith("processor"):
+                            result["threads"] = int(line.split(":")[1].strip()) + 1
+            except (FileNotFoundError, IOError):
+                pass
+
+        # Fallback to platform if name not found
+        if not result["name"]:
+            result["name"] = platform.processor() or platform.machine()
+
+        # Get cores and threads
+        if result["cores"] == 0:
+            result["cores"] = psutil.cpu_count(logical=False) or 0
+        if result["threads"] == 0:
+            result["threads"] = psutil.cpu_count(logical=True) or 0
+
+        # Get frequency
+        try:
+            freq = psutil.cpu_freq()
+            if freq and freq.current:
+                result["frequency_mhz"] = round(freq.current, 1)
+        except (AttributeError, psutil.Error):
+            pass
+
+    except Exception as exc:
+        logger.debug("CPU info collection failed: %s", exc)
+
+    return result
+
+
 def get_python_info() -> Dict[str, Any]:
     """Collect Python environment information."""
     return {
@@ -245,6 +328,49 @@ def get_network_info() -> Dict[str, Any]:
     return result
 
 
+def get_power_mode() -> Dict[str, Any]:
+    """Collect power/battery mode information."""
+    result: Dict[str, Any] = {
+        "is_on_battery": False,
+        "power_status": "unknown",
+        "percentage": 0,
+        "time_remaining": "unknown",
+    }
+
+    try:
+        import psutil
+    except ImportError:
+        logger.debug("psutil not available for power mode")
+        return result
+
+    try:
+        battery = psutil.sensors_battery()
+        if battery is not None:
+            result["is_on_battery"] = not battery.power_plugged
+            result["percentage"] = battery.percent
+            if battery.secsleft == psutil.POWER_TIME_UNLIMITED:
+                result["time_remaining"] = "∞"
+            elif battery.secsleft == psutil.POWER_TIME_UNKNOWN:
+                result["time_remaining"] = "unknown"
+            else:
+                hours = battery.secsleft // 3600
+                mins = (battery.secsleft % 3600) // 60
+                result["time_remaining"] = f"{hours}h {mins}m"
+            result["power_status"] = "AC" if battery.power_plugged else "Battery"
+        else:
+            # Desktop or server - always plugged in
+            result["power_status"] = "AC (Desktop)"
+            result["is_on_battery"] = False
+    except AttributeError:
+        # sensors_battery not available on this platform
+        result["power_status"] = "N/A"
+    except Exception as exc:
+        logger.debug("Power mode collection failed: %s", exc)
+        result["power_status"] = "error"
+
+    return result
+
+
 def collect_all() -> Dict[str, Any]:
     """Collect all diagnostics information."""
     return {
@@ -252,6 +378,8 @@ def collect_all() -> Dict[str, Any]:
         "ollama": get_ollama_info(),
         "gpu": get_gpu_info(),
         "memory": get_memory_info(),
+        "cpu": get_cpu_info(),
+        "power": get_power_mode(),
         "disk": get_disk_info(),
         "network": get_network_info(),
         "timestamp": platform.node(),

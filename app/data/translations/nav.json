@@ -14,7 +14,12 @@
     "nav.settings": "Настройки",
     "nav.changelog": "Обновления",
     "nav.logs": "Журнал событий",
-    "nav.tasks": "Задачи"
+    "nav.tasks": "Задачи",
+    "nav.terminal": "Терминал",
+    "nav.templates": "Шаблоны",
+    "nav.environments": "Окружения",
+    "nav.dependency_scanner": "Сканер зависимостей",
+    "nav.git_branches": "Ветки Git"
   },
   "en": {
     "nav.dashboard": "Dashboard",
@@ -31,6 +36,11 @@
     "nav.settings": "Settings",
     "nav.changelog": "Changelog",
     "nav.logs": "Logs",
-    "nav.tasks": "Tasks"
+    "nav.tasks": "Tasks",
+    "nav.terminal": "Terminal",
+    "nav.templates": "Templates",
+    "nav.environments": "Environments",
+    "nav.dependency_scanner": "Dependency Scanner",
+    "nav.git_branches": "Git Branches"
   }
 }

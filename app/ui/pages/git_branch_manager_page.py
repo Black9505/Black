@@ -58,8 +58,9 @@ class GitWorker(QThread):
 class GitBranchManager(QWidget):
     """Manage Git branches from the UI."""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, language_manager=None):
         super().__init__(parent)
+        self.language_manager = language_manager
         self._current_branch = None
         self._repo_path = None
         self._branches = []
@@ -71,27 +72,27 @@ class GitBranchManager(QWidget):
         layout.setSpacing(10)
 
         # Title
-        title = QLabel("Git Branch Manager")
+        title = QLabel(self.language_manager.get("git.branches.manager", "Git Branch Manager"))
         title.setObjectName("gitTitle")
         title.setStyleSheet("font-size: 14pt; font-weight: 700;")
         layout.addWidget(title)
 
         # Controls
         controls_layout = QHBoxLayout()
-        
+
         self.repo_path_input = QLineEdit()
-        self.repo_path_input.setPlaceholderText("Git repository path (default: current directory)")
+        self.repo_path_input.setPlaceholderText(self.language_manager.get("git.branches.repository", "Git repository path (default: current directory)"))
         self.repo_path_input.setObjectName("repoPathInput")
-        
-        browse_btn = QPushButton("Browse")
+
+        browse_btn = QPushButton(self.language_manager.get("git.branches.browse", "Browse"))
         browse_btn.setObjectName("browseBtn")
         browse_btn.clicked.connect(self._browse_repo)
-        
-        refresh_btn = QPushButton("Refresh")
+
+        refresh_btn = QPushButton(self.language_manager.get("git.branches.refresh", "Refresh"))
         refresh_btn.setObjectName("refreshBtn")
         refresh_btn.clicked.connect(self._refresh_branches)
-        
-        controls_layout.addWidget(QLabel("Repository:"))
+
+        controls_layout.addWidget(QLabel(self.language_manager.get("git.branches.repository", "Repository:")))
         controls_layout.addWidget(self.repo_path_input, 1)
         controls_layout.addWidget(browse_btn)
         controls_layout.addWidget(refresh_btn)
@@ -99,13 +100,13 @@ class GitBranchManager(QWidget):
 
         # Branch selector
         branch_layout = QHBoxLayout()
-        branch_layout.addWidget(QLabel("Current Branch:"))
-        
+        branch_layout.addWidget(QLabel(self.language_manager.get("git.branches.current_branch", "Current Branch:")))
+
         self.branch_selector = QComboBox()
         self.branch_selector.setObjectName("branchSelector")
         branch_layout.addWidget(self.branch_selector, 1)
-        
-        self.status_label = QLabel("No repository selected")
+
+        self.status_label = QLabel(self.language_manager.get("git.branches.no_repo", "No repository selected"))
         self.status_label.setObjectName("gitStatus")
         self.status_label.setStyleSheet("color: #666; font-style: italic;")
         branch_layout.addWidget(self.status_label)
@@ -113,31 +114,31 @@ class GitBranchManager(QWidget):
 
         # Action buttons
         actions_layout = QHBoxLayout()
-        
+
         self.new_branch_input = QLineEdit()
-        self.new_branch_input.setPlaceholderText("New branch name")
-        
-        create_btn = QPushButton("Create Branch")
+        self.new_branch_input.setPlaceholderText(self.language_manager.get("git.branches.new_branch", "New branch name"))
+
+        create_btn = QPushButton(self.language_manager.get("git.branches.create", "Create Branch"))
         create_btn.setObjectName("createBranchBtn")
         create_btn.clicked.connect(self._create_branch)
-        
-        checkout_btn = QPushButton("Checkout")
+
+        checkout_btn = QPushButton(self.language_manager.get("git.branches.checkout", "Checkout"))
         checkout_btn.setObjectName("checkoutBtn")
         checkout_btn.clicked.connect(self._checkout_branch)
-        
-        merge_btn = QPushButton("Merge into Current")
+
+        merge_btn = QPushButton(self.language_manager.get("git.branches.merge", "Merge into Current"))
         merge_btn.setObjectName("mergeBtn")
         merge_btn.clicked.connect(self._merge_branch)
-        
-        delete_btn = QPushButton("Delete Branch")
+
+        delete_btn = QPushButton(self.language_manager.get("git.branches.delete", "Delete Branch"))
         delete_btn.setObjectName("deleteBtn")
         delete_btn.clicked.connect(self._delete_branch)
-        
-        pull_btn = QPushButton("Pull")
+
+        pull_btn = QPushButton(self.language_manager.get("git.branches.pull", "Pull"))
         pull_btn.setObjectName("pullBtn")
         pull_btn.clicked.connect(self._pull)
-        
-        push_btn = QPushButton("Push")
+
+        push_btn = QPushButton(self.language_manager.get("git.branches.push", "Push"))
         push_btn.setObjectName("pushBtn")
         push_btn.clicked.connect(self._push)
         
@@ -158,7 +159,7 @@ class GitBranchManager(QWidget):
         branch_layout = QVBoxLayout(branch_widget)
         branch_layout.setContentsMargins(0, 0, 0, 0)
         
-        branch_title = QLabel("Branches")
+        branch_title = QLabel(self.language_manager.get("git.branches.branches", "Branches"))
         branch_title.setStyleSheet("font-weight: 600;")
         branch_layout.addWidget(branch_title)
         
@@ -174,7 +175,7 @@ class GitBranchManager(QWidget):
         log_layout = QVBoxLayout(log_widget)
         log_layout.setContentsMargins(0, 0, 0, 0)
         
-        log_title = QLabel("Git Log / Output")
+        log_title = QLabel(self.language_manager.get("git.branches.git_log", "Git Log / Output"))
         log_title.setStyleSheet("font-weight: 600;")
         log_layout.addWidget(log_title)
         
@@ -186,7 +187,7 @@ class GitBranchManager(QWidget):
         self.git_output.setFont(mono)
         log_layout.addWidget(self.git_output)
         
-        clear_btn = QPushButton("Clear Output")
+        clear_btn = QPushButton(self.language_manager.get("git.branches.clear_output", "Clear Output"))
         clear_btn.clicked.connect(self.git_output.clear)
         log_layout.addWidget(clear_btn)
         
@@ -203,7 +204,10 @@ class GitBranchManager(QWidget):
 
     def _browse_repo(self):
         """Open file dialog to select repository directory."""
-        dir_path = QFileDialog.getExistingDirectory(self, "Select Repository Directory")
+        dir_path = QFileDialog.getExistingDirectory(
+            self,
+            self.language_manager.get("git.select_repo_dir", "Select Repository Directory")
+        )
         if dir_path:
             self.repo_path_input.setText(dir_path)
             self._repo_path = dir_path
@@ -245,9 +249,13 @@ class GitBranchManager(QWidget):
                 
                 self._load_recent_log()
         except subprocess.TimeoutExpired:
-            QMessageBox.warning(self, "Warning", "Git command timed out.")
+            QMessageBox.warning(self,
+                self.language_manager.get("git.warning", "Warning"),
+                self.language_manager.get("git.timed_out", "Git command timed out."))
         except Exception as e:
-            QMessageBox.warning(self, "Warning", f"Failed to list branches:\n{e}")
+            QMessageBox.warning(self,
+                self.language_manager.get("git.warning", "Warning"),
+                self.language_manager.get("git.failed_list_branches", "Failed to list branches:\n{error}").format(error=e))
 
     def _load_recent_log(self):
         """Load recent git log."""
@@ -277,12 +285,15 @@ class GitBranchManager(QWidget):
         """Create a new branch."""
         branch_name = self.new_branch_input.text().strip()
         if not branch_name:
-            QMessageBox.warning(self, "Warning", "Please enter a branch name.")
+            QMessageBox.warning(self,
+                self.language_manager.get("git.warning", "Warning"),
+                self.language_manager.get("git.branch_name_required", "Please enter a branch name."))
             return
 
         reply = QMessageBox.question(
-            self, "Confirm Create",
-            f"Create branch: {branch_name}?",
+            self,
+            self.language_manager.get("git.confirm_create", "Confirm Create"),
+            self.language_manager.get("git.confirm_create_msg", "Create branch: {name}?").format(name=branch_name),
             QMessageBox.Yes | QMessageBox.No
         )
 
@@ -298,20 +309,25 @@ class GitBranchManager(QWidget):
             worker.start()
             self.new_branch_input.clear()
         except Exception as e:
-            QMessageBox.critical(self, "Error", f"Failed to create branch:\n{e}")
+            QMessageBox.critical(self,
+                self.language_manager.get("git.error", "Error"),
+                self.language_manager.get("git.failed_action", "Failed to {action}:\n{error}").format(action="create branch", error=e))
 
     def _checkout_branch(self):
         """Checkout the selected branch."""
         branch = self._get_selected_branch()
         if not branch:
-            QMessageBox.warning(self, "Warning", "Please select a branch to checkout.")
+            QMessageBox.warning(self,
+                self.language_manager.get("git.warning", "Warning"),
+                self.language_manager.get("git.select_branch", "Please select a branch to checkout."))
             return
 
         branch = branch.lstrip("* ").strip()
-        
+
         reply = QMessageBox.question(
-            self, "Confirm Checkout",
-            f"Checkout branch: {branch}?",
+            self,
+            self.language_manager.get("git.confirm_checkout", "Confirm Checkout"),
+            self.language_manager.get("git.confirm_checkout_msg", "Checkout branch: {branch}?").format(branch=branch),
             QMessageBox.Yes | QMessageBox.No
         )
 
@@ -326,20 +342,25 @@ class GitBranchManager(QWidget):
             worker.finished.connect(lambda code: self._on_git_finished(code, "Checkout"))
             worker.start()
         except Exception as e:
-            QMessageBox.critical(self, "Error", f"Failed to checkout:\n{e}")
+            QMessageBox.critical(self,
+                self.language_manager.get("git.error", "Error"),
+                self.language_manager.get("git.failed_action", "Failed to {action}:\n{error}").format(action="checkout", error=e))
 
     def _merge_branch(self):
         """Merge selected branch into current branch."""
         branch = self._get_selected_branch()
         if not branch:
-            QMessageBox.warning(self, "Warning", "Please select a branch to merge.")
+            QMessageBox.warning(self,
+                self.language_manager.get("git.warning", "Warning"),
+                self.language_manager.get("git.select_branch", "Please select a branch to merge."))
             return
 
         branch = branch.lstrip("* ").strip()
-        
+
         reply = QMessageBox.question(
-            self, "Confirm Merge",
-            f"Merge {branch} into current branch?",
+            self,
+            self.language_manager.get("git.confirm_merge", "Confirm Merge"),
+            self.language_manager.get("git.confirm_merge_msg", "Merge {branch} into current branch?").format(branch=branch),
             QMessageBox.Yes | QMessageBox.No
         )
 
@@ -354,24 +375,31 @@ class GitBranchManager(QWidget):
             worker.finished.connect(lambda code: self._on_git_finished(code, "Merge"))
             worker.start()
         except Exception as e:
-            QMessageBox.critical(self, "Error", f"Failed to merge:\n{e}")
+            QMessageBox.critical(self,
+                self.language_manager.get("git.error", "Error"),
+                self.language_manager.get("git.failed_action", "Failed to {action}:\n{error}").format(action="merge", error=e))
 
     def _delete_branch(self):
         """Delete the selected branch."""
         branch = self._get_selected_branch()
         if not branch:
-            QMessageBox.warning(self, "Warning", "Please select a branch to delete.")
+            QMessageBox.warning(self,
+                self.language_manager.get("git.warning", "Warning"),
+                self.language_manager.get("git.select_branch", "Please select a branch to delete."))
             return
 
         branch = branch.lstrip("* ").strip()
-        
+
         if branch == self._current_branch:
-            QMessageBox.warning(self, "Warning", "Cannot delete the currently checked out branch.")
+            QMessageBox.warning(self,
+                self.language_manager.get("git.warning", "Warning"),
+                self.language_manager.get("git.cannot_delete_current", "Cannot delete the currently checked out branch."))
             return
 
         reply = QMessageBox.warning(
-            self, "Confirm Delete",
-            f"Delete branch: {branch}?\n\nThis cannot be undone!",
+            self,
+            self.language_manager.get("git.confirm_delete", "Confirm Delete"),
+            self.language_manager.get("git.confirm_delete_msg", "Delete branch: {branch}?\n\nThis cannot be undone!").format(branch=branch),
             QMessageBox.Yes | QMessageBox.No
         )
 
@@ -386,13 +414,16 @@ class GitBranchManager(QWidget):
             worker.finished.connect(lambda code: self._on_git_finished(code, "Delete"))
             worker.start()
         except Exception as e:
-            QMessageBox.critical(self, "Error", f"Failed to delete:\n{e}")
+            QMessageBox.critical(self,
+                self.language_manager.get("git.error", "Error"),
+                self.language_manager.get("git.failed_action", "Failed to {action}:\n{error}").format(action="delete", error=e))
 
     def _pull(self):
         """Pull latest changes."""
         reply = QMessageBox.question(
-            self, "Confirm Pull",
-            "Pull latest changes from remote?",
+            self,
+            self.language_manager.get("git.confirm_pull", "Confirm Pull"),
+            self.language_manager.get("git.confirm_pull_msg", "Pull latest changes from remote?"),
             QMessageBox.Yes | QMessageBox.No
         )
 
@@ -407,13 +438,16 @@ class GitBranchManager(QWidget):
             worker.finished.connect(lambda code: self._on_git_finished(code, "Pull"))
             worker.start()
         except Exception as e:
-            QMessageBox.critical(self, "Error", f"Failed to pull:\n{e}")
+            QMessageBox.critical(self,
+                self.language_manager.get("git.error", "Error"),
+                self.language_manager.get("git.failed_action", "Failed to {action}:\n{error}").format(action="pull", error=e))
 
     def _push(self):
         """Push changes to remote."""
         reply = QMessageBox.question(
-            self, "Confirm Push",
-            "Push changes to remote?",
+            self,
+            self.language_manager.get("git.confirm_push", "Confirm Push"),
+            self.language_manager.get("git.confirm_push_msg", "Push changes to remote?"),
             QMessageBox.Yes | QMessageBox.No
         )
 
@@ -428,7 +462,9 @@ class GitBranchManager(QWidget):
             worker.finished.connect(lambda code: self._on_git_finished(code, "Push"))
             worker.start()
         except Exception as e:
-            QMessageBox.critical(self, "Error", f"Failed to push:\n{e}")
+            QMessageBox.critical(self,
+                self.language_manager.get("git.error", "Error"),
+                self.language_manager.get("git.failed_action", "Failed to {action}:\n{error}").format(action="push", error=e))
 
     def _on_git_finished(self, returncode, action):
         """Handle Git command completion."""

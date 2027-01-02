@@ -1,0 +1,40 @@
+{
+  "ru": {
+    "templates.title": "Шаблоны",
+    "templates.manager": "Шаблоны проектов",
+    "templates.search": "Поиск шаблонов...",
+    "templates.fastapi": "FastAPI Web App",
+    "templates.flask": "Flask Web App",
+    "templates.pyside6": "PySide6 Desktop App",
+    "templates.python_cli": "Python CLI",
+    "templates.unit_tests": "Unit Test Project",
+    "templates.preview": "Предпросмотр шаблона",
+    "templates.create": "Создать проект из шаблона",
+    "templates.select_dir": "Выберите директорию проекта",
+    "templates.project_name": "Введите имя проекта:",
+    "templates.error": "Ошибка",
+    "templates.dir_exists": "Директория уже существует: {path}",
+    "templates.success": "Успешно",
+    "templates.project_created": "Проект создан в:\n{path}",
+    "templates.failed_create": "Не удалось создать проект:\n{error}"
+  },
+  "en": {
+    "templates.title": "Templates",
+    "templates.manager": "Project Templates",
+    "templates.search": "Search templates...",
+    "templates.fastapi": "FastAPI Web App",
+    "templates.flask": "Flask Web App",
+    "templates.pyside6": "PySide6 Desktop App",
+    "templates.python_cli": "Python CLI",
+    "templates.unit_tests": "Unit Test Project",
+    "templates.preview": "Template Preview",
+    "templates.create": "Create Project from Template",
+    "templates.select_dir": "Select Project Directory",
+    "templates.project_name": "Enter project name:",
+    "templates.error": "Error",
+    "templates.dir_exists": "Directory already exists: {path}",
+    "templates.success": "Success",
+    "templates.project_created": "Project created at:\n{path}",
+    "templates.failed_create": "Failed to create project:\n{error}"
+  }
+}

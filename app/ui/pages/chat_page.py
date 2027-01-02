@@ -16,9 +16,10 @@ from PySide6.QtWidgets import (
 class ChatPage(QWidget):
     """AI Chat page — conversation with local models."""
 
-    def __init__(self, parent=None, language_manager=None):
+    def __init__(self, parent=None, language_manager=None, session_manager=None):
         super().__init__(parent)
         self.language_manager = language_manager
+        self.session_manager = session_manager
         self._messages: list[dict] = []
         self._auto_save_timer = QTimer()
         self._auto_save_timer.setInterval(30000)  # 30 seconds
@@ -89,18 +90,15 @@ class ChatPage(QWidget):
         self._messages.clear()
 
     def _auto_save(self) -> None:
-        """Auto-save current conversation to session manager."""
+        """Auto-save current conversation to session manager with deduplication.
+
+        Uses a single 'autosave' session name and overwrites it, avoiding
+        accumulation of duplicate timestamped sessions.
+        """
         if not self._auto_save_enabled or not self._messages:
             return
         try:
-            session_manager = None
-            parent = self.parent()
-            while parent:
-                if hasattr(parent, "chat_session_manager"):
-                    session_manager = parent.chat_session_manager
-                    break
-                parent = parent.parent()
-            if session_manager:
-                session_manager.save_session("autosave", self._messages)
+            if self.session_manager:
+                self.session_manager.save_session("autosave", self._messages)
         except Exception as exc:
             pass  # Silent fail — don't disrupt user
