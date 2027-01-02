@@ -46,12 +46,26 @@ class ChangelogPage(QWidget):
 
     def _load_changelog(self):
         """Load and display the CHANGELOG.md file with Russian translation."""
-        if self.app_root:
-            changelog_path = Path(self.app_root).parent / "CHANGELOG.md"
-        else:
-            changelog_path = Path(__file__).resolve().parents[3] / "CHANGELOG.md"
+        changelog_path = None
 
-        if changelog_path.exists():
+        # Try multiple possible locations for CHANGELOG.md
+        possible_paths = [
+            # Relative to project root
+            Path(__file__).resolve().parents[2] / "CHANGELOG.md",
+            # Relative to app root
+            Path(__file__).resolve().parent.parent.parent / "CHANGELOG.md",
+            # If app_root is provided, try its parent
+        ]
+
+        if self.app_root:
+            possible_paths.insert(0, Path(self.app_root).parent / "CHANGELOG.md")
+
+        for path in possible_paths:
+            if path.exists():
+                changelog_path = path
+                break
+
+        if changelog_path:
             try:
                 original_text = changelog_path.read_text(encoding="utf-8")
                 russian_translation = self._get_russian_translation()
@@ -61,10 +75,10 @@ class ChangelogPage(QWidget):
                 self.changelog_text.setText(f"Unable to read changelog: {error}")
         else:
             self.changelog_text.setMarkdown(
-                "# CHANGELOG.md not found\n\n"
-                "Create a `CHANGELOG.md` file in the project root to see "
-                "the update history here.\n\n"
-                "See [Keep a Changelog](https://keepachangelog.com/) for format guide."
+                "# CHANGELOG.md\n\n"
+                "**File not found.**\n\n"
+                "Expected location: `D:\\\\BLACK_AI_DEV_TEAM_AGENT\\\\CHANGELOG.md`\n\n"
+                "Please ensure the file exists at the project root."
             )
 
     def _get_russian_translation(self) -> str:

@@ -502,9 +502,324 @@ QPushButton#ThemeToggle:hover {
 }
 """
 
+# ---------------------------------------------------------------------------
+# Glassmorphism Light — frosted glass with blur-like gradients (light variant)
+# ---------------------------------------------------------------------------
+
+GLASSMORPHISM_LIGHT_STYLE = """
+QMainWindow, QWidget {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+        stop:0 #f8f7ff, stop:0.5 #ede8ff, stop:1 #f0eeff);
+    color: #2d2b55;
+    font-family: Segoe UI;
+    font-size: 10pt;
+}
+QFrame#Sidebar {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 rgba(100,80,180,0.06), stop:1 rgba(100,80,180,0.02));
+    border-right: 1px solid rgba(100,80,180,0.15);
+    backdrop-filter: blur(10px);
+}
+QLabel#Logo {
+    color: #7c3aed;
+    font-size: 19pt;
+    font-weight: 800;
+    text-shadow: 0 0 12px rgba(124,58,237,0.2);
+}
+QLabel#Subtitle {
+    color: rgba(80,70,120,0.7);
+    font-size: 8pt;
+    letter-spacing: 2px;
+}
+QPushButton#Nav {
+    background: rgba(100,80,180,0.04);
+    color: #5b5790;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    text-align: left;
+    padding: 12px 15px;
+}
+QPushButton#Nav:hover {
+    background: rgba(124,58,237,0.08);
+    color: #2d2b55;
+    border: 1px solid rgba(124,58,237,0.2);
+}
+QPushButton#Nav:checked {
+    background: rgba(124,58,237,0.12);
+    color: #6d28d9;
+    border: 1px solid rgba(124,58,237,0.3);
+}
+QFrame#Panel, QFrame#Card {
+    background: rgba(255,255,255,0.7);
+    border: 1px solid rgba(100,80,180,0.12);
+    border-radius: 18px;
+    backdrop-filter: blur(6px);
+}
+QLabel#PageTitle {
+    font-size: 23pt;
+    font-weight: 700;
+    color: #1a1833;
+    text-shadow: 0 0 8px rgba(124,58,237,0.1);
+}
+QLabel#Muted {
+    color: rgba(80,70,120,0.7);
+}
+QPushButton#Action {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+        stop:0 #7c3aed, stop:1 #8b5cf6);
+    color: white;
+    border: none;
+    border-radius: 14px;
+    padding: 10px 18px;
+    font-weight: 700;
+}
+QPushButton#Action:hover {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+        stop:0 #6d28d9, stop:1 #7c3aed);
+}
+QLineEdit, QTextEdit {
+    background: rgba(255,255,255,0.8);
+    border: 1px solid rgba(100,80,180,0.15);
+    border-radius: 14px;
+    padding: 10px;
+    color: #2d2b55;
+    selection-background-color: rgba(124,58,237,0.3);
+}
+QScrollBar:vertical {
+    background: transparent;
+    width: 8px;
+}
+QScrollBar::handle:vertical {
+    background: rgba(100,80,180,0.2);
+    border-radius: 4px;
+    min-height: 20px;
+}
+QPushButton#ThemeToggle {
+    background: rgba(100,80,180,0.06);
+    color: #7c3aed;
+    border: 1px solid rgba(124,58,237,0.2);
+    border-radius: 14px;
+    padding: 8px 15px;
+    font-weight: 600;
+}
+QPushButton#ThemeToggle:hover {
+    background: rgba(124,58,237,0.1);
+    color: #6d28d9;
+}
+"""
+
+# ---------------------------------------------------------------------------
+# Monokai Light — classic arcade-inspired palette on light background
+# ---------------------------------------------------------------------------
+
+MONOKAI_LIGHT_STYLE = """
+QMainWindow, QWidget {
+    background: #f5f5f0;
+    color: #2d2d28;
+    font-family: Segoe UI;
+    font-size: 10pt;
+}
+QFrame#Sidebar {
+    background: #e8e8e0;
+    border-right: 2px solid #d0d0c8;
+}
+QLabel#Logo {
+    color: #4a8c00;
+    font-size: 19pt;
+    font-weight: 800;
+}
+QLabel#Subtitle {
+    color: #8a8a7a;
+    font-size: 8pt;
+    letter-spacing: 2px;
+}
+QPushButton#Nav {
+    background: transparent;
+    color: #6a6a60;
+    border: none;
+    border-left: 3px solid transparent;
+    text-align: left;
+    padding: 12px 15px;
+    border-radius: 2px;
+}
+QPushButton#Nav:hover {
+    background: #d8d8d0;
+    color: #2d2d28;
+}
+QPushButton#Nav:checked {
+    background: #d8d8d0;
+    color: #4a8c00;
+    border-left: 3px solid #4a8c00;
+}
+QFrame#Panel, QFrame#Card {
+    background: #eeeee8;
+    border: 1px solid #d0d0c8;
+    border-radius: 2px;
+}
+QLabel#PageTitle {
+    font-size: 23pt;
+    font-weight: 700;
+    color: #2d2d28;
+}
+QLabel#Muted {
+    color: #8a8a7a;
+}
+QPushButton#Action {
+    background: #4a8c00;
+    color: white;
+    border: none;
+    border-radius: 2px;
+    padding: 10px 18px;
+    font-weight: 700;
+}
+QPushButton#Action:hover {
+    background: #55a000;
+}
+QLineEdit, QTextEdit {
+    background: #eeeee8;
+    border: 1px solid #d0d0c8;
+    border-radius: 2px;
+    padding: 10px;
+    color: #2d2d28;
+    selection-background-color: #d8d8d0;
+}
+QScrollBar:vertical {
+    background: #f5f5f0;
+    width: 8px;
+}
+QScrollBar::handle:vertical {
+    background: #c0c0b8;
+    border-radius: 0;
+}
+QPushButton#ThemeToggle {
+    background: #d8d8d0;
+    color: #4a8c00;
+    border: 1px solid #d0d0c8;
+    border-radius: 2px;
+    padding: 8px 15px;
+    font-weight: 600;
+}
+QPushButton#ThemeToggle:hover {
+    background: #c8c8c0;
+    color: #3a7000;
+}
+"""
+
+# ---------------------------------------------------------------------------
+# Neon Cyber Light — futuristic cyberpunk with glowing neon accents (light variant)
+# ---------------------------------------------------------------------------
+
+NEON_CYBER_LIGHT_STYLE = """
+QMainWindow, QWidget {
+    background: #f2f4f8;
+    color: #1a1a2e;
+    font-family: Segoe UI;
+    font-size: 10pt;
+}
+QFrame#Sidebar {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #e8eaf0, stop:1 #dde0e8);
+    border-right: 1px solid #c8ccd8;
+}
+QLabel#Logo {
+    color: #00aa55;
+    font-size: 19pt;
+    font-weight: 800;
+    text-shadow: 0 0 10px rgba(0,170,85,0.2);
+}
+QLabel#Subtitle {
+    color: #6a6e80;
+    font-size: 8pt;
+    letter-spacing: 3px;
+}
+QPushButton#Nav {
+    background: transparent;
+    color: #5a5e70;
+    border: none;
+    border-left: 2px solid transparent;
+    text-align: left;
+    padding: 12px 15px;
+    border-radius: 4px;
+}
+QPushButton#Nav:hover {
+    background: rgba(0,170,85,0.06);
+    color: #00aa55;
+    border-left: 2px solid #00aa55;
+}
+QPushButton#Nav:checked {
+    background: rgba(0,170,85,0.10);
+    color: #00aa55;
+    border-left: 2px solid #00aa55;
+}
+QFrame#Panel, QFrame#Card {
+    background: #ffffff;
+    border: 1px solid #c8ccd8;
+    border-radius: 6px;
+}
+QLabel#PageTitle {
+    font-size: 23pt;
+    font-weight: 700;
+    color: #0f0f1a;
+    text-shadow: 0 0 8px rgba(0,170,85,0.1);
+}
+QLabel#Muted {
+    color: #6a6e80;
+}
+QPushButton#Action {
+    background: #00aa55;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 18px;
+    font-weight: 700;
+}
+QPushButton#Action:hover {
+    background: #00cc66;
+    box-shadow: 0 0 10px rgba(0,170,85,0.3);
+}
+QLineEdit, QTextEdit {
+    background: #ffffff;
+    border: 1px solid #c8ccd8;
+    border-radius: 6px;
+    padding: 10px;
+    color: #1a1a2e;
+    selection-background-color: rgba(0,170,85,0.2);
+}
+QLineEdit:focus, QTextEdit:focus {
+    border: 1px solid #00aa55;
+    box-shadow: 0 0 5px rgba(0,170,85,0.2);
+}
+QScrollBar:vertical {
+    background: #f2f4f8;
+    width: 8px;
+}
+QScrollBar::handle:vertical {
+    background: #c8ccd8;
+    border-radius: 4px;
+}
+QScrollBar::handle:vertical:hover {
+    background: #00aa55;
+}
+QPushButton#ThemeToggle {
+    background: #ffffff;
+    color: #00aa55;
+    border: 1px solid #c8ccd8;
+    border-radius: 6px;
+    padding: 8px 15px;
+    font-weight: 600;
+}
+QPushButton#ThemeToggle:hover {
+    background: rgba(0,170,85,0.06);
+    border: 1px solid #00aa55;
+    box-shadow: 0 0 6px rgba(0,170,85,0.2);
+}
+"""
+
 __all__ = [
     "DARK_STYLE", "LIGHT_STYLE",
-    "GLASSMORPHISM_STYLE", "MONOKAI_STYLE", "NEON_CYBER_STYLE",
+    "GLASSMORPHISM_STYLE", "GLASSMORPHISM_LIGHT_STYLE",
+    "MONOKAI_STYLE", "MONOKAI_LIGHT_STYLE",
+    "NEON_CYBER_STYLE", "NEON_CYBER_LIGHT_STYLE",
     "STYLE", "THEMES", "STYLES",
 ]
 
@@ -521,16 +836,9 @@ THEMES = {
     },
     "light": {
         "default": LIGHT_STYLE,
-        # Light variants — reuse dark styles with light background adjustments
-        "glassmorphism": GLASSMORPHISM_STYLE.replace(
-            "#0f0c29", "#f0f0ff"
-        ).replace("#302b63", "#e0e0f5").replace("#24243e", "#f5f5ff"),
-        "monokai": MONOKAI_STYLE.replace(
-            "#272822", "#f5f5f0"
-        ).replace("#1e1f1c", "#eaeae5").replace("#2e2f28", "#f0f0eb"),
-        "neon_cyber": NEON_CYBER_STYLE.replace(
-            "#0a0a0f", "#f2f2f8"
-        ).replace("#0f0f1a", "#e8e8f0").replace("#08080f", "#f8f8fc"),
+        "glassmorphism": GLASSMORPHISM_LIGHT_STYLE,
+        "monokai": MONOKAI_LIGHT_STYLE,
+        "neon_cyber": NEON_CYBER_LIGHT_STYLE,
     },
 }
 
