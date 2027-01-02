@@ -331,28 +331,6 @@ class MainWindow(QMainWindow):
         info.setObjectName("Muted")
         layout.addWidget(info)
 
-        # Quick Actions bar
-        actions_layout = QHBoxLayout()
-        actions_layout.setSpacing(10)
-
-        run_tests_btn = QPushButton("🧪 Run Tests")
-        run_tests_btn.setObjectName("Action")
-        run_tests_btn.clicked.connect(self._on_hotkey_tests)
-        actions_layout.addWidget(run_tests_btn)
-
-        build_btn = QPushButton("📦 Build EXE")
-        build_btn.setObjectName("Action")
-        build_btn.clicked.connect(self._on_hotkey_build)
-        actions_layout.addWidget(build_btn)
-
-        commit_btn = QPushButton("💾 Commit")
-        commit_btn.setObjectName("Action")
-        commit_btn.clicked.connect(self._quick_commit)
-        actions_layout.addWidget(commit_btn)
-
-        actions_layout.addStretch()
-        layout.addLayout(actions_layout)
-
         scroll.setWidget(content)
         outer_layout.addWidget(scroll)
 
@@ -447,6 +425,28 @@ class MainWindow(QMainWindow):
 
         layout = self.make_page("Dashboard", "Локальная AI-среда разработки | Windows workstation")
         layout.addWidget(dashboard_page)
+
+        # Quick Actions bar — only on Dashboard
+        actions_layout = QHBoxLayout()
+        actions_layout.setSpacing(10)
+
+        run_tests_btn = QPushButton("🧪 Run Tests")
+        run_tests_btn.setObjectName("Action")
+        run_tests_btn.clicked.connect(self._on_hotkey_tests)
+        actions_layout.addWidget(run_tests_btn)
+
+        build_btn = QPushButton("📦 Build EXE")
+        build_btn.setObjectName("Action")
+        build_btn.clicked.connect(self._on_hotkey_build)
+        actions_layout.addWidget(build_btn)
+
+        commit_btn = QPushButton("💾 Commit")
+        commit_btn.setObjectName("Action")
+        commit_btn.clicked.connect(self._quick_commit)
+        actions_layout.addWidget(commit_btn)
+
+        actions_layout.addStretch()
+        layout.addLayout(actions_layout)
 
         # AI Chat page — replaced by ChatPage widget
         from .pages.chat_page import ChatPage
