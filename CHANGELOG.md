@@ -8,6 +8,33 @@ and this project adheres to semantic versioning.
 ## [Unreleased]
 
 ### Added
+
+## [1.1.0] — 2027-01-02
+
+### Added
+- **4 GUI Styles**: классический, Glassmorphism, Monokai, Neon Cyber
+  - Новый модуль `app/ui/style.py` с `THEMES` словарём {theme: {style: qss}}
+  - 8 комбинаций (2 темы × 4 стиля)
+  - Селектор стилей в Settings → Стиль оформления
+  - Сохранение выбора в `app_settings.json` (`ui.style`)
+- **Style functions**: `get_style()` / `set_style()` в `app/core/app_settings.py`
+- **Smart theme apply**: `apply_theme()` комбинирует тему + стиль из настроек
+
+### Fixed
+- Fix `QLineEdit` missing import in `chat_page.py`
+- Fix `QHBoxLayout` missing import in `settings_page.py`
+- Fix `QKeyCombination` import — moved from `QtGui` to `QtCore`
+- Fix Qt shortcut operator — `+` changed to `|` (deprecated warning fix)
+
+### Changed
+- Theme toggle now uses `get_theme()` instead of raw stylesheet comparison
+- Windows theme detection uses `apply_theme()` for consistent style application
+
+### Packaging
+- PyInstaller build: ~48 MB standalone EXE
+- GitHub Release: https://github.com/Black9505/Black/releases/tag/v1.1.0
+
+## [1.0.0] — 2026-12-28
 - **File Explorer**: дерево файлов проекта с поиском, expand/collapse и превью кода с подсветкой синтаксиса Python (10 тестов)
 - **Terminal Panel**: панель вывода stdout/stderr с запуском команд, историей Up/Down и фоновым выполнением (8 тестов)
 - **Template Library**: библиотека из 5 шаблонов проектов (Python CLI, FastAPI, PySide6, Unit Tests, Flask) с превью и созданием (12 тестов)
