@@ -7,6 +7,17 @@ and this project adheres to semantic versioning.
 
 ## [Unreleased]
 
+## [1.4.0] — 2027-01-02
+
+### Fixed
+- **Dashboard crash on Refresh** — fixed `AttributeError: 'MainWindow' object has no attribute 'dashboard_worker'`
+  - Initialize `self.dashboard_worker = None` in `MainWindow.__init__`
+  - Prevents crash when clicking Refresh button on Dashboard page
+
+### Packaging
+- PyInstaller build: ~48 MB standalone EXE
+- GitHub Release: https://github.com/Black9505/Black/releases/tag/v1.4.0
+
 ## [1.3.0] — 2027-01-02
 
 ### Added
