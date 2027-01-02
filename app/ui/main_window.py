@@ -241,6 +241,10 @@ class MainWindow(QMainWindow):
         # Chat session manager
         self.chat_session_manager = None
         self._init_chat_session_manager()
+
+        # Detect Windows theme and apply automatically
+        self._detect_windows_theme()
+
         self.create_pages()
         self.retranslate_ui()
         self.open_page("Dashboard")
@@ -1850,6 +1854,34 @@ class MainWindow(QMainWindow):
             self.theme_toggle_btn.setText("🌙 Тёмная тема")
             from app.core.app_settings import set_theme
             set_theme("light")
+
+    def _detect_windows_theme(self):
+        """Detect Windows system theme and apply accordingly."""
+        try:
+            import winreg
+
+            key = winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+            )
+            value, _ = winreg.QueryValueEx(key, "AppsUseLightTheme")
+            winreg.CloseKey(key)
+
+            # AppsUseLightTheme = 1 means light mode, 0 means dark mode
+            if value == 1:
+                self.setStyleSheet(LIGHT_STYLE)
+                self.theme_toggle_btn.setText("☀️ Светлая тема")
+                from app.core.app_settings import set_theme
+                set_theme("light")
+            else:
+                self.setStyleSheet(STYLE)
+                self.theme_toggle_btn.setText("🌙 Тёмная тема")
+                from app.core.app_settings import set_theme
+                set_theme("dark")
+        except (OSError, FileNotFoundError):
+            # Default to dark theme if detection fails
+            self.setStyleSheet(STYLE)
+            self.theme_toggle_btn.setText("🌙 Тёмная тема")
 
     def _init_theme_toggle(self):
         """Initialize theme toggle button based on current style."""
