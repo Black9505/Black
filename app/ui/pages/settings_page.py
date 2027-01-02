@@ -262,7 +262,7 @@ class SettingsPage(QWidget):
 
         dialog = QDialog(self)
         dialog.setWindowTitle("Add AI Model")
-        dialog.resize(450, 450)
+        dialog.resize(450, 500)
         layout = QFormLayout(dialog)
 
         # Provider selection
@@ -291,8 +291,26 @@ class SettingsPage(QWidget):
         api_key_group = QWidget()
         api_key_group.setLayout(api_key_layout)
 
+        url_input = QLineEdit()
+        url_input.setText("http://localhost:11434")
+
+        # Provider hint label
+        provider_hints = {
+            "ollama": "✅ Бесплатно и безлимитно • Локально • Без API ключа",
+            "openai": "❌ Платно • От $0.50/1М токенов • Ключ на platform.openai.com",
+            "anthropic": "⚠️ Пробный кредит $5 • Ключ на console.anthropic.com",
+            "gemini": "✅ Бесплатно • 1М токенов/день • Ключ на aistudio.google.com",
+        }
+        self.provider_hint_label = QLabel(provider_hints["ollama"])
+        self.provider_hint_label.setObjectName("Muted")
+        self.provider_hint_label.setWordWrap(True)
+        self.provider_hint_label.setStyleSheet(
+            "color: #9CA3AF; font-size: 9pt; padding: 4px; background: #1A1A2E; border-radius: 4px;"
+        )
+
         def on_provider_changed(index: int):
             provider = provider_combo.itemData(index)
+            self.provider_hint_label.setText(provider_hints.get(provider, ""))
             if provider == "ollama":
                 api_key_input.setVisible(False)
                 url_input.setVisible(True)
@@ -300,14 +318,11 @@ class SettingsPage(QWidget):
                 api_key_input.setVisible(True)
                 url_input.setVisible(False)
 
-        url_input = QLineEdit()
-        url_input.setText("http://localhost:11434")
-        layout.addRow("API URL:", url_input)
         provider_combo.currentIndexChanged.connect(on_provider_changed)
 
-        # API Key label and container
-        api_key_label = QLabel("API Key:")
-        layout.addRow(api_key_label, api_key_group)
+        layout.addRow("API URL:", url_input)
+        layout.addRow("", self.provider_hint_label)
+        layout.addRow("API Key:", api_key_group)
 
         temp_spin = QDoubleSpinBox()
         temp_spin.setRange(0.0, 2.0)
