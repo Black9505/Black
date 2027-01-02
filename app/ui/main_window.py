@@ -343,6 +343,32 @@ class MainWindow(QMainWindow):
         except Exception as e:
             QMessageBox.warning(self, "Error", f"Commit failed:\n{e}")
 
+    def _open_recent_project(self, path):
+        """Open a selected recent project from Dashboard."""
+        from pathlib import Path
+
+        project_path = Path(path)
+        if not project_path.exists():
+            QMessageBox.warning(self, "Error", f"Project not found:\n{path}")
+            return
+
+        # Navigate to Projects page and select the project
+        self.open_page("Projects")
+        # Update the projects list filter to show this project
+        for i in range(self.projects_list.count()):
+            item = self.projects_list.item(i)
+            if item.text() == path.name:
+                self.projects_list.setCurrentItem(item)
+                break
+
+    def _add_recent_project_from_dialog(self, path):
+        """Add a project selected via file dialog to recent list."""
+        from pathlib import Path
+
+        project_path = Path(path)
+        if project_path.exists() and project_path.is_dir():
+            self._dashboard_page.add_recent_project(str(project_path))
+
     def card(self, title, description):
         frame = QFrame()
         frame.setObjectName("Card")
@@ -374,6 +400,12 @@ class MainWindow(QMainWindow):
         self._status_card_labels = dashboard_page.status_card_labels
         self._milestone_card_labels = dashboard_page.milestone_card_labels
         self.dashboard_refresh_button.clicked.connect(self.run_dashboard_diagnostics)
+
+        # Connect Recent Projects signals
+        dashboard_page.recent_project_opened.connect(self._open_recent_project)
+        dashboard_page.recent_project_added.connect(self._add_recent_project_from_dialog)
+        dashboard_page.recent_projects_cleared.connect(dashboard_page.clear_recent_projects)
+
         layout = self.make_page("Dashboard", "Локальная AI-среда разработки | Windows workstation")
         layout.addWidget(dashboard_page)
 
