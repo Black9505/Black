@@ -1,6 +1,8 @@
 """Terminal panel page widget for running shell commands."""
 
+import logging
 import os
+import shlex
 import subprocess
 import threading
 from pathlib import Path
@@ -16,6 +18,24 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+logger = logging.getLogger(__name__)
+
+# Dangerous patterns that could be used for command injection
+DANGEROUS_PATTERNS = [
+    "; rm -rf", "; rm ", "; del ", "; format",
+    "| curl ", "| wget ", "&& rm ", "&& del ",
+    "$(rm ", "`rm ", "${rm",
+    "; powershell", "; cmd.exe", "; powershell",
+]
+
+# Allowed commands (whitelist approach for safety)
+ALLOWED_COMMANDS = {
+    "python", "pip", "node", "npm", "git", "dir",
+    "ls", "cd", "echo", "type", "copy", "move",
+    "mkdir", "rmdir", "del", "ren", "cls", "clear",
+    "pythonw", "pip3", "python3",
+}
 
 
 class TerminalWorker(QThread):
@@ -61,6 +81,34 @@ class TerminalPanel(QWidget):
         self._current_command = None
         self._worker = None
         self._setup_ui()
+
+    def _validate_command(self, command: str) -> tuple[bool, str]:
+        """Validate command for security issues.
+
+        Returns (is_valid, error_message).
+        """
+        # Check for dangerous patterns
+        cmd_lower = command.lower()
+        for pattern in DANGEROUS_PATTERNS:
+            if pattern.lower() in cmd_lower:
+                return False, f"Blocked: command contains '{pattern.strip()}'"
+
+        # Extract first word (command name)
+        parts = command.split()
+        if not parts:
+            return False, "Empty command"
+
+        cmd_name = parts[0].split("/")[-1].split("\\")[-1].lower()
+
+        # Allow 'cd' with path
+        if cmd_name == "cd":
+            return True, ""
+
+        # Check against whitelist
+        if cmd_name not in ALLOWED_COMMANDS:
+            return False, f"Blocked: '{cmd_name}' not in allowed commands"
+
+        return True, ""
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
@@ -112,6 +160,12 @@ class TerminalPanel(QWidget):
         """Execute the command from the input field."""
         command = self.input_field.text().strip()
         if not command:
+            return
+
+        # Validate command for security
+        is_valid, error_msg = self._validate_command(command)
+        if not is_valid:
+            self._append_output(f"[BLOCKED] {error_msg}\n")
             return
 
         # Add to history

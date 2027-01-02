@@ -1,7 +1,7 @@
 import html
 import logging
 import sys
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from app.core._path_utils import APP_ROOT  # noqa: F401
 from app.core._path_utils import _is_link  # noqa: F401
@@ -338,7 +338,7 @@ class MainWindow(QMainWindow):
 
     def _quick_commit(self):
         """Quick commit of current project."""
-        selected = self.projects_list.selectedItems()
+        selected = self._projects_page.projects_list.selectedItems()
         if not selected:
             QMessageBox.information(self, "Info", "No project selected for commit.")
             return
@@ -370,10 +370,10 @@ class MainWindow(QMainWindow):
         # Navigate to Projects page and select the project
         self.open_page("Projects")
         # Update the projects list filter to show this project
-        for i in range(self.projects_list.count()):
-            item = self.projects_list.item(i)
+        for i in range(self._projects_page.projects_list.count()):
+            item = self._projects_page.projects_list.item(i)
             if item.text() == path.name:
-                self.projects_list.setCurrentItem(item)
+                self._projects_page.projects_list.setCurrentItem(item)
                 break
 
     def _add_recent_project_from_dialog(self, path):
@@ -802,7 +802,7 @@ class MainWindow(QMainWindow):
     @staticmethod
     def _package_contains_tests(files):
         for filename in files:
-            path = PurePosixPath(filename)
+            path = Path(filename)
             if (
                 len(path.parts) >= 2
                 and path.parts[0].casefold() == "tests"
@@ -836,7 +836,7 @@ class MainWindow(QMainWindow):
                     self.language_manager.get("tests.running_body"),
                 )
             elif "no_tests" in error.lower():
-                self.projects_status.setText(error)
+                self._projects_page.projects_status.setText(error)
                 if generated:
                     self.team_status.setText(error)
                 else:
@@ -872,13 +872,13 @@ class MainWindow(QMainWindow):
                 QMessageBox.No,
             )
             if install_answer != QMessageBox.Yes:
-                self.projects_status.setText(self.language_manager.get("tests.dependencies_skipped").format(name=name))
+                self._projects_page.projects_status.setText(self.language_manager.get("tests.dependencies_skipped").format(name=name))
                 if generated:
                     self.team_status.setText(self.language_manager.get("tests.dependencies_skipped").format(name=name))
                 return
 
         self.run_tests_button.setEnabled(False)
-        self.projects_status.setText(self.language_manager.get("tests.running_status").format(name=name))
+        self._projects_page.projects_status.setText(self.language_manager.get("tests.running_status").format(name=name))
         if generated:
             self.team_test_project = name
             self.team_status.setText(self.language_manager.get("tests.running_status").format(name=name))
@@ -914,7 +914,7 @@ class MainWindow(QMainWindow):
                 message,
             )
 
-        self.projects_status.setText(
+        self._projects_page.projects_status.setText(
             self.language_manager.get("tests.finished_status").format(name=name, status=result["status"])
         )
         if getattr(self, "team_test_project", None) == name:
@@ -927,7 +927,7 @@ class MainWindow(QMainWindow):
             self.team_test_project = None
 
     def _on_project_tests_error(self, name, error):
-        self.projects_status.setText(self.language_manager.get("tests.failed_status").format(name=name))
+        self._projects_page.projects_status.setText(self.language_manager.get("tests.failed_status").format(name=name))
         if getattr(self, "team_test_project", None) == name:
             self.team_status.setText(self.language_manager.get("tests.failed_status").format(name=name))
             self.team_test_project = None
@@ -938,7 +938,7 @@ class MainWindow(QMainWindow):
         self._refresh_repair_controls()
 
     def prepare_project_repair(self):
-        selected = self.projects_list.selectedItems()
+        selected = self._projects_page.projects_list.selectedItems()
         if not selected:
             QMessageBox.warning(
                 self,
@@ -988,7 +988,7 @@ class MainWindow(QMainWindow):
         self.cancel_repair_button.setEnabled(False)
         self.apply_repair_button.setEnabled(False)
 
-        self.projects_status.setText(self.language_manager.get("repair.preparing_status").format(name=name))
+        self._projects_page.projects_status.setText(self.language_manager.get("repair.preparing_status").format(name=name))
 
         worker = result["worker"]
         worker.completed.connect(self._on_repair_prepare_completed)
@@ -1027,7 +1027,7 @@ class MainWindow(QMainWindow):
             dialog.setStandardButtons(QMessageBox.Ok)
             dialog.exec()
 
-            self.projects_status.setText(self.language_manager.get("repair.patch_ready_status").format(name=name or ""))
+            self._projects_page.projects_status.setText(self.language_manager.get("repair.patch_ready_status").format(name=name or ""))
             self.prepare_repair_button.setEnabled(False)
             self.cancel_repair_button.setEnabled(True)
             self.apply_repair_button.setEnabled(True)
@@ -1041,7 +1041,7 @@ class MainWindow(QMainWindow):
         self.apply_repair_button.setEnabled(False)
         self.run_tests_button.setEnabled(True)
 
-        self.projects_status.setText(self.language_manager.get("repair.result_status").format(status=status))
+        self._projects_page.projects_status.setText(self.language_manager.get("repair.result_status").format(status=status))
         QMessageBox.information(
             self,
             self.language_manager.get("repair.result_title"),
@@ -1056,7 +1056,7 @@ class MainWindow(QMainWindow):
         self.apply_repair_button.setEnabled(False)
         self.run_tests_button.setEnabled(True)
 
-        self.projects_status.setText(self.language_manager.get("repair.error_status"))
+        self._projects_page.projects_status.setText(self.language_manager.get("repair.error_status"))
         QMessageBox.critical(
             self,
             self.language_manager.get("repair.error_title"),
@@ -1096,7 +1096,7 @@ class MainWindow(QMainWindow):
         self.apply_repair_button.setEnabled(False)
         self.run_tests_button.setEnabled(True)
 
-        self.projects_status.setText(self.language_manager.get("repair.cancelled_status"))
+        self._projects_page.projects_status.setText(self.language_manager.get("repair.cancelled_status"))
 
     def apply_project_repair(self):
         result = self.project_service.apply_repair()
@@ -1126,7 +1126,7 @@ class MainWindow(QMainWindow):
         self.cancel_repair_button.setEnabled(False)
         self.apply_repair_button.setEnabled(False)
 
-        self.projects_status.setText(
+        self._projects_page.projects_status.setText(
             self.language_manager.get("repair.applying_status").format(name=self.project_service.repair_project_name)
         )
 
@@ -1152,7 +1152,7 @@ class MainWindow(QMainWindow):
             self.cancel_repair_button.setEnabled(False)
             self.apply_repair_button.setEnabled(False)
 
-            self.projects_status.setText(self.language_manager.get("repair.critical_status").format(name=name))
+            self._projects_page.projects_status.setText(self.language_manager.get("repair.critical_status").format(name=name))
 
             QMessageBox.critical(
                 self,
@@ -1178,7 +1178,7 @@ class MainWindow(QMainWindow):
         self.apply_repair_button.setEnabled(pending)
         self.run_tests_button.setEnabled(not pending)
 
-        self.projects_status.setText(self.language_manager.get("repair.result_status").format(status=status))
+        self._projects_page.projects_status.setText(self.language_manager.get("repair.result_status").format(status=status))
 
         QMessageBox.information(
             self,
@@ -1200,7 +1200,7 @@ class MainWindow(QMainWindow):
         self.cancel_repair_button.setEnabled(False)
         self.apply_repair_button.setEnabled(False)
 
-        self.projects_status.setText(self.language_manager.get("repair.critical_status").format(name=name or ""))
+        self._projects_page.projects_status.setText(self.language_manager.get("repair.critical_status").format(name=name or ""))
 
         QMessageBox.critical(
             self,
@@ -1209,7 +1209,7 @@ class MainWindow(QMainWindow):
         )
 
     def run_code_quality_check(self):
-        selected = self.projects_list.selectedItems()
+        selected = self._projects_page.projects_list.selectedItems()
 
         if not selected:
             QMessageBox.warning(
@@ -1264,10 +1264,10 @@ class MainWindow(QMainWindow):
         else:
             QMessageBox.information(self, self.language_manager.get("quality.title"), message)
 
-        self.projects_status.setText(self.language_manager.get("quality.finished").format(name=name))
+        self._projects_page.projects_status.setText(self.language_manager.get("quality.finished").format(name=name))
 
     def validate_selected_project(self):
-        selected = self.projects_list.selectedItems()
+        selected = self._projects_page.projects_list.selectedItems()
 
         if not selected:
             QMessageBox.warning(
@@ -1313,7 +1313,7 @@ class MainWindow(QMainWindow):
                 + self.language_manager.get("projects.report").format(path=report_path),
             )
 
-        self.projects_status.setText(self.language_manager.get("projects.validation_finished").format(name=name))
+        self._projects_page.projects_status.setText(self.language_manager.get("projects.validation_finished").format(name=name))
 
     def retranslate_ui(self, show_saved=False):
         manager = self.language_manager
@@ -1743,7 +1743,7 @@ class MainWindow(QMainWindow):
 
     def git_commit_project(self):
         """Commit changes in the selected project."""
-        selected = self.projects_list.selectedItems()
+        selected = self._projects_page.projects_list.selectedItems()
         if not selected:
             return
 
@@ -1763,7 +1763,7 @@ class MainWindow(QMainWindow):
             git = GitManager(self.projects_root / name)
             result = git.commit(message.strip())
             if result.get("success"):
-                self.projects_status.setText(f"Committed: {message.strip()}")
+                self._projects_page.projects_status.setText(f"Committed: {message.strip()}")
                 QMessageBox.information(
                     self,
                     self.language_manager.get("git.commit_title", "Git Commit"),
@@ -1780,7 +1780,7 @@ class MainWindow(QMainWindow):
 
     def git_status_project(self):
         """Show git status of the selected project."""
-        selected = self.projects_list.selectedItems()
+        selected = self._projects_page.projects_list.selectedItems()
         if not selected:
             return
 
@@ -1818,7 +1818,7 @@ class MainWindow(QMainWindow):
 
     def git_log_project(self):
         """Show git log of the selected project."""
-        selected = self.projects_list.selectedItems()
+        selected = self._projects_page.projects_list.selectedItems()
         if not selected:
             return
 
@@ -1858,7 +1858,7 @@ class MainWindow(QMainWindow):
 
     def git_diff_project(self):
         """Show git diff of the selected project."""
-        selected = self.projects_list.selectedItems()
+        selected = self._projects_page.projects_list.selectedItems()
         if not selected:
             return
 
@@ -1894,7 +1894,7 @@ class MainWindow(QMainWindow):
 
     def git_rollback_project(self):
         """Rollback the selected project to a specific commit."""
-        selected = self.projects_list.selectedItems()
+        selected = self._projects_page.projects_list.selectedItems()
         if not selected:
             return
 
@@ -1965,7 +1965,7 @@ class MainWindow(QMainWindow):
                     self.language_manager.get("git.rollback_title", "Git Rollback"),
                     f"Successfully rolled back to {commit_hash}.",
                 )
-                self.projects_status.setText(f"Rolled back to {commit_hash}")
+                self._projects_page.projects_status.setText(f"Rolled back to {commit_hash}")
                 self.refresh_projects()
             else:
                 QMessageBox.critical(
@@ -1979,13 +1979,13 @@ class MainWindow(QMainWindow):
 
     def run_coverage_analysis(self):
         """Run coverage analysis on the selected project."""
-        selected = self.projects_list.selectedItems()
+        selected = self._projects_page.projects_list.selectedItems()
         if not selected:
             return
 
         name = self._get_selected_project_name()
 
-        self.projects_status.setText(f"Running coverage analysis for {name}...")
+        self._projects_page.projects_status.setText(f"Running coverage analysis for {name}...")
 
         try:
             from app.core.coverage_analyzer import CoverageAnalyzer
@@ -2028,7 +2028,7 @@ class MainWindow(QMainWindow):
 
             QMessageBox.information(self, self.language_manager.get("coverage.title", "Coverage Analysis"), report)
 
-            self.projects_status.setText(f"Coverage analysis complete: {overall_pct}%")
+            self._projects_page.projects_status.setText(f"Coverage analysis complete: {overall_pct}%")
 
         except FileNotFoundError:
             QMessageBox.warning(
@@ -2043,13 +2043,13 @@ class MainWindow(QMainWindow):
 
     def generate_quality_report(self):
         """Generate comprehensive quality report for the selected project."""
-        selected = self.projects_list.selectedItems()
+        selected = self._projects_page.projects_list.selectedItems()
         if not selected:
             return
 
         name = self._get_selected_project_name()
 
-        self.projects_status.setText(f"Generating quality report for {name}...")
+        self._projects_page.projects_status.setText(f"Generating quality report for {name}...")
 
         try:
             from app.core.coverage_analyzer import CoverageAnalyzer
@@ -2096,7 +2096,7 @@ class MainWindow(QMainWindow):
 
             QMessageBox.information(self, self.language_manager.get("quality.report_title", "Quality Report"), report)
 
-            self.projects_status.setText("Quality report generated")
+            self._projects_page.projects_status.setText("Quality report generated")
 
         except FileNotFoundError:
             QMessageBox.warning(

@@ -567,26 +567,28 @@ class SettingsPage(QWidget):
             self.preview_file_list.clear()
             return
 
-        # Show info for the first project
-        project = projects[0]
-        self.preview_project_name.setText(f"Проект: {project.name}")
+        # Show info for ALL projects
+        project_names = [p.name for p in projects]
+        self.preview_project_name.setText(f"Проекты: {', '.join(project_names[:5])}" +
+                                          (f" и ещё {len(projects) - 5}" if len(projects) > 5 else ""))
 
-        # Count files and total size
+        # Count files and total size across ALL projects
         file_count = 0
         total_size = 0
         file_names: list[str] = []
 
-        for root_dir, dirs, files in self._walk_project(project):
-            for fname in files:
-                fpath = root_dir / fname
-                if fpath.is_file() and not fpath.is_symlink():
-                    try:
-                        total_size += fpath.stat().st_size
-                        rel_path = fpath.relative_to(project)
-                        file_names.append(str(rel_path))
-                    except OSError:
-                        pass
-                file_count += 1
+        for project in projects:
+            for root_dir, dirs, files in self._walk_project(project, max_depth=20):
+                for fname in files:
+                    fpath = root_dir / fname
+                    if fpath.is_file() and not fpath.is_symlink():
+                        try:
+                            total_size += fpath.stat().st_size
+                            rel_path = fpath.relative_to(project)
+                            file_names.append(f"{project.name}/{rel_path}")
+                        except OSError:
+                            pass
+                    file_count += 1
 
         self.preview_file_count.setText(f"Файлов: {file_count}")
         self.preview_total_size.setText(f"Размер: {self._format_size(total_size)}")
@@ -600,10 +602,12 @@ class SettingsPage(QWidget):
             self.preview_file_list.addItem(f"... и ещё {len(file_names) - 100} файлов")
 
     @staticmethod
-    def _walk_project(root: Path):
-        """Walk project directory, skipping common ignore patterns."""
+    def _walk_project(root: Path, max_depth: int = 20):
+        """Walk project directory, skipping common ignore patterns and limiting depth."""
         ignore = {".git", ".venv", "venv", "node_modules", "__pycache__"}
-        for current, dirs, files in os.walk(root, topdown=True, followlinks=False):
+        for depth, (current, dirs, files) in enumerate(os.walk(root, topdown=True, followlinks=False)):
+            if depth >= max_depth:
+                break
             dirs[:] = [d for d in dirs if d not in ignore]
             yield Path(current), dirs, files
 

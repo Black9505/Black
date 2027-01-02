@@ -28,6 +28,7 @@ data/ollama.json
 data/language.json
 data/language_audit_temp.json
 data/team_test_results.txt
+data/secure_keys/*.key
 message_parts/
 tests/Sandbox*/
 tests/V21_*
