@@ -135,7 +135,6 @@ class MainWindow(QMainWindow):
         self.ollama_label = QLabel("● Checking Ollama...")
         self.ollama_label.setObjectName("Muted")
         self.ollama_detail = None
-        self.dashboard_worker = None
 
         # Navigation buttons
         nav_items = [
@@ -178,7 +177,6 @@ class MainWindow(QMainWindow):
         bottom_label.setObjectName("Muted")
         bottom_label.setAlignment(Qt.AlignCenter)
         side.addWidget(bottom_label)
-        self.dashboard_worker = None
 
         # Initialize theme toggle button text
         self._init_theme_toggle()
@@ -310,11 +308,7 @@ class MainWindow(QMainWindow):
 
         descriptions = {
             "AI Team": "Управление ролями и задачами AI-агентов.",
-            "Code Studio": "Редактор исходного кода и инструменты разработки.",
             "Projects": "Создание и управление проектами.",
-            "UI Designer": "Проектирование интерфейсов приложений.",
-            "Image Lab": "Рабочее пространство генерации изображений.",
-            "3D Lab": "Инструменты 3D-моделирования.",
             "Build Center": "Сборка Windows EXE и установщиков.",
             "File Manager": "Файлы, папки и рабочие пространства.",
             "Terminal": "Консоль для выполнения команд.",
@@ -322,6 +316,7 @@ class MainWindow(QMainWindow):
             "Environments": "Управление виртуальными окружениями.",
             "Dependency Scanner": "Проверка уязвимостей зависимостей.",
             "Git Branches": "Управление ветками Git.",
+            "Tasks": "Планирование и отслеживание задач.",
             "Diagnostics": "Проверка Python, Ollama, GPU и окружения.",
             "Settings": "Настройки приложения и локальных моделей.",
             "Changelog": "История изменений и обновлений.",
