@@ -163,7 +163,6 @@ a = Analysis(
         'doctest',
         'webbrowser',
         'ftplib',
-        'logging.handlers',
         'distutils',
         'setuptools',
         'pip',
