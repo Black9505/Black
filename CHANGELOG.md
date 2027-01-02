@@ -83,6 +83,11 @@ and this project adheres to semantic versioning.
   - `QInputDialog` предлагает выбрать провайдер когда Ollama офлайн
   - `CloudChatWorker` роутит сообщение через `ProviderChatService` к выбранному провайдеру
   - Graceful сообщение когда ключи не настроены — подсказка добавить в Settings
+- **EXE Release**: первый стабильный релиз v1.0.0 на GitHub Releases
+  - PyInstaller сборка через `build.spec`
+  - Windows 10/11 совместимый standalone EXE (~46 MB)
+  - GitHub Release: https://github.com/Black9505/Black/releases/tag/v1.0.0
+  - Включает все 15+ страниц GUI, AI Chat, Backup, Build History, и т.д.
 
 ### Fixed
 - **Импорт GitManager**: вынесен в top-level main_window.py (был 5 раз дублирован inline)
