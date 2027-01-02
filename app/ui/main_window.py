@@ -142,17 +142,18 @@ class MainWindow(QMainWindow):
             ("Dashboard", "Dashboard"),
             ("AI Chat", "AI Chat"),
             ("AI Team", "AI Team"),
-            ("Code Studio", "Code Studio"),
             ("Projects", "Projects"),
-            ("UI Designer", "UI Designer"),
-            ("Image Lab", "Image Lab"),
-            ("3D Lab", "3D Lab"),
             ("Build Center", "Build Center"),
             ("File Manager", "File Manager"),
+            ("Terminal", "Terminal"),
+            ("Templates", "Templates"),
+            ("Environments", "Environments"),
+            ("Dependency Scanner", "Dependency Scanner"),
+            ("Git Branches", "Git Branches"),
+            ("Tasks", "Tasks"),
             ("Diagnostics", "Diagnostics"),
             ("Settings", "Settings"),
             ("Changelog", "Changelog"),
-            ("Logs", "Logs"),
         ]
 
         for name, page_name in nav_items:
@@ -463,6 +464,17 @@ class MainWindow(QMainWindow):
                 page_layout.addWidget(git_widget, 1)
                 self._git_branch_page = GitBranchManager(
                     parent=git_widget,
+                )
+                continue
+
+            if name == "Tasks":
+                from .pages.tasks_page import TasksPage
+
+                tasks_widget = QWidget()
+                page_layout.addWidget(tasks_widget, 1)
+                self._tasks_page = TasksPage(
+                    parent=tasks_widget,
+                    language_manager=self.language_manager,
                 )
                 continue
 

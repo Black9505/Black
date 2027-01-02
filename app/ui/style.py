@@ -80,6 +80,18 @@ QScrollBar::handle:vertical {
     background: #34445b;
     border-radius: 4px;
 }
+QPushButton#ThemeToggle {
+    background: #1a2637;
+    color: #65d8ff;
+    border: 1px solid #2a3a50;
+    border-radius: 8px;
+    padding: 8px 15px;
+    font-weight: 600;
+}
+QPushButton#ThemeToggle:hover {
+    background: #253547;
+    color: #62d6ff;
+}
 """
 
 LIGHT_STYLE = """
@@ -159,6 +171,18 @@ QScrollBar:vertical {
 QScrollBar::handle:vertical {
     background: #b0b8c8;
     border-radius: 4px;
+}
+QPushButton#ThemeToggle {
+    background: #d0d7e2;
+    color: #087eaa;
+    border: 1px solid #c8d0dc;
+    border-radius: 8px;
+    padding: 8px 15px;
+    font-weight: 600;
+}
+QPushButton#ThemeToggle:hover {
+    background: #c0c8d8;
+    color: #0a6a94;
 }
 """
 
