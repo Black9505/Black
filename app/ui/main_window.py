@@ -20,7 +20,7 @@ try:
     from app.core.ollama_config import get_api_url, get_model, get_tags_url, load_config  # noqa: F401
     from app.core.project_service import ProjectService
     from app.ui.__init__ import __version__
-    from app.ui.style import LIGHT_STYLE, STYLE
+    from app.ui.style import LIGHT_STYLE, STYLE, THEMES
     from app.worker.exe_builder import EXEBuilderWorker  # noqa: F401
     from app.worker.export import ProjectExportWorker  # noqa: F401
     from app.worker.ollama import OllamaHealthWorker, OllamaWorker
@@ -1702,25 +1702,26 @@ class MainWindow(QMainWindow):
         self.ollama_label.setToolTip(tooltip)
 
     def apply_theme(self, theme: str) -> None:
-        """Apply a theme to the entire application."""
-        if theme == "light":
-            self.setStyleSheet(LIGHT_STYLE)
-        else:
-            self.setStyleSheet(STYLE)
+        """Apply a theme+style to the entire application."""
+        from app.core.app_settings import get_style
+
+        style_name = get_style()
+        style_map = THEMES.get(theme, {}).get(style_name, STYLE)
+        self.setStyleSheet(style_map)
 
     def _toggle_theme(self):
         """Toggle between dark and light theme."""
-        current = self.styleSheet()
-        if current == LIGHT_STYLE:
-            self.setStyleSheet(STYLE)
+        from app.core.app_settings import set_theme, get_theme
+
+        current_theme = get_theme()
+        new_theme = "light" if current_theme == "dark" else "dark"
+        set_theme(new_theme)
+        self._current_theme = new_theme
+        if new_theme == "dark":
             self.theme_toggle_btn.setText("☀️ Светлая тема")
-            from app.core.app_settings import set_theme
-            set_theme("dark")
         else:
-            self.setStyleSheet(LIGHT_STYLE)
             self.theme_toggle_btn.setText("🌙 Тёмная тема")
-            from app.core.app_settings import set_theme
-            set_theme("light")
+        self.apply_theme(new_theme)
 
     def _detect_windows_theme(self):
         """Detect Windows system theme and apply accordingly."""
@@ -1736,24 +1737,29 @@ class MainWindow(QMainWindow):
 
             # AppsUseLightTheme = 1 means light mode, 0 means dark mode
             if value == 1:
-                self.setStyleSheet(LIGHT_STYLE)
-                self.theme_toggle_btn.setText("☀️ Светлая тема")
-                from app.core.app_settings import set_theme
+                from app.core.app_settings import set_theme, get_theme
+
                 set_theme("light")
+                self.theme_toggle_btn.setText("☀️ Светлая тема")
             else:
-                self.setStyleSheet(STYLE)
-                self.theme_toggle_btn.setText("🌙 Тёмная тема")
-                from app.core.app_settings import set_theme
+                from app.core.app_settings import set_theme, get_theme
+
                 set_theme("dark")
+                self.theme_toggle_btn.setText("🌙 Тёмная тема")
         except (OSError, FileNotFoundError):
             # Default to dark theme if detection fails
-            self.setStyleSheet(STYLE)
+            from app.core.app_settings import set_theme, get_theme
+
+            set_theme("dark")
             self.theme_toggle_btn.setText("🌙 Тёмная тема")
+        self.apply_theme(get_theme())
 
     def _init_theme_toggle(self):
         """Initialize theme toggle button based on current style."""
-        current = self.styleSheet()
-        if current == LIGHT_STYLE:
+        from app.core.app_settings import get_theme
+
+        theme = get_theme()
+        if theme == "light":
             self.theme_toggle_btn.setText("☀️ Светлая тема")
         else:
             self.theme_toggle_btn.setText("🌙 Тёмная тема")
@@ -1824,13 +1830,19 @@ class MainWindow(QMainWindow):
     def _register_shortcuts(self):
         """Register F1 and Ctrl+Shift+F shortcuts."""
         try:
+            from PySide6.QtCore import QKeyCombination
+
             shortcuts_action = self.addAction("Show Shortcuts")
             shortcuts_action.setShortcut(Qt.Key.Key_F1)
             shortcuts_action.triggered.connect(self._show_shortcuts_dialog)
 
             # Ctrl+Shift+F for full-text search
+            key_comb = QKeyCombination(
+                Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.ControlModifier,
+                Qt.Key.Key_F
+            )
             search_action = self.addAction("Full Text Search")
-            search_action.setShortcut(Qt.Key.Key_F + Qt.KeyboardModifier.ShiftModifier + Qt.KeyboardModifier.ControlModifier)
+            search_action.setShortcut(key_comb)
             search_action.triggered.connect(self._show_full_text_search)
         except AttributeError:
             pass

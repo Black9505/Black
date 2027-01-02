@@ -9,9 +9,9 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-from app.core.app_settings import get_theme, get_ui_language, set_theme, set_ui_language
+from app.core.app_settings import get_style, get_theme, get_ui_language, set_style, set_theme, set_ui_language
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QComboBox, QGroupBox, QLabel, QLineEdit, QListWidget,
+from PySide6.QtWidgets import (QComboBox, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QMessageBox, QPushButton, QVBoxLayout, QWidget)
 from PySide6.QtWidgets import QCheckBox as QCheckBoxWidget
 
@@ -36,6 +36,7 @@ class SettingsPage(QWidget):
         self._connect_signals()
         self._load_saved_language()
         self._load_saved_theme()
+        self._load_saved_style()
         self._load_model_profiles()
 
     def _load_model_profiles(self):
@@ -101,6 +102,29 @@ class SettingsPage(QWidget):
         theme_layout.addWidget(self.theme_status)
 
         layout.addWidget(theme_group)
+
+        # --- Style section ---
+        style_group = QGroupBox("Стиль оформления")
+        style_layout = QVBoxLayout(style_group)
+
+        self.style_label = QLabel()
+        self.style_label.setObjectName("Muted")
+        self.style_label.setText("Выберите визуальный стиль интерфейса:")
+        style_layout.addWidget(self.style_label)
+
+        self.style_combo = QComboBox()
+        self.style_combo.setMinimumWidth(240)
+        self.style_combo.addItem("🎨 Классический (по умолчанию)", "default")
+        self.style_combo.addItem("🔮 Glassmorphism (стекло + градиенты)", "glassmorphism")
+        self.style_combo.addItem("🟩 Monokai (ретро-код)", "monokai")
+        self.style_combo.addItem("⚡ Neon Cyber (неон)", "neon_cyber")
+        style_layout.addWidget(self.style_combo)
+
+        self.style_status = QLabel("")
+        self.style_status.setObjectName("Muted")
+        style_layout.addWidget(self.style_status)
+
+        layout.addWidget(style_group)
 
         # --- AI Models section ---
         models_group = QGroupBox(self.language_manager.get("settings.ai_models", "AI Models"))
@@ -230,6 +254,7 @@ class SettingsPage(QWidget):
         """Connect language combo to save on change."""
         self.language_combo.currentIndexChanged.connect(self._on_language_changed)
         self.theme_combo.currentIndexChanged.connect(self._on_theme_changed)
+        self.style_combo.currentIndexChanged.connect(self._on_style_changed)
         # Backup signals
         self.backup_create_button.clicked.connect(self._backup_create)
         self.backup_restore_button.clicked.connect(self._backup_restore)
@@ -245,6 +270,19 @@ class SettingsPage(QWidget):
         """Load saved theme from unified settings and apply it."""
         theme = get_theme()
         self.set_current_theme(theme)
+
+    def _load_saved_style(self) -> None:
+        """Load saved style from unified settings and apply it."""
+        style = get_style()
+        self.set_current_style(style)
+
+    def _on_style_changed(self, index: int) -> None:
+        """Save and apply style when changed."""
+        style = self.style_combo.itemData(index)
+        if style and self._apply_stylesheet:
+            self._apply_stylesheet(get_theme())
+            set_style(style)
+            self.style_status.setText(f"Стиль: {self.style_combo.currentText()}")
 
     def _on_language_changed(self, index: int) -> None:
         """Save language selection when changed."""
@@ -280,6 +318,14 @@ class SettingsPage(QWidget):
             self.theme_combo.setCurrentIndex(index)
             if self._apply_stylesheet:
                 self._apply_stylesheet(theme)
+
+    def set_current_style(self, style: str) -> None:
+        """Set the current style by name."""
+        index = self.style_combo.findData(style)
+        if index >= 0:
+            self.style_combo.setCurrentIndex(index)
+            if self._apply_stylesheet:
+                self._apply_stylesheet(get_theme())
 
     def set_workspace_root(self, path: str) -> None:
         """Update the workspace root path and auto-scan."""

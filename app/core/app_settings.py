@@ -28,6 +28,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "ui": {
         "language": "ru",
         "theme": "dark",
+        "style": "default",
         "window_width": 1450,
         "window_height": 900,
         "sidebar_width": 235,
@@ -273,6 +274,30 @@ def set_theme(theme: str) -> None:
     set_setting("ui.theme", theme)
 
 
+def get_style() -> str:
+    """Get the saved style name.
+
+    Returns
+    -------
+    str
+        The style name (e.g. ``"default"``, ``"glassmorphism"``, ``"monokai"``,
+        ``"neon_cyber"``). Defaults to ``"default"``.
+    """
+    return get_setting("ui.style", "default")
+
+
+def set_style(style: str) -> None:
+    """Save the style name.
+
+    Parameters
+    ----------
+    style : str
+        The style name to set (e.g. ``"default"``, ``"glassmorphism"``,
+        ``"monokai"``, ``"neon_cyber"``).
+    """
+    set_setting("ui.style", style)
+
+
 # ---------------------------------------------------------------------------
 # Backwards compatibility - QSettings replacement
 # ---------------------------------------------------------------------------
@@ -454,5 +479,7 @@ __all__ = [
     "set_ui_language",
     "get_theme",
     "set_theme",
+    "get_style",
+    "set_style",
     "QSettingsLike",
 ]
