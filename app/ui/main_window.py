@@ -40,7 +40,7 @@ except ImportError:
     from worker.team import TeamWorker  # noqa: F401
     from worker.test_runner import TestRunnerWorker  # noqa: F401
 
-    __version__ = "0.1.0"
+    __version__ = "1.5.0"
     from style import STYLE
 
 logger = logging.getLogger(__name__)
@@ -158,6 +158,13 @@ class MainWindow(QMainWindow):
         self.page_labels = {}
         self.nav_buttons = []
 
+        # Buttons from ProjectsPage (used by test/repair methods)
+        self.run_tests_button = None
+        self.prepare_repair_button = None
+        self.cancel_repair_button = None
+        self.apply_repair_button = None
+        self.ollama_check_button = None
+
         # Initialize project service (used by Projects page)
         self.projects_root = APP_ROOT / "projects"
         self.project_service = ProjectService(
@@ -274,8 +281,8 @@ class MainWindow(QMainWindow):
         self.status_bar.addPermanentWidget(self.status_version_label)
         self.status_bar.addPermanentWidget(self.status_ollama_label)
 
-        # Check for updates on startup
-        self._check_updates_on_startup()
+        # Check for updates on startup (async — don't block UI)
+        QTimer.singleShot(1000, self._check_updates_on_startup)
 
         # Chat session manager
         self.chat_session_manager = None
@@ -532,6 +539,11 @@ class MainWindow(QMainWindow):
                     project_service=self.project_service,
                     app_root=APP_ROOT,
                 )
+                # Wire up buttons from ProjectsPage to MainWindow
+                self.run_tests_button = self._projects_page.run_tests_button
+                self.prepare_repair_button = self._projects_page.prepare_repair_button
+                self.cancel_repair_button = self._projects_page.cancel_repair_button
+                self.apply_repair_button = self._projects_page.apply_repair_button
                 # Connect debounce-filter to search, tag filter, and has-tests checkbox
                 self._projects_page.project_search_input.textChanged.connect(self._project_filter_timer.start)
                 self._projects_page.project_tag_filter.currentIndexChanged.connect(self._project_filter_timer.start)
@@ -1385,7 +1397,8 @@ class MainWindow(QMainWindow):
             detail_label.setText(manager.get("module.placeholder"))
 
         if show_saved:
-            self.settings_status.setText(manager.get("settings.language_saved"))
+            if self.settings_status is not None:
+                self.settings_status.setText(manager.get("settings.language_saved"))
 
         for role, output in getattr(self, "team_outputs", {}).items():
             if not output.toPlainText():

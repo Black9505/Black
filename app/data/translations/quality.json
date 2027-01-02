@@ -11,7 +11,10 @@
     "quality.fix": "Исправление",
     "quality.title": "Анализ качества кода",
     "quality.finished": "Анализ кода завершён: {name}",
-    "quality.error": "Ошибка анализа кода"
+    "quality.error": "Ошибка анализа кода",
+    "quality.report_title": "Отчёт по качеству кода",
+    "quality.tools_not_available": "Инструменты анализа кода (pylint, ruff, coverage) не установлены.",
+    "quality.error_title": "Ошибка анализа кода"
   },
   "en": {
     "quality.project": "Project",
@@ -25,6 +28,9 @@
     "quality.fix": "Fix",
     "quality.title": "Code quality analysis",
     "quality.finished": "Code analysis finished: {name}",
-    "quality.error": "Code analysis error"
+    "quality.error": "Code analysis error",
+    "quality.report_title": "Code Quality Report",
+    "quality.tools_not_available": "Code quality tools (pylint, ruff, coverage) are not installed.",
+    "quality.error_title": "Quality Analysis Error"
   }
 }

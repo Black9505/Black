@@ -7,7 +7,8 @@
     "WORKSPACE": ["РАБОЧАЯ ПАПКА", "РАБОЧАЯ ПАПКА"],
     "MODE": ["РЕЖИМ", "ЛОКАЛЬНЫЙ / РАБОТА БЕЗ ИНТЕРНЕТА"],
     "DEVELOPMENT STATUS": ["СТАТУС РАЗРАБОТКИ", "Ключевые AI-, project-, sandbox- и build-сценарии реализованы."],
-    "NEXT MILESTONE": ["СЛЕДУЮЩИЙ ЭТАП", "Запустить диагностику и проверить полный Windows desktop-сценарий."]
+    "NEXT MILESTONE": ["СЛЕДУЮЩИЙ ЭТАП", "Запустить диагностику и проверить полный Windows desktop-сценарий."],
+    "dialog.select_project": "Выберите проект"
   },
   "en": {
     "LOCAL AI": ["LOCAL AI", "Ollama runtime"],
@@ -17,6 +18,7 @@
     "WORKSPACE": ["WORKSPACE", "WORKSPACE"],
     "MODE": ["MODE", "LOCAL / OFFLINE READY"],
     "DEVELOPMENT STATUS": ["DEVELOPMENT STATUS", "Core AI, project, sandbox and build workflows are implemented."],
-    "NEXT MILESTONE": ["NEXT MILESTONE", "Run diagnostics and validate the complete Windows desktop workflow."]
+    "NEXT MILESTONE": ["NEXT MILESTONE", "Run diagnostics and validate the complete Windows desktop workflow."],
+    "dialog.select_project": "Select project"
   }
 }

@@ -52,33 +52,32 @@ def _unhandled_exception_handler(exc_type, exc_value, exc_tb):
 
 sys.excepthook = _unhandled_exception_handler
 
-if not getattr(sys, "frozen", False):
-    try:
-        from app.ui.main_window import MainWindow
-        from app.ui.style import STYLE
-        from PySide6.QtGui import QFont
-        from PySide6.QtWidgets import QApplication
+# --- Application entry point (works both frozen and development) ---
+try:
+    from app.ui.main_window import MainWindow
+    from app.ui.style import STYLE
+    from PySide6.QtGui import QFont
+    from PySide6.QtWidgets import QApplication
 
-        def main():
-            qt_app = QApplication(sys.argv)
-            qt_app.setStyle("Fusion")
-            qt_app.setFont(QFont("Segoe UI", 10))
-            qt_app.setStyleSheet(STYLE)
+    def main():
+        qt_app = QApplication(sys.argv)
+        qt_app.setStyle("Fusion")
+        qt_app.setFont(QFont("Segoe UI", 10))
+        qt_app.setStyleSheet(STYLE)
 
-            window = MainWindow()
-            window.show()
-            sys.exit(qt_app.exec())
+        window = MainWindow()
+        window.show()
+        sys.exit(qt_app.exec())
 
-        if __name__ == "__main__":
-            main()
-    except ImportError as exc:
-        print("=" * 60)
-        print("ERROR: Required GUI library is not installed.")
-        print("=" * 60)
-        print(f"\nImport error: {exc}")
-        print("\nInstall PySide6 to run the application:")
-        print("    pip install PySide6>=6.6,<7")
-        print("\nOr install all dependencies:")
-        print("    pip install -e .")
-        print("=" * 60)
-        sys.exit(1)
+    main()
+except ImportError as exc:
+    print("=" * 60)
+    print("ERROR: Required GUI library is not installed.")
+    print("=" * 60)
+    print(f"\nImport error: {exc}")
+    print("\nInstall PySide6 to run the application:")
+    print("    pip install PySide6>=6.6,<7")
+    print("\nOr install all dependencies:")
+    print("    pip install -e .")
+    print("=" * 60)
+    sys.exit(1)

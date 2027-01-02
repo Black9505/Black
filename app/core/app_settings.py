@@ -280,8 +280,8 @@ def get_style() -> str:
     Returns
     -------
     str
-        The style name (e.g. ``"default"``, ``"glassmorphism"``, ``"monokai"``,
-        ``"neon_cyber"``). Defaults to ``"default"``.
+        The style name (e.g. ``"default"``, ``"glassmorphism"``, ``"monokai"``, ``"neon_cyber"``).
+        Defaults to ``"default"``.
     """
     return get_setting("ui.style", "default")
 
@@ -292,8 +292,7 @@ def set_style(style: str) -> None:
     Parameters
     ----------
     style : str
-        The style name to set (e.g. ``"default"``, ``"glassmorphism"``,
-        ``"monokai"``, ``"neon_cyber"``).
+        The style name to set (e.g. ``"default"``, ``"glassmorphism"``, ``"monokai"``, ``"neon_cyber"``).
     """
     set_setting("ui.style", style)
 

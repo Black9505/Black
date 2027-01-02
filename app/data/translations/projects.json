@@ -40,7 +40,15 @@
     "projects.validation_finished": "Проверка завершена: {name}",
     "projects.checked_files": "Проверено файлов: {count}",
     "projects.report": "Отчёт",
-    "projects.no_syntax_errors": "Ошибок синтаксиса Python не обнаружено."
+    "projects.no_syntax_errors": "Ошибок синтаксиса Python не обнаружено.",
+    "projects.search_placeholder": "Поиск проектов...",
+    "projects.search": "Поиск",
+    "projects.tag": "Тег",
+    "projects.has_tests": "Есть тесты",
+    "projects.run_tests": "ЗАПУСТИТЬ ТЕСТЫ",
+    "projects.prepare_repair": "ПОДГОТОВИТЬ РЕМОНТ",
+    "projects.cancel_patch": "ОТМЕНИТЬ РЕМОНТ",
+    "projects.apply_patch": "ПРИМЕНИТЬ РЕМОНТ"
   },
   "en": {
     "projects.intro": "Create projects, add source files and validate Python syntax.",
@@ -83,6 +91,14 @@
     "projects.validation_finished": "Validation finished: {name}",
     "projects.checked_files": "Checked files: {count}",
     "projects.report": "Report",
-    "projects.no_syntax_errors": "No Python syntax errors."
+    "projects.no_syntax_errors": "No Python syntax errors.",
+    "projects.search_placeholder": "Search projects...",
+    "projects.search": "Search",
+    "projects.tag": "Tag",
+    "projects.has_tests": "Has tests",
+    "projects.run_tests": "RUN TESTS",
+    "projects.prepare_repair": "PREPARE REPAIR",
+    "projects.cancel_patch": "CANCEL REPAIR",
+    "projects.apply_patch": "APPLY REPAIR"
   }
 }

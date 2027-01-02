@@ -5,6 +5,56 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to semantic versioning.
 
+## [1.5.0] — 2027-01-02
+
+### Added
+- **4 GUI Styles with full theme support** — complete rewrite of style system
+  - **Glassmorphism** — frosted glass effect with transparency and blur
+  - **Monokai** — vibrant code editor colors on dark background
+  - **Neon Cyber** — glowing neon cyan effects with shadows
+  - **Default** — modern dark theme from user screenshots (colors: #0a0e1a, #111827, #1e293b, #2563eb→#3b82f6)
+  - Each style has proper **light theme variant** with dark text (#2d2b55, #2d2d28, #1a1a2e)
+  - Style selector in **Settings → Стиль оформления** with 4 options
+  - Saved in `app_settings.json` (`ui.style`)
+  - THEMES dictionary: `{theme: {style: qss}}` for 8 combos (2 themes × 4 styles)
+- **Custom project icon** — blue logo icon added to EXE
+  - Icon created from user screenshot (256×256, blue gradient)
+  - Embedded in PyInstaller build via `build.spec`
+- **Auto-update checker** — Settings page section with check/download buttons
+  - Auto-update toggle: "Автопроверка обновлений при запуске"
+  - Startup auto-check: silent check with 5s timeout
+  - Download progress bar with percentage and MB display
+  - Auto-install via batch script on restart
+
+### Fixed
+- **EXE crashes on startup** — `if not getattr(sys, "frozen", False)` skipped window creation in frozen build
+  - Removed conditional — window now shows in both Python and EXE modes
+- **EXE crashes with `ModuleNotFoundError: logging.handlers`** — PyInstaller didn't include stdlib module
+  - Safe import with fallback handler in `logging_config.py`
+- **EXE window opens and immediately closes** — translations not included in PyInstaller build
+  - Added `app/data/translations` to `datas` in `build.spec`
+- **EXE window opens but UI not ready** — update check blocked UI for 5 seconds on startup
+  - Moved to async via `QTimer.singleShot(1000, ...)`
+- **Theme toggle not applying styles** — THEMES dict only had "default" but saved style was "neon_cyber"
+  - Added all 4 styles (default, glassmorphism, monokai, neon_cyber) to THEMES
+- **Hardcoded paths in build.spec** — `pathex=['D:\\BLACK_AI_DEV_TEAM_AGENT\\app']` won't work on other machines
+  - Changed to empty `pathex=[]` for portability
+- **Icon not included in datas** — added `('app/icon.ico', '.')` to datas list
+
+### Translations
+- **Added 30+ missing translation keys** across 6 new/updated translation files
+  - `projects.json`: search, tag, has_tests, run_tests, prepare_repair, cancel_patch, apply_patch
+  - `dashboard.json`: dialog.select_project
+  - `quality.json`: report_title, tools_not_available, error_title
+  - **New `session.json`**: save/load/delete session translations (ru/en)
+  - **New `git.json`**: commit/status/log/diff/rollback translations (ru/en)
+  - **New `coverage.json`**: coverage analysis translations (ru/en)
+  - `settings.json`: backup_group, backup_create/restore/delete/auto, backup_loaded/not_found/error/select/deleted/auto_failed, style_label
+
+### Packaging
+- PyInstaller build: **~50.2 MB** standalone EXE with custom icon
+- GitHub Release: https://github.com/Black9505/Black/releases/tag/v1.5.0
+
 ## [Unreleased]
 
 ### Changed

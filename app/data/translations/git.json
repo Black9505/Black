@@ -1,0 +1,32 @@
+{
+  "ru": {
+    "git.commit_title": "Коммит",
+    "git.commit_prompt": "Введите сообщение коммита:",
+    "git.error_title": "Ошибка Git",
+    "git.status_title": "Статус Git",
+    "git.not_repo": "Это не Git-репозиторий.",
+    "git.clean": "Рабочая директория чистая.",
+    "git.log_title": "Git Log",
+    "git.no_commits": "Коммитов не найдено.",
+    "git.diff_title": "Git Diff",
+    "git.no_diff": "Изменений не найдено.",
+    "git.rollback_title": "Откат",
+    "git.rollback_select": "Выберите коммит для отката:",
+    "git.rollback_confirm": "Откатиться к этому коммиту?"
+  },
+  "en": {
+    "git.commit_title": "Commit",
+    "git.commit_prompt": "Enter commit message:",
+    "git.error_title": "Git Error",
+    "git.status_title": "Git Status",
+    "git.not_repo": "This is not a Git repository.",
+    "git.clean": "Working directory is clean.",
+    "git.log_title": "Git Log",
+    "git.no_commits": "No commits found.",
+    "git.diff_title": "Git Diff",
+    "git.no_diff": "No changes found.",
+    "git.rollback_title": "Rollback",
+    "git.rollback_select": "Select a commit to rollback to:",
+    "git.rollback_confirm": "Rollback to this commit?"
+  }
+}

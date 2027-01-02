@@ -107,6 +107,8 @@ _HIDDEN_IMPORTS = [
     'asyncio',
     'json',
     'logging',
+    'logging.handlers',
+    'logging.config',
     'os',
     'sys',
     'pathlib',
@@ -141,9 +143,12 @@ _HIDDEN_IMPORTS = [
 
 a = Analysis(
     ['app/main.py'],
-    pathex=['D:\\BLACK_AI_DEV_TEAM_AGENT\\app'],
+    pathex=[],
     binaries=[],
-    datas=[],
+    datas=[
+        ('app/data/translations', 'data/translations'),
+        ('app/icon.ico', '.'),
+    ],
     hiddenimports=_HIDDEN_IMPORTS,
     hookspath=[],
     hooksconfig={},
@@ -198,7 +203,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=None,  # Add icon if available
+    icon='app/icon.ico',
 )
 
 coll = COLLECT(
@@ -230,5 +235,5 @@ exe_windowed = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=None,
+    icon='app/icon.ico',
 )

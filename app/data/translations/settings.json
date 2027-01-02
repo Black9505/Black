@@ -10,7 +10,20 @@
     "settings.language_saved": "Язык сохранён: {language}",
     "settings.model_manager_unavailable": "Менеджер моделей недоступен",
     "settings.comparing_models": "Сравнение моделей...",
-    "settings.comparison_complete": "Сравнение завершено"
+    "settings.comparison_complete": "Сравнение завершено",
+    "settings.style_label": "Выберите стиль интерфейса:",
+    "settings.backup_group": "Резервное копирование проектов",
+    "settings.backup_create": "СОЗДАТЬ БЭКАП",
+    "settings.backup_restore": "ВОССТАНОВИТЬ",
+    "settings.backup_delete": "УДАЛИТЬ",
+    "settings.backup_auto": "АВТО-БЭКАП ПЕРЕД РЕМОНТОМ",
+    "settings.backup_loaded": "Загружено бэкапов: {count}",
+    "settings.backup_no_project": "Сначала выберите проект в вкладке Projects",
+    "settings.backup_not_found": "Проект не найден: {name}",
+    "settings.backup_error": "Ошибка: {error}",
+    "settings.backup_select": "Выберите бэкап для восстановления",
+    "settings.backup_deleted": "Бэкап удалён: {name}",
+    "settings.backup_auto_failed": "Не удалось создать автobackup"
   },
   "en": {
     "settings.theme_status": "Theme applied: {theme}",
@@ -23,6 +36,19 @@
     "settings.language_saved": "Language saved: {language}",
     "settings.model_manager_unavailable": "Model manager not available",
     "settings.comparing_models": "Comparing models...",
-    "settings.comparison_complete": "Comparison complete"
+    "settings.comparison_complete": "Comparison complete",
+    "settings.style_label": "Choose interface style:",
+    "settings.backup_group": "Project Backups",
+    "settings.backup_create": "CREATE BACKUP",
+    "settings.backup_restore": "RESTORE",
+    "settings.backup_delete": "DELETE",
+    "settings.backup_auto": "AUTO-BACKUP BEFORE REPAIR",
+    "settings.backup_loaded": "Backups loaded: {count}",
+    "settings.backup_no_project": "Select a project in the Projects tab first",
+    "settings.backup_not_found": "Project not found: {name}",
+    "settings.backup_error": "Error: {error}",
+    "settings.backup_select": "Select a backup to restore",
+    "settings.backup_deleted": "Backup deleted: {name}",
+    "settings.backup_auto_failed": "Failed to create auto-backup"
   }
 }

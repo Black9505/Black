@@ -1,0 +1,32 @@
+{
+  "ru": {
+    "session.save_title": "Сохранить сессию",
+    "session.save_prompt": "Введите название сессии:",
+    "session.save_failed": "Не удалось сохранить сессию",
+    "session.saved": "Сессия сохранена",
+    "session.no_selection": "Сессия не выбрана",
+    "session.no_selection_body": "Выберите сессию из списка.",
+    "session.loaded": "Сессия загружена",
+    "session.loaded_body": "История чата восстановлена.",
+    "session.load_failed": "Не удалось загрузить сессию",
+    "session.delete_confirm": "Удалить сессию?",
+    "session.delete_confirm_body": "Это действие нельзя отменить.",
+    "session.deleted": "Сессия удалена",
+    "session.delete_failed": "Не удалось удалить сессию"
+  },
+  "en": {
+    "session.save_title": "Save session",
+    "session.save_prompt": "Enter session name:",
+    "session.save_failed": "Failed to save session",
+    "session.saved": "Session saved",
+    "session.no_selection": "No session selected",
+    "session.no_selection_body": "Select a session from the list.",
+    "session.loaded": "Session loaded",
+    "session.loaded_body": "Chat history restored.",
+    "session.load_failed": "Failed to load session",
+    "session.delete_confirm": "Delete session?",
+    "session.delete_confirm_body": "This action cannot be undone.",
+    "session.deleted": "Session deleted",
+    "session.delete_failed": "Failed to delete session"
+  }
+}

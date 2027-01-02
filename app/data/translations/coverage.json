@@ -1,0 +1,12 @@
+{
+  "ru": {
+    "coverage.error_title": "Ошибка покрытия",
+    "coverage.title": "Анализ покрытия кода",
+    "coverage.not_available": "coverage.py не установлен. Установите: pip install coverage"
+  },
+  "en": {
+    "coverage.error_title": "Coverage Error",
+    "coverage.title": "Code coverage analysis",
+    "coverage.not_available": "coverage.py not installed. Install: pip install coverage"
+  }
+}
