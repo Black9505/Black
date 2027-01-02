@@ -1,26 +1,26 @@
 {
     "ollama": {
         "timeout": 900,
-        "tags_url": "http://localhost:11434/api/tags",
         "api_url": "http://localhost:11434/api/chat",
+        "model": "qwen2.5-coder:7b",
+        "tags_url": "http://localhost:11434/api/tags",
         "options": {
-            "num_ctx": 16384,
             "temperature": 0.2,
+            "num_ctx": 16384,
             "num_predict": 4000
-        },
-        "model": "qwen2.5-coder:7b"
+        }
     },
     "app": {
         "log_level": "INFO",
-        "auto_check_updates": true,
-        "last_version": ""
+        "last_version": "",
+        "auto_check_updates": true
     },
     "ui": {
-        "style": "neon_cyber",
-        "window_height": 900,
-        "language": "ru",
+        "theme": "dark",
         "sidebar_width": 235,
         "window_width": 1450,
-        "theme": "dark"
+        "language": "ru",
+        "style": "neon_cyber",
+        "window_height": 900
     }
 }

@@ -4,7 +4,7 @@ import os
 import shutil
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QComboBox,
@@ -216,6 +216,9 @@ if __name__ == "__main__":
 class TemplateLibrary(QWidget):
     """Template library for creating new projects from predefined templates."""
 
+    # Signal emitted when a project is created from template
+    project_created = Signal(str)  # project_path
+
     def __init__(self, parent=None, language_manager=None):
         super().__init__(parent)
         self.language_manager = language_manager
@@ -370,6 +373,9 @@ class TemplateLibrary(QWidget):
                 file_path.parent.mkdir(parents=True, exist_ok=True)
                 with open(file_path, "w", encoding="utf-8") as f:
                     f.write(content)
+
+            # Emit signal to notify main window
+            self.project_created.emit(str(project_dir))
 
             QMessageBox.information(
                 self,

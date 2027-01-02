@@ -625,6 +625,8 @@ class MainWindow(QMainWindow):
                     parent=tmpl_widget,
                     language_manager=self.language_manager,
                 )
+                # Connect template project creation to projects refresh
+                self._template_page.project_created.connect(self._on_template_project_created)
                 continue
 
             if name == "Environments":
@@ -722,6 +724,28 @@ class MainWindow(QMainWindow):
             self._projects_page.project_details.setPlainText(
                 self.project_service.show_project_details(name)
             )
+
+    def _on_template_project_created(self, project_path: str):
+        """Handle project created from template — refresh projects list."""
+        try:
+            self.refresh_projects()
+            if self._projects_page is not None:
+                from PySide6.QtWidgets import QListWidgetItem
+
+                projects = self.project_service.refresh_projects()
+                if project_path:
+                    proj_name = Path(project_path).name
+                    if proj_name in projects:
+                        # Switch to Projects page and select the new project
+                        self.open_page("Projects")
+                        for i in range(self._projects_page.projects_list.count()):
+                            item = self._projects_page.projects_list.item(i)
+                            if item.text() == proj_name:
+                                self._projects_page.projects_list.setCurrentItem(item)
+                                self.show_selected_project()
+                                break
+        except Exception as exc:
+            logger.warning("Failed to refresh projects after template creation: %s", exc)
 
     def refresh_projects(self):
         """Refresh the projects list from disk."""
