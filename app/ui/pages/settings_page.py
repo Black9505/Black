@@ -12,6 +12,7 @@ logger = logging.getLogger(__name__)
 from app.core.app_settings import get_theme, get_ui_language, set_theme, set_ui_language
 from PySide6.QtWidgets import (QComboBox, QGroupBox, QLabel, QLineEdit, QListWidget,
                                QMessageBox, QPushButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import QCheckBox as QCheckBoxWidget
 
 
 class SettingsPage(QWidget):
@@ -49,7 +50,7 @@ class SettingsPage(QWidget):
 
             for profile in profiles:
                 self.models_list.addItem(
-                    f"{profile['name']}: {profile['model_name']} "
+                    f"[{profile['provider'].upper()}] {profile['name']}: {profile['model_name']} "
                     f"(temp={profile['temperature']}, ctx={profile['num_ctx']})"
                 )
 
@@ -261,8 +262,15 @@ class SettingsPage(QWidget):
 
         dialog = QDialog(self)
         dialog.setWindowTitle("Add AI Model")
-        dialog.resize(400, 300)
+        dialog.resize(450, 450)
         layout = QFormLayout(dialog)
+
+        # Provider selection
+        provider_combo = QComboBox()
+        for provider in ["ollama", "openai", "anthropic", "gemini"]:
+            provider_combo.addItem(provider.capitalize(), provider)
+        provider_combo.setCurrentText("ollama")
+        layout.addRow("Provider:", provider_combo)
 
         name_input = QLineEdit()
         name_input.setPlaceholderText("My Model")
@@ -272,9 +280,34 @@ class SettingsPage(QWidget):
         model_input.setPlaceholderText("qwen2.5-coder:7b")
         layout.addRow("Model Name:", model_input)
 
+        # API Key field (hidden for Ollama)
+        api_key_input = QLineEdit()
+        api_key_input.setPlaceholderText("sk-...")
+        api_key_input.setEchoMode(QLineEdit.EchoMode.Password)
+        api_key_layout = QVBoxLayout()
+        api_key_layout.addWidget(api_key_input)
+        show_key_checkbox = self._create_show_key_checkbox(api_key_input)
+        api_key_layout.addWidget(show_key_checkbox)
+        api_key_group = QWidget()
+        api_key_group.setLayout(api_key_layout)
+
+        def on_provider_changed(index: int):
+            provider = provider_combo.itemData(index)
+            if provider == "ollama":
+                api_key_input.setVisible(False)
+                url_input.setVisible(True)
+            else:
+                api_key_input.setVisible(True)
+                url_input.setVisible(False)
+
         url_input = QLineEdit()
         url_input.setText("http://localhost:11434")
         layout.addRow("API URL:", url_input)
+        provider_combo.currentIndexChanged.connect(on_provider_changed)
+
+        # API Key label and container
+        api_key_label = QLabel("API Key:")
+        layout.addRow(api_key_label, api_key_group)
 
         temp_spin = QDoubleSpinBox()
         temp_spin.setRange(0.0, 2.0)
@@ -296,29 +329,52 @@ class SettingsPage(QWidget):
         def on_add():
             name = name_input.text().strip()
             model = model_input.text().strip()
+            provider = provider_combo.currentData()
             api_url = url_input.text().strip()
+            api_key = api_key_input.text().strip()
 
             if not name or not model:
                 QMessageBox.warning(dialog, "Error", "Name and Model are required")
                 return
 
-            # Validate URL scheme
-            from urllib.parse import urlparse
-
-            parsed = urlparse(api_url)
-            if parsed.scheme not in ("http", "https"):
+            # For cloud providers, require API key
+            if provider != "ollama" and not api_key:
                 QMessageBox.warning(
                     dialog,
                     "Error",
-                    f"Invalid URL scheme: {parsed.scheme!r}. Only 'http' and 'https' are allowed.",
+                    f"API Key is required for {provider.capitalize()}",
                 )
                 return
+
+            # Validate URL scheme for non-Ollama
+            if provider != "ollama":
+                from urllib.parse import urlparse
+
+                parsed = urlparse(api_url)
+                if parsed.scheme not in ("http", "https"):
+                    QMessageBox.warning(
+                        dialog,
+                        "Error",
+                        f"Invalid URL scheme: {parsed.scheme!r}. Only 'http' and 'https' are allowed.",
+                    )
+                    return
+
+            # Store API key in keyring
+            if provider != "ollama" and api_key:
+                try:
+                    from app.core.api_keyring import get_keyring_manager
+
+                    keyring_mgr = get_keyring_manager()
+                    keyring_mgr.set_api_key(provider, api_key)
+                except Exception as exc:
+                    logger.warning("Failed to store API key: %s", exc)
 
             from app.core.model_manager import ModelProfile
 
             profile = ModelProfile(
                 name=name,
                 model_name=model,
+                provider=provider,
                 api_url=api_url,
                 temperature=temp_spin.value(),
                 num_ctx=ctx_spin.value(),
@@ -514,3 +570,17 @@ class SettingsPage(QWidget):
                 return f"{size:.1f} {unit}"
             size /= 1024
         return f"{size:.1f} ТБ"
+
+    @staticmethod
+    def _create_show_key_checkbox(password_field: QLineEdit) -> QCheckBoxWidget:
+        """Create a checkbox to show/hide the API key."""
+        from PySide6.QtWidgets import QCheckBox
+
+        checkbox = QCheckBox("Show")
+        checkbox.setFixedWidth(50)
+        checkbox.stateChanged.connect(
+            lambda state: password_field.setEchoMode(
+                QLineEdit.EchoMode.Normal if state else QLineEdit.EchoMode.Password
+            )
+        )
+        return checkbox

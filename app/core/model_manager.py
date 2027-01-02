@@ -1,7 +1,8 @@
 """Multi-model manager for BLACK AI DEV TEAM.
 
 Provides support for multiple AI models with profiles, comparison,
-and fallback capabilities.
+and fallback capabilities. Supports local (Ollama) and cloud providers
+(OpenAI, Anthropic, Gemini).
 """
 
 from __future__ import annotations
@@ -12,6 +13,9 @@ from pathlib import Path
 from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
+
+# Supported cloud providers
+SUPPORTED_PROVIDERS = ["ollama", "openai", "anthropic", "gemini"]
 
 
 class ModelProfile:
@@ -26,9 +30,13 @@ class ModelProfile:
     name : str
         Unique identifier for this profile.
     model_name : str
-        Name of the AI model (e.g. ``"qwen2.5-coder:7b"``).
+        Name of the AI model (e.g. ``"qwen2.5-coder:7b"`` or ``"gpt-4o"``).
+    provider : str, optional
+        Provider name: ``"ollama"``, ``"openai"``, ``"anthropic"``, ``"gemini"``.
+        Defaults to ``"ollama"``.
     api_url : str, optional
-        Base URL of the model API. Defaults to ``"http://localhost:11434"``.
+        Base URL of the model API. Defaults to ``"http://localhost:11434"`` for
+        Ollama or provider default.
     temperature : float, optional
         Sampling temperature for generation. Defaults to ``0.7``.
     max_tokens : int, optional
@@ -43,6 +51,7 @@ class ModelProfile:
 
     name: str
     model_name: str
+    provider: str
     api_url: str
     temperature: float
     max_tokens: int
@@ -54,6 +63,7 @@ class ModelProfile:
         self,
         name: str,
         model_name: str,
+        provider: str = "ollama",
         api_url: str = "http://localhost:11434",
         temperature: float = 0.7,
         max_tokens: int = 4096,
@@ -69,6 +79,8 @@ class ModelProfile:
             Unique identifier for this profile.
         model_name : str
             Name of the AI model.
+        provider : str, optional
+            Provider name.
         api_url : str, optional
             Base URL of the model API.
         temperature : float, optional
@@ -84,6 +96,7 @@ class ModelProfile:
         """
         self.name = name
         self.model_name = model_name
+        self.provider = provider if provider else "ollama"
         self.api_url = api_url
         self.temperature = temperature
         self.max_tokens = max_tokens
@@ -102,6 +115,7 @@ class ModelProfile:
         return {
             "name": self.name,
             "model_name": self.model_name,
+            "provider": self.provider,
             "api_url": self.api_url,
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
@@ -127,6 +141,7 @@ class ModelProfile:
         return cls(
             name=data.get("name", "Unknown"),
             model_name=data.get("model_name", ""),
+            provider=data.get("provider", "ollama"),
             api_url=data.get("api_url", "http://localhost:11434"),
             temperature=data.get("temperature", 0.7),
             max_tokens=data.get("max_tokens", 4096),
