@@ -7,6 +7,20 @@ and this project adheres to semantic versioning.
 
 ## [Unreleased]
 
+## [1.3.0] — 2027-01-02
+
+### Added
+- **Auto-update checker** — check for new versions from GitHub
+  - New module `app/core/updater.py` with `check_for_updates()`, `download_update()`, `install_update()`
+  - Settings page section: "Обновления" with check/download buttons
+  - Auto-update toggle: "Автопроверка обновлений при запуске" (enabled by default)
+  - Startup auto-check: silent check with 5s timeout, shows dialog if update available
+  - Update dialog with changelog display and download button
+  - Download progress bar with percentage and MB display
+  - Auto-install via batch script on restart
+  - Version comparison: `1.2.0` vs `1.3.0` using tuple parsing
+  - Setting stored in `app_settings.json` (`app.auto_check_updates`)
+
 ### Added
 
 ## [1.2.0] — 2027-01-02

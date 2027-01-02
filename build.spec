@@ -60,6 +60,7 @@ _HIDDEN_IMPORTS = [
     'app.core.toast_notifications',
     'app.core.windows_safe_writer',
     'app.core.windows_sandbox',
+    'app.core.updater',
 
     # app.core.ai_providers
     'app.core.ai_providers.openai',
