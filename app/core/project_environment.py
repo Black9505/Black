@@ -232,6 +232,7 @@ class ProjectTestEnvironment:
             include_build_tool,
         )
         if not requirements:
+            logger.debug("No requirements for project '%s' — no install needed", project_name)
             return False
 
         wheelhouse = self._wheelhouse_path(
@@ -241,21 +242,25 @@ class ProjectTestEnvironment:
         if _is_link(wheelhouse):
             raise ProjectEnvironmentError("Dependency cache cannot be a symlink or junction.")
         if not wheelhouse.is_dir():
+            logger.debug("Wheelhouse missing for '%s' — install needed", project_name)
             return True
 
         marker = wheelhouse / ".requirements.sha256"
         if _is_link(marker):
             raise ProjectEnvironmentError("Dependency cache marker cannot be a symlink or junction.")
         if not marker.is_file():
+            logger.debug("Marker missing for '%s' — install needed", project_name)
             return True
 
         expected = hashlib.sha256(effective_data).hexdigest()
         if marker.read_text(encoding="ascii").strip() != expected:
+            logger.debug("Hash mismatch for '%s' — install needed", project_name)
             return True
         self._validate_wheelhouse(
             wheelhouse,
             max_size=(MAX_BUILD_WHEELHOUSE_SIZE if include_build_tool else MAX_WHEELHOUSE_SIZE),
         )
+        logger.debug("Cache valid for '%s' — no install needed", project_name)
         return False
 
     def prepare(
@@ -280,6 +285,7 @@ class ProjectTestEnvironment:
             include_build_tool,
         )
         if not requirements:
+            logger.info("No requirements for project '%s' — skipping dependency preparation", project_name)
             return None
 
         digest = hashlib.sha256(effective_data).hexdigest()
@@ -297,8 +303,10 @@ class ProjectTestEnvironment:
             project_name,
             include_build_tool=include_build_tool,
         ):
+            logger.info("Cache hit for project '%s' — using existing wheelhouse: %s", project_name, target)
             return target
         if not install_dependencies:
+            logger.warning("Dependency download not approved for project '%s'", project_name)
             raise ProjectEnvironmentError("Dependency download was not approved.")
 
         if _is_link(self.environment_root):
@@ -371,6 +379,7 @@ class ProjectTestEnvironment:
             if target.exists():
                 raise ProjectEnvironmentError("Dependency cache target already exists but is invalid.")
             os.replace(downloaded, target)
+            logger.info("Dependency wheelhouse prepared for project '%s' at %s", project_name, target)
             return target
         finally:
             if temporary_root.exists():

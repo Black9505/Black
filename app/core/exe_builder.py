@@ -123,10 +123,12 @@ class EXEBuilder:
 
             if valid:
                 self.last_runtime_diagnostics.append(f"{label}: selected {candidate}; PyInstaller {details}")
+                logger.info("Selected Python runtime: %s (%s)", candidate, label)
                 return candidate
 
             self.last_runtime_diagnostics.append(f"{label}: PyInstaller unavailable: {candidate}; {details}")
 
+        logger.error("No usable Python interpreter with PyInstaller found")
         raise RuntimeError(
             "No usable Python interpreter with PyInstaller was found. "
             "Set BLACK_AI_PYTHON to a Python executable with PyInstaller "
@@ -437,6 +439,8 @@ class EXEBuilder:
             "started": started.isoformat(timespec="seconds"),
         }
 
+        logger.info("Starting EXE build for project: '%s' (entry=%s, onefile=%s, windowed=%s)", project_name, entry_file, onefile, windowed)
+
         try:
             if not self._is_valid_name(project_name):
                 raise ValueError("Invalid project name")
@@ -460,6 +464,7 @@ class EXEBuilder:
             if type(install_dependencies) is not bool:
                 raise TypeError("install_dependencies must be a bool.")
 
+            logger.info("Validating project directory for: '%s'", project_name)
             project_dir = self._safe_child(self.projects_root, project_name)
 
             if not project_dir.is_dir():
@@ -478,6 +483,8 @@ class EXEBuilder:
 
             if not entry.is_file() or entry.suffix.lower() != ".py":
                 raise FileNotFoundError("Python entry file not found")
+
+            logger.info("Project validated successfully: '%s'", project_name)
 
             name = app_name or project_name
             if not self._is_valid_name(name):
@@ -513,13 +520,16 @@ class EXEBuilder:
             WindowsSandboxBuildRunner = get_windows_sandbox_build_runner()
 
             if ProjectTestEnvironment is None or WindowsSandboxBuildRunner is None:
+                logger.warning("Sandbox modules not available for build")
                 raise RuntimeError("Sandbox modules not available for build")
 
+            logger.info("Preparing project environment for: '%s'", project_name)
             environment = ProjectTestEnvironment(self.projects_root)
             requirements_digest = environment.requirements_signature(
                 project_name,
                 include_build_tool=True,
             )
+            logger.info("Preparing wheelhouse for: '%s'", project_name)
             wheelhouse = environment.prepare(
                 project_name,
                 install_dependencies=install_dependencies,
@@ -533,6 +543,7 @@ class EXEBuilder:
             if requirements_digest is None or hashlib.sha256(requirements_payload).hexdigest() != requirements_digest:
                 raise RuntimeError("Build requirements changed after preparation.")
 
+            logger.info("Starting sandbox build for: '%s'", project_name)
             sandbox_result = WindowsSandboxBuildRunner(
                 self.projects_root,
                 environment_root=environment.environment_root,
@@ -552,11 +563,17 @@ class EXEBuilder:
             result["runtime"] = "Windows Sandbox"
             result["log"] = sandbox_result.get("output", "")
 
-            if result["success"] and onefile:
-                launcher_path = self._write_runtime_launcher(output_dir, name)
-                result["launcher_path"] = str(launcher_path)
+            if result["success"]:
+                logger.info("EXE build completed successfully for: '%s'", project_name)
+                if onefile:
+                    launcher_path = self._write_runtime_launcher(output_dir, name)
+                    result["launcher_path"] = str(launcher_path)
+                    logger.info("Runtime launcher created: %s", launcher_path)
+            else:
+                logger.error("EXE build failed for: '%s' — %s", project_name, result.get("error", "unknown"))
 
         except Exception as error:
+            logger.exception("EXE build error for project '%s'", project_name)
             result.update({"success": False, "error": str(error), "runtime_diagnostics": self.last_runtime_diagnostics})
 
         result["finished"] = datetime.now().isoformat(timespec="seconds")

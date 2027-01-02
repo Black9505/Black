@@ -147,6 +147,7 @@ class ProjectBuilder:
                 f"Profile creation failed: {profile_error}",
             ]
 
+        logger.info("Project created successfully: '%s' at %s (%d files)", name, root, len(safe_files))
         return result
 
     def validate_project(self, name):
@@ -263,6 +264,7 @@ class ProjectBuilder:
             }
 
         if self.git_manager is None:
+            logger.warning("Git manager not available for commit_changes on project '%s'", name)
             return {
                 "success": False,
                 "error": "Git manager not available",
@@ -270,8 +272,12 @@ class ProjectBuilder:
             }
 
         try:
-            return self.git_manager.commit_changes(project_path, message)
+            result = self.git_manager.commit_changes(project_path, message)
+            if result.get("success"):
+                logger.info("Committed changes for project '%s': %s", name, message)
+            return result
         except (OSError, RuntimeError, PermissionError) as error:
+            logger.exception("Failed to commit changes for project '%s'", name)
             return {
                 "success": False,
                 "error": str(error),
@@ -398,6 +404,7 @@ class ProjectBuilder:
             }
 
         if self.git_manager is None:
+            logger.warning("Git manager not available for rollback_project on project '%s'", name)
             return {
                 "success": False,
                 "error": "Git manager not available",
@@ -405,8 +412,12 @@ class ProjectBuilder:
             }
 
         try:
-            return self.git_manager.rollback_to_commit(project_path, commit_hash)
+            result = self.git_manager.rollback_to_commit(project_path, commit_hash)
+            if result.get("success"):
+                logger.info("Rolled back project '%s' to commit %s", name, commit_hash[:8])
+            return result
         except (OSError, RuntimeError, PermissionError) as error:
+            logger.exception("Failed to rollback project '%s' to commit %s", name, commit_hash)
             return {
                 "success": False,
                 "error": str(error),

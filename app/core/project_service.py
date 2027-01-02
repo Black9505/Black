@@ -95,8 +95,10 @@ class ProjectService:
             result = self.project_builder.create_project(name, files)
 
             if not result.get("success"):
+                logger.warning("Failed to create project '%s': %s", name, result.get("error"))
                 return result
 
+            logger.info("Project created successfully: '%s' at %s", name, result.get("path"))
             return {
                 "success": True,
                 "path": result.get("path"),
@@ -264,6 +266,7 @@ class ProjectService:
             approved_requirements_digest=(requirements_digest if install_dependencies else None),
         )
 
+        logger.info("Test execution started for project: '%s'", name)
         return {
             "success": True,
             "worker": self._test_worker,
@@ -318,29 +321,37 @@ class ProjectService:
             - ``"error"`` (str): Error message on failure.
         """
         if name in self.repair_blocked_projects:
+            logger.warning("Repair blocked for project '%s': project is in blocked list", name)
             return {"success": False, "error": self._t("repair.blocked_body")}
 
         if self._repair_worker is not None and self._repair_worker.isRunning():
+            logger.warning("Repair blocked: repair worker is currently running")
             return {"success": False, "error": "Repair worker is running"}
 
         if self.repair_manager is not None and getattr(self.repair_manager, "pending", None) is not None:
+            logger.warning("Repair blocked: a pending repair already exists for project '%s'", self.repair_project_name)
             return {"success": False, "error": self._t("repair.pending_body")}
 
         if self.is_test_running():
+            logger.warning("Repair blocked: tests are currently running")
             return {"success": False, "error": self._t("repair.active_test_body")}
 
         # Start the repair prepare worker
-        self._repair_worker = RepairPrepareWorker(
-            name,
-            self.projects_root,
-            self.backups_dir,
-        )
-        self.repair_project_name = name
-
-        return {
-            "success": True,
-            "worker": self._repair_worker,
-        }
+        try:
+            self._repair_worker = RepairPrepareWorker(
+                name,
+                self.projects_root,
+                self.backups_dir,
+            )
+            self.repair_project_name = name
+            logger.info("Repair preparation started for project: '%s'", name)
+            return {
+                "success": True,
+                "worker": self._repair_worker,
+            }
+        except Exception as error:
+            logger.exception("Failed to start repair preparation for project '%s'", name)
+            return {"success": False, "error": str(error)}
 
     def apply_repair(self) -> dict[str, Any]:
         """Apply the prepared repair patch.
@@ -360,23 +371,29 @@ class ProjectService:
             or not self.repair_project_name
             or getattr(self.repair_manager, "pending", None) is None
         ):
+            logger.warning("Repair apply blocked: no pending repair available")
             return {
                 "success": False,
                 "error": self._t("repair.no_pending_body"),
             }
 
         if self._repair_worker is not None and self._repair_worker.isRunning():
+            logger.warning("Repair blocked: repair worker is currently running")
             return {"success": False, "error": "Repair worker is running"}
 
         name = self.repair_project_name
 
         # Start the repair apply worker
-        self._repair_worker = RepairApplyWorker(
-            self.repair_manager,
-            name,
-        )
-
-        return {"success": True, "worker": self._repair_worker}
+        try:
+            self._repair_worker = RepairApplyWorker(
+                self.repair_manager,
+                name,
+            )
+            logger.info("Repair application started for project: '%s'", name)
+            return {"success": True, "worker": self._repair_worker}
+        except Exception as error:
+            logger.exception("Failed to start repair application for project '%s'", name)
+            return {"success": False, "error": str(error)}
 
     def cancel_repair(self) -> dict[str, Any]:
         """Cancel the pending repair operation.
@@ -391,11 +408,13 @@ class ProjectService:
         manager = self.repair_manager
 
         if manager is None or getattr(manager, "pending", None) is None:
+            logger.warning("Cancel repair blocked: no pending repair")
             return {"success": False, "error": "No pending repair"}
 
         try:
             cancelled = manager.cancel_pending()
             if not cancelled:
+                logger.warning("Cancel repair failed: operation in progress")
                 return {
                     "success": False,
                     "error": "Operation in progress. Cancellation unavailable.",
@@ -404,6 +423,7 @@ class ProjectService:
             logger.exception("Failed to cancel repair")
             return {"success": False, "error": str(error)}
 
+        logger.info("Repair cancelled successfully for project: '%s'", self.repair_project_name)
         self.repair_manager = None
         self.repair_project_name = None
 
@@ -453,6 +473,7 @@ class ProjectService:
         try:
             result = self.project_builder.validate_project(name)
             report_path = self.project_builder.save_report(name, result)
+            logger.info("Validation completed for project: '%s' (success=%s)", name, result.get("success"))
             return {
                 "success": True,
                 "result": result,
@@ -485,7 +506,7 @@ class ProjectService:
             validator = CodeValidator(self.projects_root)
             result = validator.validate_project(name)
             report_path = validator.save_report(result)
-
+            logger.info("Code quality check completed for project: '%s'", name)
             return {
                 "success": True,
                 "result": result,

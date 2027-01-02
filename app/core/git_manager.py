@@ -126,6 +126,7 @@ class GitManager:
             dict with 'success' status and 'message' or 'error'.
         """
         if self.is_git_repo(project_path):
+            logger.debug("Repository already initialized for: %s", project_path)
             return {
                 "success": True,
                 "message": "Repository already initialized",
@@ -135,6 +136,7 @@ class GitManager:
         try:
             result = self._run_git(project_path, "init")
             if result.returncode != 0:
+                logger.error("Git init failed for '%s': %s", project_path, result.stderr.strip())
                 return {
                     "success": False,
                     "error": result.stderr.strip(),
@@ -156,6 +158,7 @@ class GitManager:
             # Initial commit
             self._run_git(project_path, "commit", "-m", "Initial project structure")
 
+            logger.info("Repository initialized successfully for: %s", project_path)
             return {
                 "success": True,
                 "message": "Repository initialized successfully",
@@ -163,12 +166,14 @@ class GitManager:
             }
 
         except subprocess.TimeoutExpired:
+            logger.error("Git command timed out for: %s", project_path)
             return {
                 "success": False,
                 "error": "Git command timed out",
                 "status": "timeout",
             }
         except (OSError, RuntimeError, PermissionError, subprocess.SubprocessError) as error:
+            logger.exception("Failed to initialize repository for '%s'", project_path)
             return {
                 "success": False,
                 "error": str(error),
@@ -186,6 +191,7 @@ class GitManager:
             dict with 'success' status and 'message' or 'error'.
         """
         if not self.is_git_repo(project_path):
+            logger.warning("Not a git repository: %s", project_path)
             return {
                 "success": False,
                 "error": "Not a git repository",
@@ -196,6 +202,7 @@ class GitManager:
             # Check if there are changes to commit
             status = self.get_status(project_path)
             if not status.get("has_changes", False):
+                logger.debug("No changes to commit for: %s", project_path)
                 return {
                     "success": True,
                     "message": "No changes to commit",
@@ -205,6 +212,7 @@ class GitManager:
             # Add all changes
             add_result = self._run_git(project_path, "add", ".")
             if add_result.returncode != 0:
+                logger.error("Git add failed for '%s': %s", project_path, add_result.stderr.strip())
                 return {
                     "success": False,
                     "error": add_result.stderr.strip(),
@@ -214,12 +222,14 @@ class GitManager:
             # Commit
             commit_result = self._run_git(project_path, "commit", "-m", message)
             if commit_result.returncode != 0:
+                logger.error("Git commit failed for '%s': %s", project_path, commit_result.stderr.strip())
                 return {
                     "success": False,
                     "error": commit_result.stderr.strip(),
                     "status": "commit_failed",
                 }
 
+            logger.info("Committed changes for '%s': %s", project_path, message)
             return {
                 "success": True,
                 "message": f"Committed: {message}",
@@ -228,12 +238,14 @@ class GitManager:
             }
 
         except subprocess.TimeoutExpired:
+            logger.error("Git command timed out for: %s", project_path)
             return {
                 "success": False,
                 "error": "Git command timed out",
                 "status": "timeout",
             }
         except (OSError, RuntimeError, PermissionError, subprocess.SubprocessError) as error:
+            logger.exception("Failed to commit changes for '%s'", project_path)
             return {
                 "success": False,
                 "error": str(error),
@@ -419,6 +431,7 @@ class GitManager:
             dict with 'success' status and 'message' or 'error'.
         """
         if not self.is_git_repo(project_path):
+            logger.warning("Not a git repository for rollback: %s", project_path)
             return {
                 "success": False,
                 "error": "Not a git repository",
@@ -429,6 +442,7 @@ class GitManager:
             # Verify commit exists
             verify = self._run_git(project_path, "rev-parse", "--verify", commit_hash)
             if verify.returncode != 0:
+                logger.warning("Commit not found: %s in %s", commit_hash, project_path)
                 return {
                     "success": False,
                     "error": f"Commit {commit_hash} not found",
@@ -438,12 +452,14 @@ class GitManager:
             # Hard reset to the commit
             reset_result = self._run_git(project_path, "reset", "--hard", commit_hash)
             if reset_result.returncode != 0:
+                logger.error("Git reset failed for '%s': %s", project_path, reset_result.stderr.strip())
                 return {
                     "success": False,
                     "error": reset_result.stderr.strip(),
                     "status": "reset_failed",
                 }
 
+            logger.info("Rolled back '%s' to commit %s", project_path, commit_hash[:8])
             return {
                 "success": True,
                 "message": f"Rolled back to {commit_hash[:8]}",
@@ -452,6 +468,7 @@ class GitManager:
             }
 
         except subprocess.TimeoutExpired:
+            logger.error("Git command timed out during rollback for '%s'", project_path)
             return {
                 "success": False,
                 "error": "Git command timed out",
@@ -476,6 +493,7 @@ class GitManager:
             dict with 'success' status and 'message' or 'error'.
         """
         if not self.is_git_repo(project_path):
+            logger.warning("Not a git repository for tag creation: %s", project_path)
             return {
                 "success": False,
                 "error": "Not a git repository",
@@ -489,12 +507,14 @@ class GitManager:
                 result = self._run_git(project_path, "tag", tag_name)
 
             if result.returncode != 0:
+                logger.error("Git tag failed for '%s': %s", project_path, result.stderr.strip())
                 return {
                     "success": False,
                     "error": result.stderr.strip(),
                     "status": "tag_failed",
                 }
 
+            logger.info("Created tag '%s' for '%s'", tag_name, project_path)
             return {
                 "success": True,
                 "message": f"Tag '{tag_name}' created",
@@ -503,6 +523,7 @@ class GitManager:
             }
 
         except (OSError, RuntimeError, PermissionError, subprocess.SubprocessError) as error:
+            logger.exception("Failed to create tag '%s' for '%s'", tag_name, project_path)
             return {
                 "success": False,
                 "error": str(error),
