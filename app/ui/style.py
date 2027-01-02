@@ -80,6 +80,12 @@ QScrollBar::handle:vertical {
     background: #34445b;
     border-radius: 4px;
 }
+QScrollBar:vertical:corner {
+    background: transparent;
+}
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
+    background: transparent;
+}
 QPushButton#ThemeToggle {
     background: #1a2637;
     color: #65d8ff;
@@ -171,6 +177,12 @@ QScrollBar:vertical {
 QScrollBar::handle:vertical {
     background: #b0b8c8;
     border-radius: 4px;
+}
+QScrollBar:vertical:corner {
+    background: transparent;
+}
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
+    background: transparent;
 }
 QPushButton#ThemeToggle {
     background: #d0d7e2;

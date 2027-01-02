@@ -103,7 +103,19 @@ class MainWindow(QMainWindow):
         self.sidebar = QFrame()
         self.sidebar.setObjectName("Sidebar")
         self.sidebar.setFixedWidth(235)
-        side = QVBoxLayout(self.sidebar)
+        sidebar_outer = QVBoxLayout(self.sidebar)
+        sidebar_outer.setContentsMargins(0, 0, 0, 0)
+        sidebar_outer.setSpacing(0)
+
+        # Scrollable sidebar content area
+        self.sidebar_scroll = QScrollArea()
+        self.sidebar_scroll.setWidgetResizable(True)
+        self.sidebar_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.sidebar_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.sidebar_scroll.setFrameShape(QFrame.NoFrame)
+
+        self.sidebar_content = QWidget()
+        side = QVBoxLayout(self.sidebar_content)
         side.setContentsMargins(16, 25, 16, 18)
         side.setSpacing(8)
 
@@ -227,6 +239,10 @@ class MainWindow(QMainWindow):
 
         # Register F1 shortcut for shortcuts dialog
         self._register_shortcuts()
+
+        # Add sidebar content to scroll area, then to sidebar frame
+        self.sidebar_scroll.setWidget(self.sidebar_content)
+        sidebar_outer.addWidget(self.sidebar_scroll)
 
         # Add sidebar and stack to main layout
         main.addWidget(self.sidebar)
