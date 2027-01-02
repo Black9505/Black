@@ -112,6 +112,9 @@ class DashboardPage(QWidget):
 
         self._main_layout.addStretch()
 
+        # Project Status Indicator
+        self._build_status_indicator()
+
         # Recent Projects section
         self._build_recent_projects()
 
@@ -159,6 +162,60 @@ class DashboardPage(QWidget):
         self.open_recent_btn.clicked.connect(self._open_selected_recent)
         self.add_recent_btn.clicked.connect(self._add_recent_project)
         self.clear_recent_btn.clicked.connect(self._clear_recent_projects)
+
+        self._main_layout.addWidget(section_frame)
+
+    def _build_status_indicator(self):
+        """Build the Project Status Indicator section."""
+        from PySide6.QtWidgets import QProgressBar
+
+        section_frame = QFrame()
+        section_layout = QVBoxLayout(section_frame)
+        section_layout.setContentsMargins(0, 0, 0, 0)
+        section_layout.setSpacing(8)
+
+        title = QLabel("PROJECT STATUS")
+        title.setStyleSheet("font-size: 11pt; font-weight: 700; color: #8B5CF6;")
+        section_layout.addWidget(title)
+
+        # Test status
+        test_layout = QHBoxLayout()
+        test_label = QLabel("TESTS:")
+        test_label.setStyleSheet("font-weight: 600;")
+        test_layout.addWidget(test_label)
+
+        self.test_status_label = QLabel("● NOT RUN")
+        self.test_status_label.setObjectName("Muted")
+        test_layout.addWidget(self.test_status_label)
+        test_layout.addStretch()
+        section_layout.addLayout(test_layout)
+
+        # Coverage progress bar
+        coverage_layout = QHBoxLayout()
+        coverage_label = QLabel("COVERAGE:")
+        coverage_label.setStyleSheet("font-weight: 600;")
+        coverage_layout.addWidget(coverage_label)
+
+        self.coverage_bar = QProgressBar()
+        self.coverage_bar.setFixedWidth(150)
+        self.coverage_bar.setTextVisible(True)
+        self.coverage_bar.setRange(0, 100)
+        self.coverage_bar.setValue(0)
+        coverage_layout.addWidget(self.coverage_bar)
+        coverage_layout.addStretch()
+        section_layout.addLayout(coverage_layout)
+
+        # Build status
+        build_layout = QHBoxLayout()
+        build_label = QLabel("BUILD:")
+        build_label.setStyleSheet("font-weight: 600;")
+        build_layout.addWidget(build_label)
+
+        self.build_status_label = QLabel("● NOT BUILT")
+        self.build_status_label.setObjectName("Muted")
+        build_layout.addWidget(self.build_status_label)
+        build_layout.addStretch()
+        section_layout.addLayout(build_layout)
 
         self._main_layout.addWidget(section_frame)
 
@@ -224,6 +281,49 @@ class DashboardPage(QWidget):
         """Clear all recent projects."""
         self.recent_list.clear()
         self.open_recent_btn.setEnabled(False)
+
+    def update_test_status(self, passed: bool, total: int, failed: int = 0):
+        """Update the test status indicator."""
+        if failed > 0:
+            self.test_status_label.setText(f"● FAILED ({failed}/{total})")
+            self.test_status_label.setStyleSheet("color: #EF4444; font-weight: 700;")
+        elif isinstance(passed, bool) and passed and failed == 0:
+            self.test_status_label.setText(f"● ALL PASSED ({total})")
+            self.test_status_label.setStyleSheet("color: #10B981; font-weight: 700;")
+        elif isinstance(passed, int) and passed < total:
+            self.test_status_label.setText(f"● IN PROGRESS ({passed}/{total})")
+            self.test_status_label.setStyleSheet("color: #F59E0B; font-weight: 700;")
+        elif isinstance(passed, int) and passed >= total:
+            self.test_status_label.setText(f"● ALL PASSED ({total})")
+            self.test_status_label.setStyleSheet("color: #10B981; font-weight: 700;")
+
+    def update_coverage(self, percentage: int):
+        """Update the coverage progress bar."""
+        self.coverage_bar.setValue(max(0, min(100, percentage)))
+        if percentage >= 80:
+            self.coverage_bar.setStyleSheet(
+                "QProgressBar { background: #2A2A2A; border-radius: 4px; text-align: center; font-size: 9pt; }"
+                "QProgressBar::chunk { background: #10B981; border-radius: 3px; }"
+            )
+        elif percentage >= 50:
+            self.coverage_bar.setStyleSheet(
+                "QProgressBar { background: #2A2A2A; border-radius: 4px; text-align: center; font-size: 9pt; }"
+                "QProgressBar::chunk { background: #F59E0B; border-radius: 3px; }"
+            )
+        else:
+            self.coverage_bar.setStyleSheet(
+                "QProgressBar { background: #2A2A2A; border-radius: 4px; text-align: center; font-size: 9pt; }"
+                "QProgressBar::chunk { background: #EF4444; border-radius: 3px; }"
+            )
+
+    def update_build_status(self, success: bool):
+        """Update the build status indicator."""
+        if success:
+            self.build_status_label.setText("● BUILT OK")
+            self.build_status_label.setStyleSheet("color: #10B981; font-weight: 700;")
+        else:
+            self.build_status_label.setText("● BUILD FAILED")
+            self.build_status_label.setStyleSheet("color: #EF4444; font-weight: 700;")
 
 
 # Backward compatibility aliases (deprecated)
