@@ -1,0 +1,182 @@
+{
+  "diagnostics.title": {
+    "en": "DIAGNOSTICS",
+    "ru": "ДИАГНОСТИКА"
+  },
+  "diagnostics.run": {
+    "en": "RUN DIAGNOSTICS",
+    "ru": "ПУСТИТЬ ДИАГНОСТИКУ"
+  },
+  "diagnostics.checking": {
+    "en": "CHECKING...",
+    "ru": "ПРОВЕРКА..."
+  },
+  "diagnostics.details": {
+    "en": "DETAILS",
+    "ru": "ПОДРОБНОСТИ"
+  },
+  "diagnostics.running": {
+    "en": "Running diagnostics...",
+    "ru": "Запуск диагностики..."
+  },
+  "diagnostics.python_version": {
+    "en": "Version",
+    "ru": "Версия"
+  },
+  "diagnostics.python_implementation": {
+    "en": "Implementation",
+    "ru": "Реализация"
+  },
+  "diagnostics.python_platform": {
+    "en": "Platform",
+    "ru": "Платформа"
+  },
+  "diagnostics.python_arch": {
+    "en": "Arch",
+    "ru": "Архитектура"
+  },
+  "diagnostics.python_executable": {
+    "en": "Executable",
+    "ru": "Исполняемый файл"
+  },
+  "diagnostics.ollama_status": {
+    "en": "Status",
+    "ru": "Статус"
+  },
+  "diagnostics.ollama_message": {
+    "en": "Message",
+    "ru": "Сообщение"
+  },
+  "diagnostics.ollama_models": {
+    "en": "Models",
+    "ru": "Модели"
+  },
+  "diagnostics.ollama_found": {
+    "en": "found",
+    "ru": "найдено"
+  },
+  "diagnostics.ollama_target": {
+    "en": "Target model",
+    "ru": "Целевая модель"
+  },
+  "diagnostics.ollama_available": {
+    "en": "AVAILABLE",
+    "ru": "ДОСТУПНА"
+  },
+  "diagnostics.ollama_not_found": {
+    "en": "NOT FOUND",
+    "ru": "НЕ НАЙДЕНА"
+  },
+  "diagnostics.gpu_name": {
+    "en": "GPU:",
+    "ru": "GPU:"
+  },
+  "diagnostics.gpu_vram": {
+    "en": "VRAM",
+    "ru": "Видеопамять"
+  },
+  "diagnostics.gpu_cuda": {
+    "en": "CUDA",
+    "ru": "CUDA"
+  },
+  "diagnostics.gpu_available": {
+    "en": "Available",
+    "ru": "Доступно"
+  },
+  "diagnostics.gpu_mps": {
+    "en": "MPS (Metal)",
+    "ru": "MPS (Metal)"
+  },
+  "diagnostics.gpu_no_dedicated": {
+    "en": "No dedicated GPU detected",
+    "ru": "Выделенный GPU не обнаружен"
+  },
+  "diagnostics.gpu_cpu_fallback": {
+    "en": "AI inference will use CPU (slower)",
+    "ru": "AI-инференс будет использовать CPU (медленнее)"
+  },
+  "diagnostics.memory_total": {
+    "en": "Total",
+    "ru": "Всего"
+  },
+  "diagnostics.memory_available": {
+    "en": "Available",
+    "ru": "Доступно"
+  },
+  "diagnostics.memory_used": {
+    "en": "Used",
+    "ru": "Использовано"
+  },
+  "diagnostics.memory_unavailable": {
+    "en": "Memory info unavailable",
+    "ru": "Информация о памяти недоступна"
+  },
+  "diagnostics.cpu_cores": {
+    "en": "Cores",
+    "ru": "Ядра"
+  },
+  "diagnostics.cpu_threads": {
+    "en": "Threads",
+    "ru": "Потоки"
+  },
+  "diagnostics.cpu_frequency": {
+    "en": "Frequency",
+    "ru": "Частота"
+  },
+  "diagnostics.cpu_ghz": {
+    "en": "GHz",
+    "ru": "ГГц"
+  },
+  "diagnostics.power_on_battery": {
+    "en": "On Battery",
+    "ru": "От батареи"
+  },
+  "diagnostics.power_ac": {
+    "en": "AC Power",
+    "ru": "От сети"
+  },
+  "diagnostics.power_charge": {
+    "en": "Charge",
+    "ru": "Заряд"
+  },
+  "diagnostics.power_time_remaining": {
+    "en": "Time Remaining",
+    "ru": "Время работы"
+  },
+  "diagnostics.disk_workspace": {
+    "en": "Workspace",
+    "ru": "Рабочая область"
+  },
+  "diagnostics.disk_free": {
+    "en": "Free space",
+    "ru": "Свободно"
+  },
+  "diagnostics.disk_projects_size": {
+    "en": "Projects size",
+    "ru": "Размер проектов"
+  },
+  "diagnostics.network_hostname": {
+    "en": "Hostname",
+    "ru": "Имя хоста"
+  },
+  "diagnostics.network_ollama": {
+    "en": "Ollama local",
+    "ru": "Ollama локально"
+  },
+  "diagnostics.network_internet": {
+    "en": "Internet",
+    "ru": "Интернет"
+  },
+  "diagnostics.status_ok": {
+    "en": "OK",
+    "ru": "OK"
+  },
+  "diagnostics.status_no": {
+    "en": "NO",
+    "ru": "НЕТ"
+  },
+  "diagnostics.status_error": {
+    "en": "Error",
+    "ru": "Ошибка"
+  }
+}

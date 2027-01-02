@@ -95,248 +95,143 @@ class DiagnosticsPage(QWidget):
         self.diagnostics_worker.error.connect(self.on_diagnostics_error)
         self.diagnostics_worker.start()
 
+    def _t(self, key: str, fallback: str = "") -> str:
+        """Translate a key using language_manager."""
+        return self.language_manager.get(key, fallback)
+
     def on_diagnostics_completed(self, data: dict):
         """Process diagnostics results."""
         self.run_button.setEnabled(True)
-        self.run_button.setText(self.language_manager.get("diagnostics.run", "ПУСТИТЬ ДИАГНОСТИКУ"))
-
-        # Determine language
-        lang = "ru" if "diagnostics.run" in self.language_manager._translations else "en"
-
-        # Translation tables
-        if lang == "ru":
-            T = {
-                "PYTHON": "PYTHON",
-                "OLLAMA": "OLLAMA",
-                "GPU": "GPU",
-                "MEMORY": "ПАМЯТЬ",
-                "CPU": "CPU",
-                "POWER": "ПИТАНИЕ",
-                "DISK": "ДИСК",
-                "NETWORK": "СЕТЬ",
-                "Version": "Версия",
-                "Implementation": "Реализация",
-                "Platform": "Платформа",
-                "Arch": "Архитектура",
-                "Executable": "Исполняемый файл",
-                "Status": "Статус",
-                "Message": "Сообщение",
-                "Models": "Модели",
-                "found": "найдено",
-                "Target model": "Целевая модель",
-                "AVAILABLE": "ДОСТУПНА",
-                "NOT FOUND": "НЕ НАЙДЕНА",
-                "GPU:": "GPU:",
-                "VRAM": "Видеопамять",
-                "CUDA": "CUDA",
-                "Available": "Доступно",
-                "MPS (Metal)": "MPS (Metal)",
-                "No dedicated GPU detected": "Выделенный GPU не обнаружен",
-                "AI inference will use CPU (slower)": "AI-инференс будет использовать CPU (медленнее)",
-                "Total": "Всего",
-                "Available": "Доступно",
-                "Used": "Использовано",
-                "Memory info unavailable": "Информация о памяти недоступна",
-                "Workspace": "Рабочая область",
-                "Free space": "Свободно",
-                "Projects size": "Размер проектов",
-                "Hostname": "Имя хоста",
-                "Ollama local": "Ollama локально",
-                "Internet": "Интернет",
-                "OK": "OK",
-                "NO": "НЕТ",
-                "Error": "Ошибка",
-                "Running diagnostics...": "Запуск диагностики...",
-                "Cores": "Ядра",
-                "Threads": "Потоки",
-                "Frequency": "Частота",
-                "GHz": "ГГц",
-                "On Battery": "От батареи",
-                "AC Power": "От сети",
-                "Charge": "Заряд",
-                "Time Remaining": "Время работы",
-            }
-        else:
-            T = {
-                "PYTHON": "PYTHON",
-                "OLLAMA": "OLLAMA",
-                "GPU": "GPU",
-                "MEMORY": "MEMORY",
-                "CPU": "CPU",
-                "POWER": "POWER",
-                "DISK": "DISK",
-                "NETWORK": "NETWORK",
-                "Version": "Version",
-                "Implementation": "Implementation",
-                "Platform": "Platform",
-                "Arch": "Arch",
-                "Executable": "Executable",
-                "Status": "Status",
-                "Message": "Message",
-                "Models": "Models",
-                "found": "found",
-                "Target model": "Target model",
-                "AVAILABLE": "AVAILABLE",
-                "NOT FOUND": "NOT FOUND",
-                "GPU:": "GPU:",
-                "VRAM": "VRAM",
-                "CUDA": "CUDA",
-                "Available": "Available",
-                "MPS (Metal)": "MPS (Metal)",
-                "No dedicated GPU detected": "No dedicated GPU detected",
-                "AI inference will use CPU (slower)": "AI inference will use CPU (slower)",
-                "Total": "Total",
-                "Available": "Available",
-                "Used": "Used",
-                "Memory info unavailable": "Memory info unavailable",
-                "Workspace": "Workspace",
-                "Free space": "Free space",
-                "Projects size": "Projects size",
-                "Hostname": "Hostname",
-                "Ollama local": "Ollama local",
-                "Internet": "Internet",
-                "OK": "OK",
-                "NO": "NO",
-                "Error": "Error",
-                "Running diagnostics...": "Running diagnostics...",
-                "Cores": "Cores",
-                "Threads": "Threads",
-                "Frequency": "Frequency",
-                "GHz": "GHz",
-                "On Battery": "On Battery",
-                "AC Power": "AC Power",
-                "Charge": "Charge",
-                "Time Remaining": "Time Remaining",
-            }
+        self.run_button.setText(self._t("diagnostics.run", "ПУСТИТЬ ДИАГНОСТИКУ"))
 
         lines = []
 
         # PYTHON
         lines.append("=" * 60)
-        lines.append(T["PYTHON"])
+        lines.append(self._t("diagnostics.title", "PYTHON"))
         lines.append("=" * 60)
         py = data.get("python", {})
-        lines.append(f"  {T['Version']}: {py.get('version', 'N/A')}")
-        lines.append(f"  {T['Implementation']}: {py.get('implementation', 'N/A')}")
-        lines.append(f"  {T['Platform']}: {py.get('platform', 'N/A')}")
-        lines.append(f"  {T['Arch']}: {py.get('arch', 'N/A')}")
-        lines.append(f"  {T['Executable']}: {py.get('executable', 'N/A')}")
+        lines.append(f"  {self._t('diagnostics.python_version', 'Version')}: {py.get('version', 'N/A')}")
+        lines.append(f"  {self._t('diagnostics.python_implementation', 'Implementation')}: {py.get('implementation', 'N/A')}")
+        lines.append(f"  {self._t('diagnostics.python_platform', 'Platform')}: {py.get('platform', 'N/A')}")
+        lines.append(f"  {self._t('diagnostics.python_arch', 'Arch')}: {py.get('arch', 'N/A')}")
+        lines.append(f"  {self._t('diagnostics.python_executable', 'Executable')}: {py.get('executable', 'N/A')}")
         lines.append("")
 
         # OLLAMA
         lines.append("=" * 60)
-        lines.append(T["OLLAMA"])
+        lines.append(self._t("diagnostics.ollama_models", "OLLAMA"))
         lines.append("=" * 60)
         ol = data.get("ollama", {})
         status_icon = self._status_icon(ol.get("status", "unknown"))
-        lines.append(f"  {T['Status']}: {status_icon} {ol.get('status', 'N/A')}")
+        lines.append(f"  {self._t('diagnostics.ollama_status', 'Status')}: {status_icon} {ol.get('status', 'N/A')}")
         if ol.get("message"):
-            lines.append(f"  {T['Message']}: {ol['message']}")
-        lines.append(f"  {T['Models']}: {ol.get('model_count', 0)} {T['found']}")
+            lines.append(f"  {self._t('diagnostics.ollama_message', 'Message')}: {ol['message']}")
+        lines.append(f"  {self._t('diagnostics.ollama_models', 'Models')}: {ol.get('model_count', 0)} {self._t('diagnostics.ollama_found', 'found')}")
         for model in ol.get("models", [])[:5]:
             lines.append(f"    - {model}")
         if ol.get("target_available"):
-            lines.append(f"  {T['Target model']}: {T['AVAILABLE']}")
+            lines.append(f"  {self._t('diagnostics.ollama_target', 'Target model')}: {self._t('diagnostics.ollama_available', 'AVAILABLE')}")
         else:
-            lines.append(f"  {T['Target model']}: {T['NOT FOUND']}")
+            lines.append(f"  {self._t('diagnostics.ollama_target', 'Target model')}: {self._t('diagnostics.ollama_not_found', 'NOT FOUND')}")
         lines.append("")
 
         # GPU
         lines.append("=" * 60)
-        lines.append(T["GPU"])
+        lines.append("GPU")
         lines.append("=" * 60)
         gpu = data.get("gpu", {})
         if gpu.get("detected"):
-            lines.append(f"  {T['GPU:']} {gpu.get('name', 'Unknown')}")
+            lines.append(f"  {self._t('diagnostics.gpu_name', 'GPU:')} {gpu.get('name', 'Unknown')}")
             if gpu.get("vram"):
-                lines.append(f"  {T['VRAM']}: {gpu['vram']}")
+                lines.append(f"  {self._t('diagnostics.gpu_vram', 'VRAM')}: {gpu['vram']}")
             if gpu.get("cuda_available"):
-                lines.append(f"  {T['CUDA']}: {T['Available']}")
+                lines.append(f"  {self._t('diagnostics.gpu_cuda', 'CUDA')}: {self._t('diagnostics.gpu_available', 'Available')}")
             if gpu.get("mps_available"):
-                lines.append(f"  {T['MPS (Metal)']}: {T['Available']}")
+                lines.append(f"  {self._t('diagnostics.gpu_mps', 'MPS (Metal)')}: {self._t('diagnostics.gpu_available', 'Available')}")
         else:
-            lines.append(f"  {T['No dedicated GPU detected']}")
-            lines.append(f"  {T['AI inference will use CPU (slower)']}")
+            lines.append(f"  {self._t('diagnostics.gpu_no_dedicated', 'No dedicated GPU detected')}")
+            lines.append(f"  {self._t('diagnostics.gpu_cpu_fallback', 'AI inference will use CPU (slower)')}")
         lines.append("")
 
         # MEMORY
         lines.append("=" * 60)
-        lines.append(T["MEMORY"])
+        lines.append(self._t("diagnostics.memory_total", "MEMORY"))
         lines.append("=" * 60)
         mem = data.get("memory", {})
         if mem.get("total_gb"):
-            lines.append(f"  {T['Total']}: {mem['total_gb']} GB")
-            lines.append(f"  {T['Available']}: {mem.get('available_gb', '?')} GB")
-            lines.append(f"  {T['Used']}: {mem.get('used_percent', '?')}%")
+            lines.append(f"  {self._t('diagnostics.memory_total', 'Total')}: {mem['total_gb']} GB")
+            lines.append(f"  {self._t('diagnostics.memory_available', 'Available')}: {mem.get('available_gb', '?')} GB")
+            lines.append(f"  {self._t('diagnostics.memory_used', 'Used')}: {mem.get('used_percent', '?')}%")
         else:
-            lines.append(f"  {T['Memory info unavailable']}")
+            lines.append(f"  {self._t('diagnostics.memory_unavailable', 'Memory info unavailable')}")
         lines.append("")
 
         # CPU
         lines.append("=" * 60)
-        lines.append(T["CPU"])
+        lines.append("CPU")
         lines.append("=" * 60)
         cpu = data.get("cpu", {})
-        lines.append(f"  {T['Status']}: {cpu.get('name', 'Unknown')}")
-        lines.append(f"  {T['Cores']}: {cpu.get('cores', '?')} (physical) / {cpu.get('threads', '?')} (logical)")
+        lines.append(f"  {self._t('diagnostics.ollama_status', 'Status')}: {cpu.get('name', 'Unknown')}")
+        lines.append(f"  {self._t('diagnostics.cpu_cores', 'Cores')}: {cpu.get('cores', '?')} (physical) / {cpu.get('threads', '?')} (logical)")
         if cpu.get("frequency_mhz"):
-            lines.append(f"  {T['Frequency']}: {cpu['frequency_mhz'] / 1000:.2f} {T['GHz']}")
+            lines.append(f"  {self._t('diagnostics.cpu_frequency', 'Frequency')}: {cpu['frequency_mhz'] / 1000:.2f} {self._t('diagnostics.cpu_ghz', 'GHz')}")
         lines.append("")
 
         # POWER
         lines.append("=" * 60)
-        lines.append(T["POWER"])
+        lines.append("POWER")
         lines.append("=" * 60)
         pwr = data.get("power", {})
         if pwr.get("power_status") != "unknown":
             on_battery = pwr.get("is_on_battery", False)
-            lines.append(f"  {T['Status']}: {T['On Battery'] if on_battery else T['AC Power']}")
+            lines.append(f"  {self._t('diagnostics.ollama_status', 'Status')}: {self._t('diagnostics.power_on_battery', 'On Battery') if on_battery else self._t('diagnostics.power_ac', 'AC Power')}")
             if pwr.get("percentage"):
-                lines.append(f"  {T['Charge']}: {pwr['percentage']}%")
+                lines.append(f"  {self._t('diagnostics.power_charge', 'Charge')}: {pwr['percentage']}%")
             if pwr.get("time_remaining") and pwr["time_remaining"] not in ("unknown", "N/A"):
-                lines.append(f"  {T['Time Remaining']}: {pwr['time_remaining']}")
+                lines.append(f"  {self._t('diagnostics.power_time_remaining', 'Time Remaining')}: {pwr['time_remaining']}")
         else:
-            lines.append(f"  {T['Status']}: N/A")
+            lines.append(f"  {self._t('diagnostics.ollama_status', 'Status')}: N/A")
         lines.append("")
 
         # DISK
         lines.append("=" * 60)
-        lines.append(T["DISK"])
+        lines.append("DISK")
         lines.append("=" * 60)
         disk = data.get("disk", {})
-        lines.append(f"  {T['Workspace']}: {disk.get('workspace', 'N/A')}")
+        lines.append(f"  {self._t('diagnostics.disk_workspace', 'Workspace')}: {disk.get('workspace', 'N/A')}")
         lines.append(
-            f"  {T['Free space']}: {disk.get('workspace_free_gb', '?')} GB"
+            f"  {self._t('diagnostics.disk_free', 'Free space')}: {disk.get('workspace_free_gb', '?')} GB"
             f" / {disk.get('workspace_size_gb', '?')} GB"
         )
         if disk.get("projects_size_gb"):
-            lines.append(f"  {T['Projects size']}: {disk['projects_size_gb']} GB")
+            lines.append(f"  {self._t('diagnostics.disk_projects_size', 'Projects size')}: {disk['projects_size_gb']} GB")
         lines.append("")
 
         # NETWORK
         lines.append("=" * 60)
-        lines.append(T["NETWORK"])
+        lines.append("NETWORK")
         lines.append("=" * 60)
         net = data.get("network", {})
-        lines.append(f"  {T['Hostname']}: {net.get('hostname', 'N/A')}")
-        lines.append(f"  {T['Ollama local']}: {T['OK'] if net.get('ollama_accessible') else T['NO']}")
-        lines.append(f"  {T['Internet']}: {T['OK'] if net.get('internet') else T['NO']}")
+        lines.append(f"  {self._t('diagnostics.network_hostname', 'Hostname')}: {net.get('hostname', 'N/A')}")
+        lines.append(f"  {self._t('diagnostics.network_ollama', 'Ollama local')}: {self._t('diagnostics.status_ok', 'OK') if net.get('ollama_accessible') else self._t('diagnostics.status_no', 'NO')}")
+        lines.append(f"  {self._t('diagnostics.network_internet', 'Internet')}: {self._t('diagnostics.status_ok', 'OK') if net.get('internet') else self._t('diagnostics.status_no', 'NO')}")
         lines.append("")
 
         self.details_text.setPlainText("\n".join(lines))
 
         # Update status cards
         self._update_card(self.python_status, "PYTHON", "OK", py.get("version", ""))
-        
+
         # Ollama - show proper status
         ollama_status = ol.get("status", "unknown")
         ollama_detail = ol.get("message", "")
         if ollama_status == "online":
-            ollama_detail = f"{ol.get('model_count', 0)} {T['models'] if lang == 'ru' else 'models'}"
+            ollama_detail = f"{ol.get('model_count', 0)} models"
         elif ollama_status in ("offline", "no_requests"):
-            ollama_detail = "Не запущена" if lang == "ru" else "Not running"
+            ollama_detail = self._t("diagnostics.ollama_not_found", "Not running")
         elif ollama_status == "timeout":
-            ollama_detail = "Таймаут" if lang == "ru" else "Timeout"
+            ollama_detail = self._t("diagnostics.checking", "Timeout")
         self._update_card(
             self.ollama_status,
             "OLLAMA",
@@ -366,9 +261,9 @@ class DiagnosticsPage(QWidget):
         if pwr_status == "unknown":
             pwr_detail = "N/A"
         elif pwr.get("is_on_battery"):
-            pwr_detail = f"{T['On Battery']} {pwr.get('percentage', '?')}%"
+            pwr_detail = f"{self._t('diagnostics.power_charge', 'Charge')}: {pwr.get('percentage', '?')}%"
         else:
-            pwr_detail = T["AC Power"]
+            pwr_detail = self._t('diagnostics.power_ac', 'AC Power')
         self._update_card(
             self.power_status,
             "POWER",
@@ -379,12 +274,8 @@ class DiagnosticsPage(QWidget):
     def on_diagnostics_error(self, error: str):
         """Handle diagnostics error."""
         self.run_button.setEnabled(True)
-        self.run_button.setText(self.language_manager.get("diagnostics.run", "ПУСТИТЬ ДИАГНОСТИКУ"))
-        lang = "ru" if "diagnostics.run" in self.language_manager._translations else "en"
-        if lang == "ru":
-            self.details_text.setPlainText(f"Ошибка: {error}")
-        else:
-            self.details_text.setPlainText(f"Error: {error}")
+        self.run_button.setText(self._t("diagnostics.run", "ПУСТИТЬ ДИАГНОСТИКУ"))
+        self.details_text.setPlainText(self._t("diagnostics.status_error", "Error: {error}").format(error=error))
 
     def _status_icon(self, status: str) -> str:
         """Return emoji icon for status."""
