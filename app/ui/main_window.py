@@ -1401,6 +1401,137 @@ class MainWindow(QMainWindow):
         if not message:
             return
 
+        # Check Ollama availability — fallback to cloud if unavailable
+        if not hasattr(self, "_ai_fallback_service") or self._ai_fallback_service is None:
+            from app.core.ai_fallback import AIFallbackService
+            self._ai_fallback_service = AIFallbackService()
+
+        ollama_ok = self._ai_fallback_service.check_ollama_availability()
+
+        if not ollama_ok:
+            # Show fallback dialog
+            options = self._ai_fallback_service.get_fallback_options()
+            available = [o for o in options if o["has_key"]]
+
+            if not available:
+                # No cloud providers configured — show helpful message
+                self.chat_history.append(
+                    "<span style='color:#f87171'>⚠️ Ollama не запущен.</span><br>"
+                    "<span style='color:#e8bd63'>BLACK AI:</span> Локальный ИИ недоступен. "
+                    "Установите Ollama или настройте облачный API ключ в Settings."
+                )
+                self.chat_input.clear()
+                self.chat_input.setEnabled(True)
+                return
+
+            # Build provider list for dialog
+            provider_names = [f"{o['name']}" for o in available]
+            provider_info = "\n".join(
+                f"• {o['name']}: {o['trial_info']}" for o in available
+            )
+
+            from PySide6.QtWidgets import QInputDialog
+            provider_choice, ok = QInputDialog.getItem(
+                self,
+                "Локальный ИИ недоступен",
+                f"Ollama не запущен. Выберите облачный провайдер:\n\n{provider_info}",
+                provider_names,
+                0,
+                False,
+            )
+
+            if not ok or not provider_choice:
+                # User cancelled
+                self.chat_input.clear()
+                self.chat_input.setEnabled(True)
+                return
+
+            # Route to cloud provider
+            provider_map = {o["name"]: o for o in available}
+            provider_data = provider_map[provider_choice]
+
+            self.chat_history.append(f"<b style='color:#65d8ff'>YOU:</b> {html.escape(message)}")
+            if hasattr(self, "_chat_page") and self._chat_page:
+                self._chat_page.track_message("user", message)
+            self.chat_history.append(
+                f"<span style='color:#e8bd63'>BLACK AI ({provider_data['name']}):</span> " +
+                self.language_manager.get("chat.generating")
+            )
+            self.chat_input.clear()
+            self.chat_input.setEnabled(False)
+
+            # Use OllamaWorker but with cloud routing (it will fail, but we handle it)
+            # Instead, directly call cloud provider
+            from app.core.provider_chat_service import ProviderChatService
+            from app.core.model_manager import ModelManager
+
+            data_dir = Path(__file__).resolve().parents[3] / "data"
+            model_manager = ModelManager(data_dir)
+            chat_service = ProviderChatService(model_manager=model_manager, language_manager=self.language_manager)
+
+            # Create a simple cloud worker
+            class CloudChatWorker(QThread):
+                result = Signal(str)
+                finished = Signal()
+                failed = Signal(str)
+
+                def __init__(self, provider_name, message, chat_service):
+                    super().__init__()
+                    self.provider_name = provider_name
+                    self.message = message
+                    self.chat_service = chat_service
+
+                def run(self):
+                    import asyncio
+
+                    def _run():
+                        provider_map = {
+                            "OpenAI": "openai",
+                            "Anthropic": "anthropic",
+                            "Google Gemini": "gemini",
+                        }
+                        provider_key = provider_map.get(self.provider_name, "openai")
+
+                        # Get or create a profile for this provider
+                        profiles = model_manager.list_profiles(enabled_only=False)
+                        profile = None
+                        for p in profiles:
+                            if p.get("provider", "").lower() == provider_key:
+                                profile = p
+                                break
+
+                        if not profile:
+                            # Create minimal profile
+                            profile = {
+                                "name": f"cloud_{provider_key}",
+                                "provider": provider_key,
+                                "model_name": "gpt-4o" if provider_key == "openai" else "claude-3.5-sonnet" if provider_key == "anthropic" else "gemini-2.0-flash",
+                                "api_url": None,
+                                "temperature": 0.7,
+                                "max_tokens": 4096,
+                                "num_ctx": 4096,
+                            }
+                            model_manager.create_profile(profile)
+
+                        messages = [{"role": "user", "content": self.message}]
+                        result = asyncio.run(self.chat_service.chat(profile["name"], messages))
+
+                        if result.get("success"):
+                            self.result.emit(result["response"])
+                        else:
+                            self.failed.emit(result.get("error", "Unknown error"))
+
+                    asyncio.run(_run())
+
+            cloud_worker = CloudChatWorker(provider_choice, message, chat_service)
+            cloud_worker.result.connect(self.handle_chat_result)
+            cloud_worker.finished.connect(self.chat_finished)
+            cloud_worker.failed.connect(lambda error: self._handle_chat_error(error))
+            cloud_worker.start()
+            self.chat_worker = cloud_worker
+            return
+
+        # Ollama is available — use normal flow
         self.chat_history.append(f"<b style='color:#65d8ff'>YOU:</b> {html.escape(message)}")
         # Track message for auto-save
         if hasattr(self, "_chat_page") and self._chat_page:
@@ -1415,6 +1546,13 @@ class MainWindow(QMainWindow):
         self.chat_worker.result.connect(self.handle_chat_result)
         self.chat_worker.finished.connect(self.chat_finished)
         self.chat_worker.start()
+
+    def _handle_chat_error(self, error: str):
+        """Handle chat error gracefully."""
+        safe_error = html.escape(error).replace("\n", "<br>")
+        self.chat_history.append(f"<span style='color:#f87171'>[ERROR] {safe_error}</span>")
+        self.chat_input.setEnabled(True)
+        self.chat_input.setFocus()
 
     def handle_chat_result(self, answer):
         safe_answer = html.escape(answer).replace("\n", "<br>")
