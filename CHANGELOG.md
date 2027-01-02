@@ -76,6 +76,13 @@ and this project adheres to semantic versioning.
   - Подсчёт строк (source, tests)
   - Детекция проблем: TODO/FIXME, print(), bare except
   - Letter grade (A-F) на основе combined metrics
+- **AI Fallback**: graceful degradation когда Ollama недоступен — авто-промпт облачного ИИ
+  - Новый модуль `app/core/ai_fallback.py` с `AIFallbackService`
+  - Socket-проверка доступности Ollama (порт 11434, таймаут 3s)
+  - Авто-детект облачных провайдеров с API ключами (OpenAI, Anthropic, Gemini)
+  - `QInputDialog` предлагает выбрать провайдер когда Ollama офлайн
+  - `CloudChatWorker` роутит сообщение через `ProviderChatService` к выбранному провайдеру
+  - Graceful сообщение когда ключи не настроены — подсказка добавить в Settings
 
 ### Fixed
 - **Импорт GitManager**: вынесен в top-level main_window.py (был 5 раз дублирован inline)
