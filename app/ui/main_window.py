@@ -291,7 +291,28 @@ class MainWindow(QMainWindow):
         info = QLabel(description)
         info.setObjectName("Muted")
         layout.addWidget(info)
-        self.page_labels[title] = (heading, info)
+
+        # Quick Actions bar
+        actions_layout = QHBoxLayout()
+        actions_layout.setSpacing(10)
+
+        run_tests_btn = QPushButton("🧪 Run Tests")
+        run_tests_btn.setObjectName("Action")
+        run_tests_btn.clicked.connect(self._on_hotkey_tests)
+        actions_layout.addWidget(run_tests_btn)
+
+        build_btn = QPushButton("📦 Build EXE")
+        build_btn.setObjectName("Action")
+        build_btn.clicked.connect(self._on_hotkey_build)
+        actions_layout.addWidget(build_btn)
+
+        commit_btn = QPushButton("💾 Commit")
+        commit_btn.setObjectName("Action")
+        commit_btn.clicked.connect(self._quick_commit)
+        actions_layout.addWidget(commit_btn)
+
+        actions_layout.addStretch()
+        layout.addLayout(actions_layout)
 
         scroll.setWidget(content)
         outer_layout.addWidget(scroll)
@@ -299,6 +320,28 @@ class MainWindow(QMainWindow):
         self.pages[title] = page
         self.stack.addWidget(page)
         return layout
+
+    def _quick_commit(self):
+        """Quick commit of current project."""
+        selected = self.projects_list.selectedItems()
+        if not selected:
+            QMessageBox.information(self, "Info", "No project selected for commit.")
+            return
+        name = self._get_selected_project_name()
+        if not name:
+            return
+        message, ok = QInputDialog.getText(
+            self, "Quick Commit", "Commit message:"
+        )
+        if not ok or not message.strip():
+            return
+        try:
+            git = GitManager(self.projects_root / name)
+            git.add_all()
+            git.commit(message.strip())
+            QMessageBox.information(self, "Success", f"Committed: {name}")
+        except Exception as e:
+            QMessageBox.warning(self, "Error", f"Commit failed:\n{e}")
 
     def card(self, title, description):
         frame = QFrame()
