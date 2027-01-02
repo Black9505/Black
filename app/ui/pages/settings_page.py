@@ -10,6 +10,7 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 from app.core.app_settings import get_theme, get_ui_language, set_theme, set_ui_language
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QComboBox, QGroupBox, QLabel, QLineEdit, QListWidget,
                                QMessageBox, QPushButton, QVBoxLayout, QWidget)
 from PySide6.QtWidgets import QCheckBox as QCheckBoxWidget
@@ -296,16 +297,45 @@ class SettingsPage(QWidget):
 
         # Provider hint label
         provider_hints = {
-            "ollama": "✅ Бесплатно и безлимитно • Локально • Без API ключа",
-            "openai": "❌ Платно • От $0.50/1М токенов • Ключ на platform.openai.com",
-            "anthropic": "⚠️ Пробный кредит $5 • Ключ на console.anthropic.com",
-            "gemini": "✅ Бесплатно • 1М токенов/день • Ключ на aistudio.google.com",
+            "ollama": (
+                "<b>✅ Бесплатно и безлимитно</b><br>"
+                "• Полностью локально — данные не уходят наружу<br>"
+                "• Без API ключа — работает сразу<br>"
+                "• Модели: qwen2.5-coder, llama3, mistral, codellama<br>"
+                "• Требуется: установленный Ollama + скачанная модель<br>"
+                "• <i>Идеально для разработки и экспериментов</i>"
+            ),
+            "openai": (
+                "<b>❌ Платно</b> • Точные цены:<br>"
+                "• GPT-4o-mini: <b>$0.25/1М input</b> + $1/1М output<br>"
+                "• GPT-4o: <b>$2.50/1М input</b> + $10/1М output<br>"
+                "• GPT-4 Turbo: <b>$10/1М input</b> + $30/1М output<br>"
+                "• Ключ: <a href='https://platform.openai.com/api-keys'>platform.openai.com/api-keys</a><br>"
+                "• 💡 Рекомендация: <b>GPT-4o-mini</b> — лучший баланс цена/качество"
+            ),
+            "anthropic": (
+                "<b>⚠️ Платно</b> • Пробный кредит $5 для новых аккаунтов<br>"
+                "• Claude 3.5 Sonnet: <b>$3/1М input</b> + $15/1М output<br>"
+                "• Claude 3 Haiku: <b>$0.25/1М input</b> + $1.25/1М output<br>"
+                "• Ключ: <a href='https://console.anthropic.com/settings/keys'>console.anthropic.com</a><br>"
+                "• 💡 Рекомендация: <b>Claude 3.5 Sonnet</b> — лучший код-генератор"
+            ),
+            "gemini": (
+                "<b>✅ Бесплатно</b> • Щедрый бесплатный тариф:<br>"
+                "• <b>15 запросов/мин</b>, <b>1М токенов/день</b> бесплатно<br>"
+                "• Gemini 1.5 Flash: <b>$0.075/1М input</b> + $0.30/1М output<br>"
+                "• Gemini 1.5 Pro: <b>$0.075/1М input</b> + $0.30/1М output<br>"
+                "• Ключ: <a href='https://aistudio.google.com/app/apikey'>aistudio.google.com/app/apikey</a><br>"
+                "• 💡 Рекомендация: <b>Gemini 1.5 Flash</b> — быстрый и бесплатный"
+            ),
         }
         self.provider_hint_label = QLabel(provider_hints["ollama"])
         self.provider_hint_label.setObjectName("Muted")
         self.provider_hint_label.setWordWrap(True)
+        self.provider_hint_label.setTextFormat(Qt.RichText)
+        self.provider_hint_label.setOpenExternalLinks(True)
         self.provider_hint_label.setStyleSheet(
-            "color: #9CA3AF; font-size: 9pt; padding: 4px; background: #1A1A2E; border-radius: 4px;"
+            "color: #9CA3AF; font-size: 9pt; padding: 8px; background: #1A1A2E; border-radius: 6px; border: 1px solid #2D2D3A;"
         )
 
         def on_provider_changed(index: int):
