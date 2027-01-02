@@ -12,7 +12,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from ._path_utils import _is_link, is_frozen
+from ._path_utils import _is_link, is_frozen, validate_project_path
 
 logger = logging.getLogger(__name__)
 
@@ -424,6 +424,11 @@ class ProjectTestEnvironment:
 
     @staticmethod
     def _run(command, cwd, timeout, environment):
+        try:
+            validate_project_path(cwd)
+        except (ValueError, FileNotFoundError) as error:
+            raise ProjectEnvironmentError(f"Invalid project path: {error}") from error
+
         try:
             result = subprocess.run(
                 command,

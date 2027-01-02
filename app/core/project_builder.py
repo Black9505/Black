@@ -9,7 +9,7 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-from ._path_utils import PROJECTS_DIR, _is_link, iter_files_safe
+from ._path_utils import PROJECTS_DIR, _is_link, iter_files_safe, validate_project_path
 
 __all__ = ["ProjectBuilder"]
 
@@ -252,6 +252,16 @@ class ProjectBuilder:
 
         project_path = self.workspace_root / name
 
+        # Validate path before subprocess execution
+        try:
+            validate_project_path(project_path)
+        except (ValueError, FileNotFoundError) as error:
+            return {
+                "success": False,
+                "error": str(error),
+                "status": "validation_failed",
+            }
+
         if self.git_manager is None:
             return {
                 "success": False,
@@ -281,6 +291,12 @@ class ProjectBuilder:
 
         project_path = self.workspace_root / name
 
+        # Validate path before subprocess execution
+        try:
+            validate_project_path(project_path)
+        except (ValueError, FileNotFoundError) as error:
+            return {"is_repo": False, "has_changes": False, "error": str(error)}
+
         if self.git_manager is None:
             return {"is_repo": False, "has_changes": False}
 
@@ -306,6 +322,12 @@ class ProjectBuilder:
         self._validate_name(name)
 
         project_path = self.workspace_root / name
+
+        # Validate path before subprocess execution
+        try:
+            validate_project_path(project_path)
+        except (ValueError, FileNotFoundError) as error:
+            return {"is_repo": False, "commits": [], "error": str(error)}
 
         if self.git_manager is None:
             return {"is_repo": False, "commits": []}
@@ -333,6 +355,12 @@ class ProjectBuilder:
 
         project_path = self.workspace_root / name
 
+        # Validate path before subprocess execution
+        try:
+            validate_project_path(project_path)
+        except (ValueError, FileNotFoundError) as error:
+            return {"is_repo": False, "diff": "", "error": str(error)}
+
         if self.git_manager is None:
             return {"is_repo": False, "diff": ""}
 
@@ -358,6 +386,16 @@ class ProjectBuilder:
         self._validate_name(name)
 
         project_path = self.workspace_root / name
+
+        # Validate path before subprocess execution
+        try:
+            validate_project_path(project_path)
+        except (ValueError, FileNotFoundError) as error:
+            return {
+                "success": False,
+                "error": str(error),
+                "status": "validation_failed",
+            }
 
         if self.git_manager is None:
             return {

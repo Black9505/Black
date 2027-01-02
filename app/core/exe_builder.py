@@ -16,7 +16,7 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-from ._path_utils import APP_ROOT, _is_link
+from ._path_utils import APP_ROOT, _is_link, validate_project_path
 
 __all__ = ["EXEBuilder"]
 
@@ -464,6 +464,12 @@ class EXEBuilder:
 
             if not project_dir.is_dir():
                 raise FileNotFoundError("Project not found")
+
+            # Validate path before subprocess execution
+            try:
+                validate_project_path(project_dir)
+            except (ValueError, FileNotFoundError) as error:
+                raise RuntimeError(f"Project path validation failed: {error}") from error
 
             entry = self._safe_child(project_dir, entry_file)
 

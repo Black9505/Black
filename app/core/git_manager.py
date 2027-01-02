@@ -11,6 +11,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from app.core._path_utils import validate_project_path
+
 logger = logging.getLogger(__name__)
 
 # Git ignore template for Python projects
@@ -80,6 +82,17 @@ class GitManager:
 
     def _run_git(self, project_path: Path, *args: str) -> subprocess.CompletedProcess[str]:
         """Run a git command in the specified project directory."""
+        # Validate path before subprocess execution
+        try:
+            validate_project_path(project_path)
+        except (ValueError, FileNotFoundError) as error:
+            return subprocess.CompletedProcess(
+                ["git"] + list(args),
+                returncode=1,
+                stdout="",
+                stderr=str(error),
+            )
+
         cmd = ["git"] + list(args)
         result = subprocess.run(
             cmd,

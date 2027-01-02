@@ -12,6 +12,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from app.core._path_utils import validate_project_path
+
 logger = logging.getLogger(__name__)
 
 __all__ = ["CodeQualityAnalyzer", "QualityReport"]
@@ -118,6 +120,12 @@ class CodeQualityAnalyzer:
     def _check_pep8(self, project_path: Path) -> float:
         """Check PEP8 compliance. Returns score 0-10."""
         try:
+            validate_project_path(project_path)
+        except (ValueError, FileNotFoundError) as error:
+            logger.warning("Invalid project path for PEP8 check: %s", error)
+            return 5.0
+
+        try:
             result = subprocess.run(
                 ["python", "-m", "pycodestyle", "--count", str(project_path)],
                 capture_output=True,
@@ -134,6 +142,12 @@ class CodeQualityAnalyzer:
 
     def _analyze_complexity(self, project_path: Path) -> dict[str, float]:
         """Analyze cyclomatic complexity. Returns avg and max."""
+        try:
+            validate_project_path(project_path)
+        except (ValueError, FileNotFoundError) as error:
+            logger.warning("Invalid project path for complexity analysis: %s", error)
+            return {"avg": 0.0, "max": 0.0}
+
         try:
             result = subprocess.run(
                 ["python", "-m", "radon.cc", "-s", str(project_path)],
@@ -169,6 +183,12 @@ class CodeQualityAnalyzer:
 
     def _run_coverage(self, project_path: Path) -> float:
         """Run coverage analysis. Returns percentage 0-100."""
+        try:
+            validate_project_path(project_path)
+        except (ValueError, FileNotFoundError) as error:
+            logger.warning("Invalid project path for coverage analysis: %s", error)
+            return 0.0
+
         try:
             # Run tests with coverage
             result = subprocess.run(

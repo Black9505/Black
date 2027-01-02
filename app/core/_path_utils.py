@@ -278,6 +278,94 @@ def iter_files_safe(root: Path) -> Iterator[Path]:
                 continue
 
 
+def validate_project_path(path: Path) -> None:
+    """Validate that *path* is safe to use with subprocess operations.
+
+    Checks performed:
+    - Path does not contain ``..`` components (path traversal)
+    - Path is not a symlink or junction
+    - Path is absolute (required for subprocess)
+    - Path exists and is a directory
+
+    Parameters
+    ----------
+    path : Path
+        The path to validate.
+
+    Raises
+    ------
+    ValueError
+        If the path fails any validation check.
+    FileNotFoundError
+        If the path does not exist.
+    """
+    # Check 1: absolute path
+    if not path.is_absolute():
+        raise ValueError(f"Path must be absolute: {path}")
+
+    # Check 2: no path traversal (.. components)
+    try:
+        parts = path.parts
+        if ".." in parts:
+            raise ValueError(f"Path traversal is not allowed: {path}")
+    except (AttributeError, ValueError):
+        raise ValueError(f"Invalid path components: {path}")
+
+    # Check 3: not a symlink or junction
+    if _is_link(path):
+        raise ValueError(f"Symlink or junction is not allowed: {path}")
+
+    # Check 4: path exists and is a directory
+    if not path.exists():
+        raise FileNotFoundError(f"Path does not exist: {path}")
+    if not path.is_dir():
+        raise ValueError(f"Path must be a directory: {path}")
+
+
+def validate_script_path(path: Path) -> None:
+    """Validate that *path* is safe to execute via subprocess.
+
+    Checks performed:
+    - Path is absolute
+    - No path traversal (.. components)
+    - Not a symlink or junction
+    - File exists and is a file (not a directory)
+
+    Parameters
+    ----------
+    path : Path
+        The path to validate.
+
+    Raises
+    ------
+    ValueError
+        If the path fails any validation check.
+    FileNotFoundError
+        If the path does not exist.
+    """
+    # Check 1: absolute path
+    if not path.is_absolute():
+        raise ValueError(f"Path must be absolute: {path}")
+
+    # Check 2: no path traversal (.. components)
+    try:
+        parts = path.parts
+        if ".." in parts:
+            raise ValueError(f"Path traversal is not allowed: {path}")
+    except (AttributeError, ValueError):
+        raise ValueError(f"Invalid path components: {path}")
+
+    # Check 3: not a symlink or junction
+    if _is_link(path):
+        raise ValueError(f"Symlink or junction is not allowed: {path}")
+
+    # Check 4: file exists and is a file
+    if not path.exists():
+        raise FileNotFoundError(f"Path does not exist: {path}")
+    if not path.is_file():
+        raise ValueError(f"Path must be a file: {path}")
+
+
 # ---------------------------------------------------------------------------
 # Exports
 # ---------------------------------------------------------------------------
@@ -308,4 +396,6 @@ __all__ = [
     "_is_link",
     "_assert_not_link",
     "iter_files_safe",
+    "validate_project_path",
+    "validate_script_path",
 ]

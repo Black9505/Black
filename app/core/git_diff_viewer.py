@@ -9,6 +9,8 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from app.core._path_utils import validate_project_path
+
 logger = logging.getLogger(__name__)
 
 __all__ = ["GitDiffViewer"]
@@ -26,6 +28,12 @@ class GitDiffViewer:
         try:
             import subprocess
         except ImportError:
+            return []
+
+        try:
+            validate_project_path(project_dir)
+        except (ValueError, FileNotFoundError) as error:
+            logger.warning("Invalid project path for git diff: %s", error)
             return []
 
         cmd = ["git", "diff", "--staged", "--stat"] if staged else ["git", "diff", "--stat"]
@@ -91,6 +99,12 @@ class GitDiffViewer:
             import subprocess
         except ImportError:
             return ""
+
+        try:
+            validate_project_path(project_dir)
+        except (ValueError, FileNotFoundError) as error:
+            logger.warning("Invalid project path for git file diff: %s", error)
+            return f"Error: {error}"
 
         cmd = ["git", "diff", "--staged", "--"] if staged else ["git", "diff", "--"]
         cmd.append(filename)
