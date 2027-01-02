@@ -48,18 +48,15 @@ class ChangelogPage(QWidget):
         """Load and display the CHANGELOG.md file with Russian translation."""
         changelog_path = None
 
-        # Try multiple possible locations for CHANGELOG.md
+        # Always try these paths in order
         possible_paths = [
-            # Direct path from app_root (which is the project root)
+            Path(__file__).resolve().parents[2] / "CHANGELOG.md",
+            Path(__file__).resolve().parent.parent.parent / "CHANGELOG.md",
         ]
 
+        # Also try app_root if provided
         if self.app_root:
-            # app_root IS the project root (APP_ROOT), not app/ directory
-            possible_paths.append(Path(self.app_root) / "CHANGELOG.md")
-
-        # Fallback: relative to this file
-        possible_paths.append(Path(__file__).resolve().parents[2] / "CHANGELOG.md")
-        possible_paths.append(Path(__file__).resolve().parent.parent.parent / "CHANGELOG.md")
+            possible_paths.insert(0, Path(self.app_root) / "CHANGELOG.md")
 
         for path in possible_paths:
             if path.exists():
@@ -75,13 +72,17 @@ class ChangelogPage(QWidget):
             except Exception as error:
                 self.changelog_text.setText(f"Unable to read changelog: {error}")
         else:
+            searched_paths = [
+                f"`{Path(__file__).resolve().parents[2] / 'CHANGELOG.md'}`",
+                f"`{Path(__file__).resolve().parent.parent.parent / 'CHANGELOG.md'}`",
+            ]
+            if self.app_root:
+                searched_paths.insert(0, f"`{Path(self.app_root) / 'CHANGELOG.md'}`")
+            
             self.changelog_text.setMarkdown(
                 "# CHANGELOG.md\n\n"
                 "**File not found.**\n\n"
-                "Searched locations:\n"
-                f"- `{Path(self.app_root or '/unknown') / 'CHANGELOG.md'}`\n"
-                f"- `{Path(__file__).resolve().parents[2] / 'CHANGELOG.md'}`\n"
-                f"- `{Path(__file__).resolve().parent.parent.parent / 'CHANGELOG.md'}`"
+                "Searched locations:\n" + "\n".join(f"- {p}" for p in searched_paths)
             )
 
     def _get_russian_translation(self) -> str:
