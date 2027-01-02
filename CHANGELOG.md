@@ -8,6 +8,12 @@ and this project adheres to semantic versioning.
 ## [Unreleased]
 
 ### Added
+- **File Explorer**: дерево файлов проекта с поиском, expand/collapse и превью кода с подсветкой синтаксиса Python (10 тестов)
+- **Terminal Panel**: панель вывода stdout/stderr с запуском команд, историей Up/Down и фоновым выполнением (8 тестов)
+- **Template Library**: библиотека из 5 шаблонов проектов (Python CLI, FastAPI, PySide6, Unit Tests, Flask) с превью и созданием (12 тестов)
+- **Environment Manager**: управление виртуальными окружениями — создание/удаление venv, установка/удаление пакетов, список пакетов (9 тестов)
+- **Dependency Scanner**: сканирование зависимостей — парсер requirements.txt, проверка уязвимостей, обнаружение устаревших пакетов, экспорт JSON/CSV (12 тестов)
+- **Git Branch Manager**: управление ветками Git — создание, checkout, merge, delete, pull, push с визуальным интерфейсом (8 тестов)
 - **Git-интеграция**: автоинициализация репозитория при создании проекта
 - **Git-интеграция**: автоматические коммиты после каждой итерации AI (architect/plan, coder/v1, reviewer/review, debugger/fix)
 - **Git-интеграция**: визуальный diff между версиями проекта в UI
